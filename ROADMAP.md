@@ -19,7 +19,13 @@
 7. Game loop: menus, aircraft select, missions, scoring, sound.
 8. Polish: mobile touch controls, performance, deployment.
 
+## Done
+- Aircraft model contract + validator (`docs/MODEL_CONTRACT.md`) and a Gemini prompt
+  (`docs/GEMINI_MODEL_PROMPT.md`) so externally generated models plug straight in.
+
 ## Later / TODO
 - **Model review app (do later):** build a separate app/artifact that lets Harry
   review the aircraft models Claude makes (orbit, zoom, see control surfaces
   move, compare against specs) *before* they are pushed into the game.
+  It should reuse `bindAircraftModel()` to show the validator's errors/warnings,
+  and toggle exterior/cockpit/hit-zone views.

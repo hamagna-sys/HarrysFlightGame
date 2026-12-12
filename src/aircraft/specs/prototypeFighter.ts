@@ -34,11 +34,5 @@ export const prototypeFighter: AircraftSpec = {
   stallWingDrop: 2.5,
   maxG: 9,
 
-  cockpitEye: [0, 0.82, -0.05],
-  colors: {
-    top: 0x5b6b45,
-    bottom: 0xa9b4b8,
-    accent: 0xc9a227,
-    canopyFrame: 0x3c4630,
-  },
+  modelId: 'placeholder-fighter',
 };

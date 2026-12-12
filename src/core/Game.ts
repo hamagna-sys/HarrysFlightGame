@@ -15,7 +15,6 @@ const CRASH_CLEARANCE = 1.2;
 
 const _aim = new Vector3();
 const _tmp = new Vector3();
-const _eye = new Vector3();
 
 export interface GameOptions {
   /** Run the simulation without pointer lock (for automated testing / demos). */
@@ -100,7 +99,7 @@ export class Game {
     this.overlay.classList.toggle('hidden', this.running);
 
     if (input.wasPressed('toggleView')) {
-      this.player.model.setView(this.rig.toggleMode());
+      this.player.animator.setView(this.rig.toggleMode());
     }
     if (input.wasPressed('respawn')) this.respawn();
     if (input.wasPressed('toggleHelp')) document.body.classList.toggle('show-help');
@@ -121,8 +120,7 @@ export class Game {
 
     const fm = this.player.fm;
     this.player.syncVisual(this.running && !this.crashed ? dt : 0);
-    _eye.fromArray(this.player.spec.cockpitEye);
-    this.rig.update(dt, freeLook, fm.position, fm.orientation, _eye);
+    this.rig.update(dt, freeLook, fm.position, fm.orientation, this.player.model.eye);
     this.world.update(this.camera.position, fm.position);
     this.updateHud();
 

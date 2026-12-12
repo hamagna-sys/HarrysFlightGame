@@ -1,0 +1,67 @@
+import { Quaternion, Vector3 } from 'three';
+import type { ControlInputs } from '../../flight/FlightModel';
+import type { AircraftModel, SurfaceKind } from './contract';
+
+const AXIS_X = new Vector3(1, 0, 0);
+const AXIS_Y = new Vector3(0, 1, 0);
+const _q = new Quaternion();
+
+export interface AnimationState {
+  controls: ControlInputs;
+  /** Engine throttle 0..1. */
+  throttle: number;
+  /** Flap setting 0..1. */
+  flaps?: number;
+  /** Landing gear down? */
+  gearDown?: boolean;
+}
+
+/** Drives any contract-conforming model: view mode, propellers, control surfaces, gear. */
+export class ModelAnimator {
+  /** Maximum control surface deflection in radians. */
+  maxDeflection = 0.4;
+  maxFlap = 0.7;
+
+  constructor(readonly model: AircraftModel) {
+    this.setView('chase');
+  }
+
+  setView(mode: 'chase' | 'cockpit'): void {
+    const inCockpit = mode === 'cockpit';
+    if (this.model.cockpit) this.model.cockpit.visible = inCockpit;
+    for (const node of this.model.hiddenInCockpit) node.visible = !inCockpit;
+  }
+
+  animate(dt: number, state: AnimationState): void {
+    const spinRate = 20 + state.throttle * 45;
+    for (const p of this.model.propellers) p.node.rotation.z += p.spin * spinRate * dt;
+
+    const c = state.controls;
+    const d = this.maxDeflection;
+    for (const s of this.model.surfaces) {
+      const [axis, angle] = this.deflection(s.kind, c, d, state.flaps ?? 0);
+      s.node.quaternion.copy(s.rest).multiply(_q.setFromAxisAngle(axis, angle));
+    }
+
+    if (this.model.gear) this.model.gear.visible = state.gearDown ?? false;
+  }
+
+  private deflection(kind: SurfaceKind, c: ControlInputs, d: number, flaps: number): [Vector3, number] {
+    switch (kind) {
+      // Roll right: left aileron down (+), right aileron up (-).
+      case 'aileronL':
+        return [AXIS_X, c.roll * d];
+      case 'aileronR':
+        return [AXIS_X, -c.roll * d];
+      // Pull up: elevator trailing edge up (-).
+      case 'elevator':
+        return [AXIS_X, -c.pitch * d];
+      // Yaw right: rudder trailing edge to the right (+).
+      case 'rudder':
+        return [AXIS_Y, c.yaw * d];
+      case 'flapL':
+      case 'flapR':
+        return [AXIS_X, flaps * this.maxFlap];
+    }
+  }
+}

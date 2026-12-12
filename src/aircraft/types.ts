@@ -58,12 +58,6 @@ export interface AircraftSpec {
   maxG: number;
 
   // --- Presentation ---
-  /** Pilot eye position in aircraft-local coordinates (nose = -Z, up = +Y). */
-  cockpitEye: [number, number, number];
-  colors: {
-    top: number;
-    bottom: number;
-    accent: number;
-    canopyFrame: number;
-  };
+  /** Which 3D model to use: a key of MODELS in src/aircraft/models/index.ts. */
+  modelId: string;
 }
