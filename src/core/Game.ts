@@ -1,0 +1,198 @@
+import { ACESFilmicToneMapping, PCFSoftShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { Aircraft } from '../aircraft/Aircraft';
+import { DEFAULT_AIRCRAFT } from '../aircraft/specs';
+import { CameraRig } from '../camera/CameraRig';
+import { Instructor } from '../flight/Instructor';
+import { clamp } from '../flight/math';
+import { HUD, type ScreenPoint } from '../ui/HUD';
+import { World } from '../world/World';
+import { Input } from './Input';
+
+const PHYSICS_DT = 1 / 120;
+const SPAWN = new Vector3(0, 1800, 9000);
+const SPAWN_SPEED = 130;
+const CRASH_CLEARANCE = 1.2;
+
+const _aim = new Vector3();
+const _tmp = new Vector3();
+const _eye = new Vector3();
+
+export interface GameOptions {
+  /** Run the simulation without pointer lock (for automated testing / demos). */
+  autoplay?: boolean;
+}
+
+export class Game {
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera: PerspectiveCamera;
+  private readonly input: Input;
+  private readonly world: World;
+  private readonly player: Aircraft;
+  private readonly rig: CameraRig;
+  private readonly instructor = new Instructor();
+  private readonly hud: HUD;
+
+  private throttleTarget = 0.8;
+  private crashed = false;
+  private accumulator = 0;
+  private lastTime = 0;
+  private overrides: string[] = [];
+
+  constructor(
+    container: HTMLElement,
+    hudRoot: HTMLElement,
+    private readonly overlay: HTMLElement,
+    private readonly options: GameOptions = {},
+  ) {
+    this.renderer = new WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    container.appendChild(this.renderer.domElement);
+
+    this.camera = new PerspectiveCamera(70, 1, 0.1, 60000);
+    this.input = new Input(this.renderer.domElement);
+    overlay.addEventListener('click', () => this.input.requestLock());
+
+    this.world = new World(this.scene);
+    this.player = new Aircraft(DEFAULT_AIRCRAFT);
+    this.scene.add(this.player.model.root);
+    this.rig = new CameraRig(this.camera);
+    this.hud = new HUD(hudRoot);
+
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+    this.respawn();
+  }
+
+  start(): void {
+    this.lastTime = performance.now();
+    this.renderer.setAnimationLoop((t) => this.frame(t));
+  }
+
+  private get running(): boolean {
+    return this.input.locked || !!this.options.autoplay;
+  }
+
+  private respawn(): void {
+    this.player.fm.reset(SPAWN, 0, SPAWN_SPEED, 0.8);
+    this.throttleTarget = 0.8;
+    this.rig.resetAim(this.player.fm.orientation);
+    this.crashed = false;
+    this.accumulator = 0;
+  }
+
+  private resize(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private frame(time: number): void {
+    const dt = Math.min((time - this.lastTime) / 1000, 0.1);
+    this.lastTime = time;
+    const input = this.input;
+
+    this.overlay.classList.toggle('hidden', this.running);
+
+    if (input.wasPressed('toggleView')) {
+      this.player.model.setView(this.rig.toggleMode());
+    }
+    if (input.wasPressed('respawn')) this.respawn();
+    if (input.wasPressed('toggleHelp')) document.body.classList.toggle('show-help');
+
+    const freeLook = input.isDown('freeLook') || input.rightMouse;
+    if (this.running && !this.crashed) {
+      this.rig.handleMouse(input.mouseDX, input.mouseDY, freeLook);
+      if (input.wheel) this.rig.zoom(input.wheel);
+      this.throttleTarget = clamp(this.throttleTarget + input.axis('throttleDown', 'throttleUp') * dt * 0.6, 0, 1);
+
+      this.accumulator += dt;
+      while (this.accumulator >= PHYSICS_DT) {
+        this.stepPhysics(PHYSICS_DT);
+        this.accumulator -= PHYSICS_DT;
+        if (this.crashed) break;
+      }
+    }
+
+    const fm = this.player.fm;
+    this.player.syncVisual(this.running && !this.crashed ? dt : 0);
+    _eye.fromArray(this.player.spec.cockpitEye);
+    this.rig.update(dt, freeLook, fm.position, fm.orientation, _eye);
+    this.world.update(this.camera.position, fm.position);
+    this.updateHud();
+
+    this.renderer.render(this.scene, this.camera);
+    input.endFrame();
+  }
+
+  private stepPhysics(dt: number): void {
+    const { fm, controls } = this.player;
+    const input = this.input;
+
+    this.rig.aimDirection(_aim);
+    this.instructor.update(fm, _aim, controls);
+
+    // Keyboard overrides replace the instructor on their axis.
+    this.overrides.length = 0;
+    const roll = input.axis('rollLeft', 'rollRight');
+    const pitch = input.axis('pitchDown', 'pitchUp');
+    const yaw = input.axis('yawLeft', 'yawRight');
+    if (roll) {
+      controls.roll = roll;
+      this.overrides.push('ROLL');
+    }
+    if (pitch) {
+      controls.pitch = pitch;
+      this.overrides.push('PITCH');
+    }
+    if (yaw) {
+      controls.yaw = yaw;
+      this.overrides.push('YAW');
+    }
+    controls.throttle = this.throttleTarget;
+
+    fm.step(dt, controls);
+
+    if (fm.position.y < this.world.groundHeight(fm.position.x, fm.position.z) + CRASH_CLEARANCE) {
+      this.crashed = true;
+    }
+  }
+
+  private updateHud(): void {
+    const fm = this.player.fm;
+    const ground = this.world.groundHeight(fm.position.x, fm.position.z);
+    const agl = fm.position.y - ground;
+    const sink = -fm.velocity.y;
+
+    this.rig.aimDirection(_aim);
+    this.hud.update({
+      speedKmh: fm.airspeed * 3.6,
+      altitude: fm.position.y,
+      throttle: this.throttleTarget,
+      gLoad: fm.gLoad,
+      aoaDeg: (fm.alpha * 180) / Math.PI,
+      stallWarning: Math.abs(fm.alpha) > fm.spec.stallAlpha * 0.92,
+      pullUp: !this.crashed && sink > 5 && agl / sink < 5,
+      crashed: this.crashed,
+      view: this.rig.mode,
+      overrides: this.overrides,
+      aim: this.project(_tmp.copy(fm.position).addScaledVector(_aim, 1500)),
+      nose: this.project(fm.forward(_tmp).multiplyScalar(1500).add(fm.position)),
+    });
+  }
+
+  private project(world: Vector3): ScreenPoint {
+    const p = world.project(this.camera);
+    const visible = p.z < 1 && Math.abs(p.x) <= 1.05 && Math.abs(p.y) <= 1.05;
+    return {
+      x: ((p.x + 1) / 2) * window.innerWidth,
+      y: ((1 - p.y) / 2) * window.innerHeight,
+      visible,
+    };
+  }
+}

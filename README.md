@@ -1,0 +1,47 @@
+# Harry's Flight Game
+
+An arcade flight game for the browser with War Thunder-style mouse-aim controls.
+Built with Three.js + TypeScript (Vite).
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+Then open the URL Vite prints (usually http://localhost:5173) and click **Click to fly**.
+
+Other commands: `npm test` (flight model tests), `npm run build` (production build into `dist/`).
+Add `?autoplay` to the URL to run the sim without capturing the mouse (handy for testing).
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Mouse | Aim: the instructor flies the plane towards the circle |
+| W / S | Throttle up / down |
+| A / D, Q / E, ↑ / ↓ | Manual roll / rudder / pitch override |
+| C or right mouse (hold) | Free look |
+| Mouse wheel | Chase camera distance |
+| V | Toggle chase / cockpit view |
+| R / Enter | Respawn |
+| Esc | Pause |
+
+Key bindings live in `src/core/bindings.ts`.
+
+## How it works
+
+- `src/flight/FlightModel.ts`: arcade physics. Real lift, drag and thrust move the plane; rotation is
+  commanded rates plus weathervane stability. Includes stalls, a g limit and high-speed control stiffening.
+- `src/flight/Instructor.ts`: the virtual pilot. It turns the mouse-aim direction into stick inputs: wings level
+  for small corrections, bank and pull for big ones, aims the flight path and refuses to stall.
+- `src/camera/CameraRig.ts`: owns the mouse-aim direction; chase and cockpit cameras.
+- `src/aircraft/specs/`: one data file per aircraft. Copy one to add a new plane.
+- `src/aircraft/LowPolyAircraft.ts`: procedural placeholder model and cockpit.
+- `src/world/`: terrain, sky, clouds, water.
+- `src/ui/HUD.ts`: HUD overlay.
+
+Axis convention everywhere: nose = -Z, up = +Y, right wing = +X.
+
+See `ROADMAP.md` for what's next.

@@ -1,0 +1,74 @@
+import {
+  DirectionalLight,
+  Fog,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  Scene,
+  Vector3,
+} from 'three';
+import { createClouds } from './Clouds';
+import { Sky, SKY_COLORS } from './Sky';
+import { Terrain } from './Terrain';
+
+export const WATER_LEVEL = 0;
+
+export class World {
+  readonly terrain: Terrain;
+  readonly sky: Sky;
+  readonly sun: DirectionalLight;
+  readonly sunDirection = new Vector3(-0.45, 0.75, -0.5).normalize();
+
+  constructor(scene: Scene) {
+    scene.fog = new Fog(SKY_COLORS.horizon, 3000, 26000);
+
+    this.sky = new Sky(this.sunDirection);
+    scene.add(this.sky.mesh);
+
+    scene.add(new HemisphereLight(0xcfe3ff, 0x55603f, 1.3));
+
+    this.sun = new DirectionalLight(0xfff0d8, 2.6);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    const cam = this.sun.shadow.camera;
+    cam.left = cam.bottom = -30;
+    cam.right = cam.top = 30;
+    cam.near = 1;
+    cam.far = 3000;
+    this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.normalBias = 0.05;
+    scene.add(this.sun, this.sun.target);
+
+    this.terrain = new Terrain();
+    scene.add(this.terrain.mesh);
+
+    const water = new Mesh(
+      new PlaneGeometry(400000, 400000).rotateX(-Math.PI / 2),
+      new MeshStandardMaterial({
+        color: 0x2b6c8f,
+        roughness: 0.35,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.9,
+      }),
+    );
+    water.position.y = WATER_LEVEL;
+    water.receiveShadow = true;
+    scene.add(water);
+
+    scene.add(createClouds());
+  }
+
+  /** Height of whatever is underneath (terrain or the sea surface). */
+  groundHeight(x: number, z: number): number {
+    return Math.max(this.terrain.heightAt(x, z), WATER_LEVEL);
+  }
+
+  /** Keep the sky centred on the camera and the shadow box on the player. */
+  update(cameraPosition: Vector3, focus: Vector3): void {
+    this.sky.mesh.position.copy(cameraPosition);
+    this.sun.target.position.copy(focus);
+    this.sun.position.copy(focus).addScaledVector(this.sunDirection, 1500);
+  }
+}

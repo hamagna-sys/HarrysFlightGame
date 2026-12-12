@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Harry's Flight Game</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="hud"></div>
+
+    <div id="overlay">
+      <div class="overlay-card">
+        <h1>Harry's Flight Game</h1>
+        <p class="subtitle">Prototype build: mouse-aim flight</p>
+        <button type="button">Click to fly</button>
+        <table class="controls">
+          <tr><td>Mouse</td><td>Aim: the plane flies towards the circle</td></tr>
+          <tr><td>W / S</td><td>Throttle up / down</td></tr>
+          <tr><td>A / D</td><td>Manual roll override</td></tr>
+          <tr><td>Q / E</td><td>Manual rudder override</td></tr>
+          <tr><td>↑ / ↓</td><td>Manual pitch override</td></tr>
+          <tr><td>C or right mouse</td><td>Free look (hold)</td></tr>
+          <tr><td>Mouse wheel</td><td>Camera distance</td></tr>
+          <tr><td>V</td><td>Toggle chase / cockpit view</td></tr>
+          <tr><td>R / Enter</td><td>Respawn</td></tr>
+          <tr><td>Esc</td><td>Pause</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

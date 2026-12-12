@@ -1,0 +1,25 @@
+# Roadmap & Notes
+
+## Decisions so far
+- Browser game, Three.js + TypeScript (Vite).
+- Arcade flight model with War Thunder-style mouse-aim ("instructor") controls.
+- Era deliberately left undefined; aircraft are data-driven so any era can be added.
+- Single player vs AI.
+- Low-poly placeholder models for now.
+- Both third-person (chase) and cockpit views.
+- Desktop first; mobile-friendly controls later.
+
+## Milestones
+1. Scaffold: Vite + TS + Three.js, game loop, world, placeholder plane.
+2. Mouse-aim controls: reticle, chase camera, instructor autopilot, HUD, cockpit view.
+3. Flight model tuning: per-aircraft stats, stalls, energy.
+4. World: terrain, clouds, water, horizon.
+5. Aircraft roster.
+6. Combat: guns, damage, AI enemies.
+7. Game loop: menus, aircraft select, missions, scoring, sound.
+8. Polish: mobile touch controls, performance, deployment.
+
+## Later / TODO
+- **Model review app (do later):** build a separate app/artifact that lets Harry
+  review the aircraft models Claude makes (orbit, zoom, see control surfaces
+  move, compare against specs) *before* they are pushed into the game.

@@ -1,0 +1,236 @@
+import { Quaternion, Vector3 } from 'three';
+import type { AircraftSpec } from '../aircraft/types';
+import { clamp } from './math';
+
+export const GRAVITY = 9.81;
+export const SEA_LEVEL_DENSITY = 1.225;
+
+/**
+ * Aircraft-local axis convention used everywhere in the game:
+ * nose points along -Z, top of the aircraft is +Y, right wing is +X.
+ * (Same as a Three.js camera, so camera maths and aircraft maths line up.)
+ * Treat these as constants: never mutate them.
+ */
+export const AXIS_FORWARD = new Vector3(0, 0, -1);
+export const AXIS_UP = new Vector3(0, 1, 0);
+export const AXIS_RIGHT = new Vector3(1, 0, 0);
+
+/** Normalised stick / pedal / throttle positions. */
+export interface ControlInputs {
+  /** -1..1, positive pulls the nose up. */
+  pitch: number;
+  /** -1..1, positive rolls right. */
+  roll: number;
+  /** -1..1, positive yaws the nose right. */
+  yaw: number;
+  /** 0..1 */
+  throttle: number;
+}
+
+export function createInputs(): ControlInputs {
+  return { pitch: 0, roll: 0, yaw: 0, throttle: 0 };
+}
+
+/** Body rotation rates in rad/s, using the same sign convention as ControlInputs. */
+export interface Rates {
+  pitch: number;
+  yaw: number;
+  roll: number;
+}
+
+export function airDensity(altitude: number): number {
+  return SEA_LEVEL_DENSITY * Math.exp(-Math.max(0, altitude) / 8500);
+}
+
+/** Lift coefficient: linear up to the stall, then a soft drop-off. */
+export function liftCoefficient(alpha: number, clAlpha: number, stallAlpha: number): number {
+  const a = Math.abs(alpha);
+  if (a <= stallAlpha) return clAlpha * alpha;
+  const clMax = clAlpha * stallAlpha;
+  const falloff = Math.max(0.4, 1 - (a - stallAlpha) * 2.5);
+  const highAlphaFade = Math.max(0, Math.cos(a)) / Math.cos(stallAlpha);
+  return Math.sign(alpha) * clMax * falloff * highAlphaFade;
+}
+
+const _qInv = new Quaternion();
+const _dq = new Quaternion();
+const _vLocal = new Vector3();
+const _vDir = new Vector3();
+const _fwd = new Vector3();
+const _up = new Vector3();
+const _right = new Vector3();
+const _liftDir = new Vector3();
+const _sideDir = new Vector3();
+const _aero = new Vector3();
+const _force = new Vector3();
+const _omega = new Vector3();
+
+/**
+ * Arcade flight model: real lift/drag/thrust forces move the aircraft, while
+ * rotation is driven by commanded rates plus "weathervane" stability, which
+ * keeps it stable and predictable but still lets it stall and bleed energy.
+ */
+export class FlightModel {
+  readonly position = new Vector3();
+  readonly velocity = new Vector3();
+  readonly orientation = new Quaternion();
+  /** Commanded body rates the control surfaces are currently producing. */
+  readonly rates: Rates = { pitch: 0, yaw: 0, roll: 0 };
+  /** Actual engine throttle after spool-up, 0..1. */
+  throttle = 0;
+
+  // Telemetry, updated every step.
+  airspeed = 0;
+  /** Angle of attack, rad. Positive when the airflow hits the underside. */
+  alpha = 0;
+  /** Sideslip, rad. Positive when the aircraft is moving to its right. */
+  beta = 0;
+  /** Load factor felt by the pilot, in g. */
+  gLoad = 1;
+  stalled = false;
+
+  constructor(readonly spec: AircraftSpec) {}
+
+  /**
+   * @param heading radians, clockwise from -Z ("north").
+   */
+  reset(position: Vector3, heading: number, speed: number, throttle = 0.8): void {
+    this.position.copy(position);
+    this.orientation.setFromAxisAngle(AXIS_UP, -heading);
+    this.velocity.copy(this.forward(_fwd)).multiplyScalar(speed);
+    this.rates.pitch = this.rates.yaw = this.rates.roll = 0;
+    this.throttle = throttle;
+    this.airspeed = speed;
+    this.alpha = this.beta = 0;
+    this.gLoad = 1;
+    this.stalled = false;
+  }
+
+  forward(out = new Vector3()): Vector3 {
+    return out.copy(AXIS_FORWARD).applyQuaternion(this.orientation);
+  }
+
+  up(out = new Vector3()): Vector3 {
+    return out.copy(AXIS_UP).applyQuaternion(this.orientation);
+  }
+
+  right(out = new Vector3()): Vector3 {
+    return out.copy(AXIS_RIGHT).applyQuaternion(this.orientation);
+  }
+
+  /** Compass heading in radians, clockwise from -Z. */
+  heading(): number {
+    const f = this.forward(_fwd);
+    return Math.atan2(f.x, -f.z);
+  }
+
+  /** Nose elevation above the horizon in radians. */
+  pitchAngle(): number {
+    return Math.asin(clamp(this.forward(_fwd).y, -1, 1));
+  }
+
+  /** 0..1 multiplier on control authority: mushy when slow, stiff when very fast. */
+  controlEffectiveness(speed = this.airspeed): number {
+    const s = this.spec;
+    const low = clamp(speed / s.controlRefSpeed, 0.15, 1);
+    const lock = clamp((speed - s.controlLockSpeed) / 80, 0, 0.65);
+    return low * (1 - lock);
+  }
+
+  /** How strongly the airflow weathervanes the nose; scales with airspeed. */
+  aeroAuthority(speed = this.airspeed): number {
+    return clamp(speed / this.spec.controlRefSpeed, 0.2, 1.2);
+  }
+
+  /** Pitch rate needed just to hold the current angle of attack against stability. */
+  alphaHoldRate(): number {
+    return this.alpha * this.spec.pitchStability * this.aeroAuthority();
+  }
+
+  step(dt: number, input: ControlInputs): void {
+    const s = this.spec;
+
+    this.throttle += (clamp(input.throttle, 0, 1) - this.throttle) * Math.min(1, dt * s.engineSpool);
+
+    // --- Airflow relative to the airframe ---
+    _qInv.copy(this.orientation).invert();
+    _vLocal.copy(this.velocity).applyQuaternion(_qInv);
+    const speed = this.velocity.length();
+    const flying = speed > 1;
+    this.airspeed = speed;
+    this.alpha = flying ? Math.atan2(-_vLocal.y, -_vLocal.z) : 0;
+    this.beta = flying ? Math.atan2(_vLocal.x, -_vLocal.z) : 0;
+    const absAlpha = Math.abs(this.alpha);
+    this.stalled = absAlpha > s.stallAlpha;
+    const stallSeverity = clamp((absAlpha - s.stallAlpha) / 0.2, 0, 1);
+
+    // --- Forces ---
+    this.forward(_fwd);
+    this.up(_up);
+    this.right(_right);
+    const rho = airDensity(this.position.y);
+    const qbar = 0.5 * rho * speed * speed;
+
+    _aero.set(0, 0, 0);
+    if (flying) {
+      _vDir.copy(this.velocity).divideScalar(speed);
+      const cl = liftCoefficient(this.alpha, s.clAlpha, s.stallAlpha);
+
+      _liftDir.copy(_up).addScaledVector(_vDir, -_up.dot(_vDir));
+      if (_liftDir.lengthSq() > 1e-8) {
+        _aero.addScaledVector(_liftDir.normalize(), qbar * s.wingArea * cl);
+      }
+
+      const cd = s.cd0 + s.inducedDragK * cl * cl + stallSeverity * 0.12 + 0.4 * this.beta * this.beta;
+      _aero.addScaledVector(_vDir, -qbar * s.wingArea * cd);
+
+      _sideDir.copy(_right).addScaledVector(_vDir, -_right.dot(_vDir));
+      if (_sideDir.lengthSq() > 1e-8) {
+        _aero.addScaledVector(_sideDir.normalize(), -qbar * s.wingArea * s.sideForceCoef * this.beta);
+      }
+    }
+    this.gLoad = _aero.dot(_up) / (s.mass * GRAVITY);
+
+    const propThrust = (s.enginePower * s.propEfficiency) / Math.max(speed, 1);
+    const thrust = this.throttle * Math.min(s.staticThrust, propThrust) * Math.sqrt(rho / SEA_LEVEL_DENSITY);
+
+    _force.copy(_aero).addScaledVector(_fwd, thrust);
+    _force.y -= s.mass * GRAVITY;
+
+    this.velocity.addScaledVector(_force, dt / s.mass);
+    this.position.addScaledVector(this.velocity, dt);
+
+    // --- Rotation ---
+    const eff = this.controlEffectiveness(speed);
+    const alphaHold = this.alphaHoldRate();
+    // Limit pitch rate so the turn never exceeds the g limit
+    // (gravity can add up to 1 g on top of the turn itself).
+    const gRate = ((s.maxG - 1) * GRAVITY) / Math.max(speed, 30);
+    let targetPitch = clamp(input.pitch, -1, 1) * s.maxPitchRate * eff;
+    targetPitch = clamp(targetPitch, alphaHold - 0.5 * gRate, alphaHold + gRate);
+    const targetRoll = clamp(input.roll, -1, 1) * s.maxRollRate * eff;
+    const targetYaw = clamp(input.yaw, -1, 1) * s.maxYawRate * eff;
+
+    const k = Math.min(1, s.controlResponse * dt);
+    this.rates.pitch += (targetPitch - this.rates.pitch) * k;
+    this.rates.roll += (targetRoll - this.rates.roll) * k;
+    this.rates.yaw += (targetYaw - this.rates.yaw) * k;
+
+    if (stallSeverity > 0) {
+      // A stalled wing drops: kick the roll towards the side we are slipping to.
+      this.rates.roll += (this.beta >= 0 ? 1 : -1) * stallSeverity * s.stallWingDrop * dt;
+    }
+
+    // Weathervaning: the airflow pushes the nose back towards the flight path.
+    const pitchRate = this.rates.pitch - alphaHold;
+    const yawRate = this.rates.yaw + this.beta * s.yawStability * this.aeroAuthority(speed);
+
+    // Local angular velocity: +X pitches up, +Y yaws left, +Z rolls left.
+    _omega.set(pitchRate, -yawRate, -this.rates.roll);
+    const angle = _omega.length() * dt;
+    if (angle > 1e-9) {
+      _dq.setFromAxisAngle(_omega.normalize(), angle);
+      this.orientation.multiply(_dq).normalize();
+    }
+  }
+}
