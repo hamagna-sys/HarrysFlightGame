@@ -16,6 +16,7 @@ import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab,
 const PC10 = 0x57553a; // khaki-green dope on top and sides
 const LINEN = 0xd8ccaa; // clear-doped linen underneath
 const ALU = 0xb9b9b2;
+const COWL_BLACK = 0x1b1b1d; // painted cowling
 const WOOD = 0x7b5530;
 const STEEL = 0x2b2b2b;
 const RFC_BLUE = 0x1f3784;
@@ -24,7 +25,7 @@ const WHITE = 0xf1efe8;
 
 /** Fore-aft offsets (metres, +Z = aft) of the three sections, relative to where their parts are drawn. */
 const WING_Z = -0.25; // wings and struts
-const COCKPIT_Z = WING_Z + 0.3; // cockpit, pilot, gun breeches: the pilot sits under the wing's trailing edge
+const COCKPIT_Z = -0.6; // cockpit, pilot, gun breeches: the cockpit is tucked under the upper wing's trailing edge
 const NOSE_Z = 0.8; // cowling, engine, propeller
 const TAIL_Z = 0.6; // tailplane, fin, rudder, tailskid
 /** Rudder hinge line (the end of the fuselage). */
@@ -50,7 +51,7 @@ export function createSopwithCamel(): Group {
   const pc10 = mat(PC10);
   // Faint glow stands in for light bouncing up from the ground onto the undersides.
   const linen = mat(LINEN, { emissive: 0x3a352a });
-  const alu = mat(ALU, { metalness: 0.6, roughness: 0.35 });
+  const cowlPaint = mat(COWL_BLACK, { metalness: 0.3, roughness: 0.45 });
   const wood = mat(WOOD, { roughness: 0.6 });
   const steel = mat(STEEL, { metalness: 0.4, roughness: 0.5 });
   const leather = mat(0x3b2416, { roughness: 0.9 });
@@ -60,7 +61,7 @@ export function createSopwithCamel(): Group {
   // fabric rear with a nearly straight top line, tapering to the sternpost.
   const fuselage: LoftStation[] = [
     station(-1.42 + NOSE_Z, 0.38, -0.4, 0.44),
-    station(0.15, 0.41, -0.45, 0.45),
+    station(-0.3, 0.41, -0.45, 0.45),
     station(0.7, 0.4, -0.45, 0.45),
     station(2.0, 0.33, -0.37, 0.42),
     station(HINGE_Z, 0.035, -0.02, 0.3),
@@ -73,11 +74,11 @@ export function createSopwithCamel(): Group {
   // Open cockpit: dark opening with a leather rim.
   const hole = new Mesh(new CircleGeometry(0.32, 14), mat(0x151310));
   hole.rotation.x = -Math.PI / 2;
-  hole.scale.set(1, 1.45, 1);
+  hole.scale.set(1, 1.0, 1);
   add(exterior, hole, 0, 0.456, 0.62 + COCKPIT_Z);
   const rim = new Mesh(new RingGeometry(0.32, 0.37, 14), leather);
   rim.rotation.x = -Math.PI / 2;
-  rim.scale.set(1, 1.45, 1);
+  rim.scale.set(1, 1.0, 1);
   add(exterior, rim, 0, 0.46, 0.62 + COCKPIT_Z);
 
   // Raised, rounded decking behind the pilot: it rises from the back of the cockpit and fades
@@ -99,14 +100,14 @@ export function createSopwithCamel(): Group {
       ],
     };
   };
-  const decking = loft([deck(1.02, 0), deck(1.16, 0.15), deck(1.5, 0.14), deck(2.2, 0.07), deck(2.9, 0)], () => PC10);
+  const decking = loft([deck(0.34, 0), deck(0.47, 0.16), deck(0.9, 0.14), deck(1.6, 0.07), deck(2.3, 0)], () => PC10);
   exterior.add(new Mesh(decking, mat(0xffffff, { vertexColors: true })));
 
   // Twin Vickers guns on top of the nose, breeches just in front of the pilot.
   for (const [i, x] of [[1, -0.12], [2, 0.12]] as const) {
     // Barrel jacket over the cowling, running back to the breech.
-    const jacket = new CylinderGeometry(0.048, 0.048, 1.15, 7).rotateX(Math.PI / 2);
-    add(exterior, new Mesh(jacket, steel), x, 0.53, -0.605);
+    const jacket = new CylinderGeometry(0.048, 0.048, 0.52, 7).rotateX(Math.PI / 2);
+    add(exterior, new Mesh(jacket, steel), x, 0.53, -0.94);
     const muzzle = named(new Object3D(), `muzzle_mg_${i}`);
     muzzle.position.set(x, 0.53, -1.2);
     exterior.add(muzzle);
@@ -119,8 +120,8 @@ export function createSopwithCamel(): Group {
   nose.position.z = NOSE_Z;
   exterior.add(nose);
   const cowl = new CylinderGeometry(0.5, 0.48, 0.55, 16, 1, true).rotateX(Math.PI / 2);
-  add(nose, new Mesh(cowl, mat(ALU, { metalness: 0.6, roughness: 0.35, side: DoubleSide })), 0, 0.02, -1.675);
-  const cowlLip = new Mesh(new RingGeometry(0.3, 0.5, 16), alu);
+  add(nose, new Mesh(cowl, mat(COWL_BLACK, { metalness: 0.3, roughness: 0.45, side: DoubleSide })), 0, 0.02, -1.675);
+  const cowlLip = new Mesh(new RingGeometry(0.3, 0.5, 16), cowlPaint);
   cowlLip.rotation.y = Math.PI; // face forward
   add(nose, cowlLip, 0, 0.02, -1.95);
   add(nose, new Mesh(new CircleGeometry(0.47, 16), mat(0x1a1a1a)), 0, 0.02, -1.42).rotation.y = Math.PI;
@@ -207,8 +208,9 @@ export function createSopwithCamel(): Group {
   const wire = mat(0x1c1c1c, { metalness: 0.5 });
   for (const s of [-1, 1]) {
     // Cabane struts (fuselage to upper wing).
-    wings.add(bar(new Vector3(s * 0.3, 0.44, -0.72), new Vector3(s * 0.35, upperBottom, -0.4), 0.022, steel));
-    wings.add(bar(new Vector3(s * 0.3, 0.44, -0.02), new Vector3(s * 0.35, upperBottom, 0.3), 0.022, steel));
+    // Front pair just behind the cowling, rear pair beside the front of the cockpit (positions are wing-relative).
+    wings.add(bar(new Vector3(s * 0.33, 0.44, -0.62 - WING_Z), new Vector3(s * 0.35, upperBottom, -0.4), 0.022, steel));
+    wings.add(bar(new Vector3(s * 0.37, 0.44, -0.3 - WING_Z), new Vector3(s * 0.35, upperBottom, 0.3), 0.022, steel));
     // Interplane struts.
     const sx = s * 2.8;
     const ly = lowerY(sx);
