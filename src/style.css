@@ -147,6 +147,13 @@ body {
 .hud-wep[data-state='locked'] .hud-wep-bar > span {
   background: var(--danger);
 }
+.speed-warn {
+  color: #ffb347;
+}
+.speed-over {
+  color: var(--danger);
+  font-weight: bold;
+}
 .brk-out {
   color: #ffb347;
 }

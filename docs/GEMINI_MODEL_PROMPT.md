@@ -74,7 +74,7 @@ AFTER THE CODE, also give me the aircraft's data as a JSON block, with numbers i
   "propRotationFromCockpit": "clockwise | anticlockwise | counter-rotating | none",
   "wep": { "available": false, "powerBoostPercent": 0, "maxMinutes": 0 },
   "airbrakes": { "available": false, "type": "dive brakes | speed brakes | none" },
-  "topSpeed_kmh": 0, "topSpeedAltitude_m": 0, "stallSpeed_kmh": 0,
+  "topSpeed_kmh": 0, "topSpeedAltitude_m": 0, "stallSpeed_kmh": 0, "neverExceedSpeed_kmh_IAS": 0,
   "climbRate_ms": 0, "serviceCeiling_m": 0, "rollRate_degs": 0,
   "armament": [{ "weapon": "", "count": 0, "calibre_mm": 0, "roundsPerGun": 0 }],
   "sources": "where these numbers come from, and which ones are estimates"

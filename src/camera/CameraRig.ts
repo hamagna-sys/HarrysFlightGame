@@ -31,6 +31,8 @@ export class CameraRig {
   invertY = false;
   chaseDistance = 15;
   chaseHeight = 3.2;
+  /** Camera shake 0..1 (e.g. overspeed buffeting). */
+  shake = 0;
 
   private freeYaw = 0;
   private freePitch = 0;
@@ -100,6 +102,12 @@ export class CameraRig {
       this.head.slerp(_q, damp(8, dt));
       this.camera.quaternion.copy(planeQuat).multiply(this.head).multiply(freeLook);
       this.camera.position.copy(eye).applyQuaternion(planeQuat).add(planePos);
+    }
+
+    if (this.shake > 0) {
+      const a = this.shake * (this.mode === 'cockpit' ? 0.012 : 0.006);
+      _e.set((Math.random() - 0.5) * a, (Math.random() - 0.5) * a, (Math.random() - 0.5) * a * 2, 'XYZ');
+      this.camera.quaternion.multiply(_q.setFromEuler(_e));
     }
   }
 }

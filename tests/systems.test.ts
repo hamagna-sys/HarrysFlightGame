@@ -105,3 +105,73 @@ describe('airbrakes', () => {
     expect(fm.airbrakeDeploy).toBe(0);
   });
 });
+
+describe('overspeed', () => {
+  /** Dive under the instructor at `deg` degrees nose-down, full throttle. */
+  function dive(spec: typeof prototypeFighter, deg: number, seconds: number, onStep?: (fm: FlightModel, t: number) => void) {
+    const fm = new FlightModel(spec);
+    fm.reset(new Vector3(0, 6000, 0), 0, 450 / 3.6, 1);
+    const ins = new Instructor();
+    const c = createInputs();
+    const a = (deg * Math.PI) / 180;
+    const aim = new Vector3(0, -Math.sin(a), -Math.cos(a));
+    for (let i = 0; i < seconds / DT && fm.position.y > 100; i++) {
+      c.throttle = 1;
+      ins.update(fm, aim, c, DT);
+      fm.step(DT, c);
+      onStep?.(fm, i * DT);
+    }
+    return fm;
+  }
+
+  it('reads IAS lower than true airspeed at altitude', () => {
+    const fm = fly(prototypeFighter, 450, 1, () => {});
+    expect(fm.ias).toBeLessThan(fm.airspeed);
+    expect(fm.ias).toBeGreaterThan(fm.airspeed * 0.85);
+  });
+
+  it('level flight at full power causes no buffet or stress', () => {
+    const fm = fly(prototypeFighter, 500, 20, () => {});
+    expect(fm.buffet).toBe(0);
+    expect(fm.stress).toBe(0);
+    expect(fm.structuralFailure).toBe(false);
+  });
+
+  it('a steep full-power dive reaches Vne and breaks the wings', () => {
+    let warnT = -1;
+    let vneT = -1;
+    let failT = -1;
+    const fm = dive(prototypeFighter, 60, 40, (f, t) => {
+      if (warnT < 0 && f.buffet > 0) warnT = t;
+      if (vneT < 0 && f.overspeedRatio >= 1) vneT = t;
+      if (failT < 0 && f.structuralFailure) failT = t;
+    });
+    expect(warnT).toBeGreaterThan(0);
+    expect(vneT).toBeGreaterThan(warnT);
+    expect(failT).toBeGreaterThan(vneT);
+    expect(failT - vneT).toBeLessThan(prototypeFighter.overspeed!.damageTime);
+    expect(fm.structuralFailure).toBe(true);
+  });
+
+  it('a brief excursion past Vne recovers without failure', () => {
+    const fm = new FlightModel(prototypeFighter);
+    const vne = prototypeFighter.overspeed!.vne;
+    fm.reset(new Vector3(0, 0, 0), 0, vne * 1.02, 1);
+    const c = createInputs();
+    for (let i = 0; i < 1 / DT; i++) fm.step(DT, c);
+    expect(fm.stress).toBeGreaterThan(0);
+    expect(fm.structuralFailure).toBe(false);
+    fm.reset(fm.position.clone(), 0, vne * 0.8, 0.5);
+    // reset clears state; simulate recovery from a stressed state instead
+    fm.stress = 0.4;
+    for (let i = 0; i < 4 / DT; i++) fm.step(DT, c);
+    expect(fm.stress).toBeLessThan(0.4);
+    expect(fm.structuralFailure).toBe(false);
+  });
+
+  it('planes without an overspeed spec never fail', () => {
+    const fm = dive({ ...prototypeFighter, overspeed: undefined }, 60, 40);
+    expect(fm.structuralFailure).toBe(false);
+    expect(fm.buffet).toBe(0);
+  });
+});

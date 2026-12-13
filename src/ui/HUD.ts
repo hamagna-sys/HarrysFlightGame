@@ -5,7 +5,11 @@ export interface ScreenPoint {
 }
 
 export interface HudState {
+  /** Indicated airspeed, km/h. */
   speedKmh: number;
+  /** Overspeed state, or null if the aircraft has no Vne. */
+  overspeed: { ratio: number; warnAt: number; stress: number } | null;
+  structuralFailure: boolean;
   altitude: number;
   /** Throttle lever 0..1.1 (above 1 = WEP zone). */
   throttle: number;
@@ -29,6 +33,7 @@ export class HUD {
   private readonly aim: HTMLElement;
   private readonly nose: HTMLElement;
   private readonly speed: HTMLElement;
+  private readonly speedRow: HTMLElement;
   private readonly alt: HTMLElement;
   private readonly thr: HTMLElement;
   private readonly thrBar: HTMLElement;
@@ -43,13 +48,14 @@ export class HUD {
   private readonly view: HTMLElement;
   private readonly warning: HTMLElement;
   private readonly crash: HTMLElement;
+  private readonly crashTitle: HTMLElement;
 
   constructor(root: HTMLElement) {
     root.innerHTML = `
       <div class="hud-aim"></div>
       <div class="hud-nose"></div>
       <div class="hud-panel hud-left">
-        <div><span class="label">SPD</span><span data-k="speed">0</span><span class="unit">km/h</span></div>
+        <div data-k="speedRow"><span class="label">IAS</span><span data-k="speed">0</span><span class="unit">km/h</span></div>
         <div><span class="label">ALT</span><span data-k="alt">0</span><span class="unit">m</span></div>
         <div data-k="thrRow"><span class="label">THR</span><span data-k="thr">0</span><span class="unit" data-k="thrUnit">%</span></div>
         <div class="hud-bar"><div data-k="thrBar"></div></div>
@@ -64,12 +70,13 @@ export class HUD {
         <div><span class="label">VIEW</span><span data-k="view">CHASE</span></div>
       </div>
       <div class="hud-warning" data-k="warning"></div>
-      <div class="hud-crash" data-k="crash">CRASHED<small>Press R or Enter to respawn</small></div>
+      <div class="hud-crash" data-k="crash"><span data-k="crashTitle">CRASHED</span><small>Press R or Enter to respawn</small></div>
     `;
     const q = (k: string) => root.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
     this.aim = root.querySelector('.hud-aim')!;
     this.nose = root.querySelector('.hud-nose')!;
     this.speed = q('speed');
+    this.speedRow = q('speedRow');
     this.alt = q('alt');
     this.thr = q('thr');
     this.thrBar = q('thrBar');
@@ -84,12 +91,16 @@ export class HUD {
     this.view = q('view');
     this.warning = q('warning');
     this.crash = q('crash');
+    this.crashTitle = q('crashTitle');
   }
 
   update(s: HudState): void {
     place(this.aim, s.aim);
     place(this.nose, s.nose);
     this.speed.textContent = Math.round(s.speedKmh).toString();
+    const o = s.overspeed;
+    this.speedRow.classList.toggle('speed-warn', !!o && o.ratio >= o.warnAt && o.ratio < 1);
+    this.speedRow.classList.toggle('speed-over', !!o && o.ratio >= 1);
     this.alt.textContent = Math.round(s.altitude).toString();
     const inWep = s.throttle > 1;
     this.thr.textContent = inWep ? 'WEP' : Math.round(s.throttle * 100).toString();
@@ -118,10 +129,16 @@ export class HUD {
     const warnings: string[] = [];
     if (s.pullUp) warnings.push('PULL UP');
     if (s.stallWarning) warnings.push('STALL');
+    if (o && !s.structuralFailure && o.ratio >= o.warnAt) {
+      warnings.push(o.stress > 0.05 ? `OVERSPEED · STRUCTURE ${Math.round((1 - o.stress) * 100)}%` : 'OVERSPEED');
+    }
+    if (s.structuralFailure && !s.crashed) warnings.push('STRUCTURAL FAILURE · press R');
     if (s.overrides.length) warnings.push(`MANUAL ${s.overrides.join(' ')}`);
     this.warning.textContent = warnings.join('  ·  ');
-    this.warning.classList.toggle('danger', s.pullUp || s.stallWarning);
+    const overspeedDanger = !!o && o.ratio >= 1;
+    this.warning.classList.toggle('danger', s.pullUp || s.stallWarning || overspeedDanger || s.structuralFailure);
     this.crash.style.display = s.crashed ? 'flex' : 'none';
+    this.crashTitle.textContent = s.structuralFailure ? 'WINGS FAILED' : 'CRASHED';
   }
 }
 

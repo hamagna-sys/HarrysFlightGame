@@ -51,6 +51,8 @@ export interface AircraftSpec {
   wep?: WepSpec;
   /** Airbrakes / dive brakes. Leave out if the aircraft has none. */
   airbrake?: AirbrakeSpec;
+  /** Never-exceed speed and what happens beyond it. Leave out for an indestructible airframe. */
+  overspeed?: OverspeedSpec;
 
   // --- Handling (arcade layer) ---
   /** Maximum commanded rotation rates in rad/s. */
@@ -127,4 +129,19 @@ export interface AirbrakeSpec {
   dragCoef: number;
   /** Seconds to fully open or close. */
   deployTime: number;
+}
+
+/**
+ * Overspeed: above the never-exceed speed (Vne) the airframe is overstressed.
+ * Speeds are INDICATED airspeed (what the air "feels" like), so higher up you can dive faster.
+ */
+export interface OverspeedSpec {
+  /** Never-exceed indicated airspeed in m/s (km/h / 3.6). */
+  vne: number;
+  /** Buffeting and the OVERSPEED warning start at this fraction of Vne (e.g. 0.93). */
+  warnAt: number;
+  /** Seconds just above Vne before the structure fails; much less when far above. */
+  damageTime: number;
+  /** Stress shed per second once back below Vne (stress runs 0..1). */
+  recoveryRate: number;
 }

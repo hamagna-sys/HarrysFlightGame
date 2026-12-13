@@ -45,6 +45,12 @@ export const prototypeFighter: AircraftSpec = {
     dragCoef: 0.06,
     deployTime: 1.5,
   },
+  overspeed: {
+    vne: 760 / 3.6, // 760 km/h indicated
+    warnAt: 0.93,
+    damageTime: 4,
+    recoveryRate: 0.15,
+  },
 
   maxPitchRate: 1.3,
   maxRollRate: 2.6,

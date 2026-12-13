@@ -10,3 +10,6 @@ const game = new Game(
   { autoplay: params.has('autoplay') },
 );
 game.start();
+
+// Test hook for headless checks only.
+if (params.has('autoplay')) (window as unknown as { __game: Game }).__game = game;

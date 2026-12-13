@@ -133,6 +133,7 @@ export class Game {
     player.syncVisual(this.running && !this.crashed ? dt : 0, this.accumulator / PHYSICS_DT);
     this.rig.update(dt, freeLook, player.renderPosition, player.renderOrientation, player.model.eye);
     this.world.update(this.camera.position, player.renderPosition);
+    this.rig.shake = this.running && !this.crashed ? player.fm.buffet : 0;
     this.updateHud();
     this.updateMinimap();
 
@@ -184,7 +185,9 @@ export class Game {
 
     this.rig.aimDirection(_aim);
     this.hud.update({
-      speedKmh: fm.airspeed * 3.6,
+      speedKmh: fm.ias * 3.6,
+      overspeed: fm.spec.overspeed ? { ratio: fm.overspeedRatio, warnAt: fm.spec.overspeed.warnAt, stress: fm.stress } : null,
+      structuralFailure: fm.structuralFailure,
       altitude: fm.position.y,
       throttle: this.throttle.value,
       wep: fm.spec.wep

@@ -105,6 +105,19 @@ export class FlightModel {
   /** Airbrake position, 0 = closed, 1 = fully open. */
   airbrakeDeploy = 0;
 
+  /** Indicated airspeed, m/s: true airspeed corrected for air density. */
+  ias = 0;
+  /** ias / Vne (0 if the aircraft has no overspeed limit). */
+  overspeedRatio = 0;
+  /** Airframe overstress 0..1; at 1 the structure fails. */
+  stress = 0;
+  /** Buffeting intensity 0..1 near and above Vne. */
+  buffet = 0;
+  /** The wings have failed: no control, little lift. */
+  structuralFailure = false;
+  private time = 0;
+  private failureRollDir = -1;
+
   constructor(readonly spec: AircraftSpec) {}
 
   /**
@@ -126,6 +139,38 @@ export class FlightModel {
     this.wepCharge = 1;
     this.wepLocked = false;
     this.airbrakeDeploy = 0;
+    this.ias = speed;
+    this.overspeedRatio = 0;
+    this.stress = 0;
+    this.buffet = 0;
+    this.structuralFailure = false;
+    this.time = 0;
+  }
+
+  /** Track overstress beyond Vne; may fail the structure. */
+  private updateOverspeed(dt: number, rho: number): void {
+    const o = this.spec.overspeed;
+    this.ias = this.airspeed * Math.sqrt(rho / SEA_LEVEL_DENSITY);
+    if (!o) {
+      this.overspeedRatio = this.buffet = 0;
+      return;
+    }
+    const r = this.ias / o.vne;
+    this.overspeedRatio = r;
+    this.buffet = clamp((r - o.warnAt) / (1.05 - o.warnAt), 0, 1);
+    if (this.structuralFailure) return;
+    if (r > 1) {
+      // The further over Vne, the faster the airframe gives way.
+      this.stress += (dt / o.damageTime) * (1 + (r - 1) * 20);
+      if (this.stress >= 1) {
+        this.stress = 1;
+        this.structuralFailure = true;
+        // One wing goes first: roll towards the side that is already dropping.
+        this.failureRollDir = this.rates.roll > 0 ? 1 : -1;
+      }
+    } else {
+      this.stress = Math.max(0, this.stress - o.recoveryRate * dt);
+    }
   }
 
   /** Update the WEP meter and decide whether WEP is boosting this step. */
@@ -217,6 +262,7 @@ export class FlightModel {
 
   step(dt: number, input: ControlInputs): void {
     const s = this.spec;
+    this.time += dt;
 
     this.throttle += (clamp(input.throttle, 0, 1) - this.throttle) * Math.min(1, dt * s.engineSpool);
     this.updateWep(dt, input.wep && this.throttle > 0.95);
@@ -240,6 +286,8 @@ export class FlightModel {
     this.right(_right);
     const rho = airDensity(this.position.y);
     const qbar = 0.5 * rho * speed * speed;
+    this.updateOverspeed(dt, rho);
+    const broken = this.structuralFailure;
 
     _aero.set(0, 0, 0);
     if (flying) {
@@ -248,7 +296,7 @@ export class FlightModel {
 
       _liftDir.copy(_up).addScaledVector(_vDir, -_up.dot(_vDir));
       if (_liftDir.lengthSq() > 1e-8) {
-        _aero.addScaledVector(_liftDir.normalize(), qbar * s.wingArea * cl);
+        _aero.addScaledVector(_liftDir.normalize(), qbar * s.wingArea * cl * (broken ? 0.3 : 1));
       }
 
       const cd =
@@ -257,6 +305,7 @@ export class FlightModel {
         s.idleDrag * (1 - this.throttle) +
         (s.airbrake?.dragCoef ?? 0) * this.airbrakeDeploy +
         stallSeverity * 0.12 +
+        (broken ? 0.06 : 0) +
         0.4 * this.beta * this.beta;
       _aero.addScaledVector(_vDir, -qbar * s.wingArea * cd);
 
@@ -284,10 +333,12 @@ export class FlightModel {
     // Limit pitch rate so the turn never exceeds the g limit
     // (gravity can add up to 1 g on top of the turn itself).
     const gRate = ((s.maxG - 1) * GRAVITY) / Math.max(speed, 30);
-    let targetPitch = clamp(input.pitch, -1, 1) * s.maxPitchRate * eff;
+    // After a structural failure the controls no longer do anything.
+    const control = broken ? 0 : 1;
+    let targetPitch = clamp(input.pitch, -1, 1) * s.maxPitchRate * eff * control;
     targetPitch = clamp(targetPitch, alphaHold - 0.5 * gRate, alphaHold + gRate);
-    const targetRoll = clamp(input.roll, -1, 1) * s.maxRollRate * eff;
-    const targetYaw = clamp(input.yaw, -1, 1) * s.maxYawRate * eff;
+    const targetRoll = broken ? this.failureRollDir * 3 : clamp(input.roll, -1, 1) * s.maxRollRate * eff;
+    const targetYaw = clamp(input.yaw, -1, 1) * s.maxYawRate * eff * control;
 
     const k = Math.min(1, s.controlResponse * dt);
     this.rates.pitch += (targetPitch - this.rates.pitch) * k;
@@ -297,6 +348,14 @@ export class FlightModel {
     if (stallSeverity > 0) {
       // A stalled wing drops: kick the roll towards the side we are slipping to.
       this.rates.roll += (this.beta >= 0 ? 1 : -1) * stallSeverity * s.stallWingDrop * dt;
+    }
+
+    if (this.buffet > 0 && !broken) {
+      // Buffeting: the airframe shakes. Deterministic noise so tests are repeatable.
+      const t = this.time;
+      const b = this.buffet * 0.35;
+      this.rates.pitch += Math.sin(t * 37.1) * Math.sin(t * 5.3) * b * dt * 60;
+      this.rates.roll += Math.sin(t * 29.7 + 1.3) * Math.sin(t * 4.1) * b * dt * 60;
     }
 
     // Weathervaning: the airflow pushes the nose back towards the flight path.

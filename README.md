@@ -35,7 +35,9 @@ Key bindings live in `src/core/bindings.ts`.
 ## How it works
 
 - `src/flight/FlightModel.ts`: arcade physics. Real lift, drag and thrust move the plane; rotation is
-  commanded rates plus weathervane stability. Includes stalls, a g limit and high-speed control stiffening.
+  commanded rates plus weathervane stability. Includes stalls, a g limit, high-speed control stiffening
+  and overspeed: past the plane's never-exceed speed (Vne, indicated airspeed) the airframe takes stress
+  and the wings fail if you stay there. The HUD speed is indicated airspeed (IAS).
 - `src/flight/Instructor.ts`: the virtual pilot. It turns the mouse-aim direction into stick inputs: wings level
   for small corrections, bank and pull for big ones, aims the flight path and refuses to stall.
 - `src/camera/CameraRig.ts`: owns the mouse-aim direction; chase and cockpit cameras.
