@@ -164,3 +164,26 @@ describe('home airfield', () => {
     }
   });
 });
+
+describe('maps', () => {
+  it('the flat map is level everywhere you can fly and starts you at 1000 ft, 100 mph', async () => {
+    const { findMap } = await import('../src/world/maps');
+    const { FLAT_GROUND } = await import('../src/world/Terrain');
+    const flat = findMap('flat')!;
+    const terrain = new Terrain(7, 32000, 220, [], 'flat');
+    for (let x = -14000; x <= 14000; x += 2000) {
+      for (let z = -14000; z <= 14000; z += 2000) expect(terrain.heightAt(x, z)).toBeCloseTo(FLAT_GROUND, 3);
+    }
+    expect(flat.spawn.kind).toBe('air');
+    if (flat.spawn.kind === 'air') {
+      expect(flat.spawn.altitude / 0.3048).toBeCloseTo(1000, 0);
+      expect(flat.spawn.speed / 0.44704).toBeCloseTo(100, 0);
+    }
+  });
+
+  it('the island map still starts on the runway', async () => {
+    const { findMap, MAPS } = await import('../src/world/maps');
+    expect(MAPS[0].id).toBe('island');
+    expect(findMap('island')!.spawn.kind).toBe('runway');
+  });
+});

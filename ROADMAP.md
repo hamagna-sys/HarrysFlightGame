@@ -20,6 +20,7 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Second map, Flat: level farmland with an air start at 1,000 ft and 100 mph, picked on the start screen.
 - War Thunder-style mouse aim: the nose (guns) sits on the circle, big turns snap round at the full roll
   rate while small corrections stay calm, and a mouse sensitivity slider and invert-Y on the pause screen.
 - Aircraft model contract + validator (`docs/MODEL_CONTRACT.md`) and a Gemini prompt

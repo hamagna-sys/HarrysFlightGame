@@ -249,6 +249,32 @@ body {
   margin: 6px 0 18px;
   color: #9fb6c9;
 }
+.maps {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  cursor: default;
+}
+.overlay-card .maps button {
+  padding: 6px 18px;
+  font-size: 15px;
+  color: #d6e4ee;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.overlay-card .maps button.selected {
+  color: #0b1a26;
+  background: #9fd8ff;
+  border-color: #9fd8ff;
+}
+.map-blurb {
+  margin: 8px 0 14px;
+  color: #9fb6c9;
+  font-size: 14px;
+}
+.takeoff.hidden {
+  display: none;
+}
 .takeoff {
   max-width: 460px;
   margin: 0 auto 18px;

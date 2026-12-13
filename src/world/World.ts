@@ -9,9 +9,10 @@ import {
   Vector3,
 } from 'three';
 import type { GroundProvider } from '../flight/FlightModel';
-import { type Airfield, createAirfield, HOME_FIELD } from './Airfield';
+import { type Airfield, createAirfield } from './Airfield';
 import { createClouds } from './Clouds';
 import { Sky, SKY_COLORS } from './Sky';
+import type { MapDef } from './maps';
 import { Terrain } from './Terrain';
 
 export const WATER_LEVEL = 0;
@@ -21,11 +22,12 @@ export class World implements GroundProvider {
   readonly sky: Sky;
   readonly sun: DirectionalLight;
   readonly sunDirection = new Vector3(-0.45, 0.75, -0.5).normalize();
-  readonly airfields: readonly Airfield[] = [HOME_FIELD];
+  readonly airfields: readonly Airfield[];
   /** Ground height of each airfield, same order as `airfields`. */
   readonly airfieldElevations: readonly number[];
 
-  constructor(scene: Scene) {
+  constructor(scene: Scene, readonly map: MapDef) {
+    this.airfields = map.airfields;
     scene.fog = new Fog(SKY_COLORS.horizon, 3000, 26000);
 
     this.sky = new Sky(this.sunDirection);
@@ -50,6 +52,7 @@ export class World implements GroundProvider {
       32000,
       220,
       this.airfields.map((f) => ({ x: f.x, z: f.z, heading: f.heading, halfLength: f.length / 2, halfWidth: f.width / 2, blend: 350 })),
+      map.terrain,
     );
     scene.add(this.terrain.mesh);
     this.airfieldElevations = this.terrain.flatElevations;

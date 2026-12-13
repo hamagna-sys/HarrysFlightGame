@@ -15,9 +15,19 @@ Then open the URL Vite prints (usually http://localhost:5173) and click **Click 
 Other commands: `npm test` (flight model tests), `npm run build` (production build into `dist/`).
 Add `?autoplay` to the URL to run the sim without capturing the mouse (handy for testing).
 
+## Maps
+
+Pick a map on the start screen (remembered between visits, or force one with `?map=island` / `?map=flat`):
+
+- **Island**: hills, sea and a grass strip. You start on the runway.
+- **Flat**: open, level farmland. You start in the air at 1,000 ft, doing 100 mph. The place to practise
+  fighting.
+
+Maps live in `src/world/maps.ts`.
+
 ## Taking off and landing
 
-You start parked on a grass strip, engine idling, tail on the ground.
+On the Island map you start parked on a grass strip, engine idling, tail on the ground.
 
 1. **Throttle up** with Shift. The rotary's torque swings the nose left; the instructor holds it with rudder.
 2. **Keep the aim on the horizon**: the tail comes up as speed builds.

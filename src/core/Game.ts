@@ -8,6 +8,7 @@ import { CameraRig } from '../camera/CameraRig';
 import { Instructor } from '../flight/Instructor';
 import { HUD, type ScreenPoint } from '../ui/HUD';
 import { Minimap } from '../ui/Minimap';
+import { type MapDef, MAPS } from '../world/maps';
 import { World } from '../world/World';
 import { Input } from './Input';
 import { ThrottleLever } from './ThrottleLever';
@@ -15,6 +16,8 @@ import { ThrottleLever } from './ThrottleLever';
 const PHYSICS_DT = 1 / 120;
 /** Throttle change per second while Shift / Ctrl is held. */
 const THROTTLE_RATE = 1.0;
+/** Throttle for an air start: about what holds 100 mph level in the Camel. */
+const AIR_START_THROTTLE = 0.75;
 
 const _aim = new Vector3();
 const _tmp = new Vector3();
@@ -24,6 +27,8 @@ const _yAxis = new Vector3(0, 1, 0);
 export interface GameOptions {
   /** Run the simulation without pointer lock (for automated testing / demos). */
   autoplay?: boolean;
+  /** The map to fly on (defaults to the first one). */
+  map?: MapDef;
 }
 
 export class Game {
@@ -63,7 +68,7 @@ export class Game {
     this.input = new Input(this.renderer.domElement);
     overlay.addEventListener('click', () => this.input.requestLock());
 
-    this.world = new World(this.scene);
+    this.world = new World(this.scene, options.map ?? MAPS[0]);
     this.player = new Aircraft(DEFAULT_AIRCRAFT);
     this.player.fm.ground = this.world;
     this.throttle = new ThrottleLever(!!DEFAULT_AIRCRAFT.wep, THROTTLE_RATE);
@@ -108,16 +113,27 @@ export class Game {
   }
 
   private respawn(): void {
-    // Start at the beginning of the home strip, engine idling, pointing down the runway.
-    const field = this.world.airfields[0];
-    const start = fieldPoint(field, -field.length / 2 + 40);
-    this.player.fm.placeOnGround(start.x, start.z, field.heading);
+    const spawn = this.world.map.spawn;
+    let heading: number;
+    if (spawn.kind === 'air') {
+      // In the air, flying level at cruise power.
+      heading = spawn.heading;
+      const y = this.world.heightAt(spawn.x, spawn.z) + spawn.altitude;
+      this.player.fm.reset(_tmp.set(spawn.x, y, spawn.z), heading, spawn.speed, AIR_START_THROTTLE);
+      this.throttle.set(AIR_START_THROTTLE);
+    } else {
+      // At the beginning of the home strip, engine idling, pointing down the runway.
+      const field = this.world.airfields[0];
+      const start = fieldPoint(field, -field.length / 2 + 40);
+      heading = field.heading;
+      this.player.fm.placeOnGround(start.x, start.z, heading);
+      this.throttle.set(0);
+    }
     this.player.savePrevious();
-    this.throttle.set(0);
     this.airbrakeOn = false;
     this.instructor.reset();
-    // Aim level down the strip (not up at the sky the nose is pointing at).
-    this.rig.resetAim(_level.setFromAxisAngle(_yAxis, -field.heading));
+    // Aim level along the heading (on the ground, not up at the sky the nose is pointing at).
+    this.rig.resetAim(_level.setFromAxisAngle(_yAxis, -heading));
     this.crashed = false;
     this.accumulator = 0;
   }

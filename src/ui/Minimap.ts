@@ -5,6 +5,8 @@ export interface MinimapTerrain {
   /** Side length of the square terrain in metres, centred on the origin. */
   readonly size: number;
   heightAt(x: number, z: number): number;
+  /** 'flat' maps are all farmland, so low ground is drawn green rather than as beach. */
+  readonly shape?: string;
 }
 
 export interface MinimapState {
@@ -204,7 +206,7 @@ export class Minimap {
         const slope = Math.hypot(dx, dz);
         // Light from the north-west.
         const shade = Math.max(0.55, Math.min(1.25, 1 + (-dx - dz) * 0.9));
-        const [r, g, b] = colourFor(h, slope);
+        const [r, g, b] = this.terrain.shape === 'flat' && h > 0 ? FARMLAND : colourFor(h, slope);
         const k = h <= 0 ? 1 : shade;
         const o = (j * n + i) * 4;
         image.data[o] = Math.min(255, r * k);
@@ -217,6 +219,8 @@ export class Minimap {
     return canvas;
   }
 }
+
+const FARMLAND: [number, number, number] = [104, 140, 66];
 
 function colourFor(h: number, slope: number): [number, number, number] {
   if (h <= 0) {

@@ -81,7 +81,7 @@ export class HUD {
       </div>
       <div class="hud-warning" data-k="warning"></div>
       <div class="hud-hint" data-k="hint"></div>
-      <div class="hud-crash" data-k="crash"><span data-k="crashTitle">CRASHED</span><small>Press R or Enter to respawn</small></div>
+      <div class="hud-crash" data-k="crash"><span data-k="crashTitle">CRASHED</span><small>Press R or Enter to start again</small></div>
     `;
     const q = (k: string) => root.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
     this.aim = root.querySelector('.hud-aim')!;

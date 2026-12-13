@@ -13,6 +13,11 @@ export interface FlatArea {
   blend: number;
 }
 
+export type TerrainShape = 'island' | 'flat';
+
+/** Height of the level farmland on the flat map (just above the sea plane so they never fight). */
+export const FLAT_GROUND = 5;
+
 /** Flat zones extend this far past the requested area so the coarse terrain grid is level under it. */
 const FLAT_PADDING = 160;
 
@@ -33,6 +38,7 @@ export class Terrain {
     size = 32000,
     segments = 220,
     private readonly flats: FlatArea[] = [],
+    readonly shape: TerrainShape = 'island',
   ) {
     this.half = size / 2;
     // Each flat area sits at the average natural height under it.
@@ -100,6 +106,12 @@ export class Terrain {
 
   /** Analytic terrain shape before any levelling. */
   private natural(x: number, z: number): number {
+    if (this.shape === 'flat') {
+      // Level ground right out to the edge of the map, then a drop into the sea.
+      const r = Math.max(Math.abs(x), Math.abs(z)) / this.half;
+      const mask = 1 - smoothstep(0.93, 0.99, r);
+      return FLAT_GROUND * mask + -220 * (1 - mask);
+    }
     const nx = x / 5500;
     const nz = z / 5500;
     const base = fbm(nx, nz, 5, this.seed);
@@ -143,6 +155,8 @@ export class Terrain {
     const forest = new Color(0x3e6b30);
     const rock = new Color(0x77706a);
     const snow = new Color(0xf2f5f8);
+    const wheat = new Color(0xb5a85a);
+    const meadow = new Color(0x7a9a45);
 
     for (let i = 0; i < pos.count; i += 3) {
       a.fromBufferAttribute(pos, i);
@@ -155,7 +169,13 @@ export class Terrain {
       const slope = 1 - Math.abs(normalY);
       const jitter = (valueNoise(cx / 300, cz / 300, 3) - 0.5) * 0.12;
 
-      if (h < -4) color.copy(seabed);
+      if (this.shape === 'flat' && h > 0) {
+        // Patchwork farmland: fields of grass, crops and the odd wood, so you can judge speed and height.
+        const field = valueNoise(cx / 700, cz / 700, 21);
+        if (field < 0.3) color.copy(forest);
+        else if (field > 0.72) color.copy(wheat);
+        else color.copy(grass).lerp(meadow, valueNoise(cx / 350, cz / 350, 5));
+      } else if (h < -4) color.copy(seabed);
       else if (h < 18) color.copy(sand);
       else if (h > 1150 && slope < 0.5) color.copy(snow);
       else if (slope > 0.35 || h > 950) color.copy(rock);
