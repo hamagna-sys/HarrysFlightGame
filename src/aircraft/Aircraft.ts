@@ -41,6 +41,10 @@ export class Aircraft {
     this.renderOrientation.slerpQuaternions(this.prevOrientation, this.fm.orientation, blend);
     this.model.root.position.copy(this.renderPosition);
     this.model.root.quaternion.copy(this.renderOrientation);
-    this.animator.animate(dt, { controls: this.controls, throttle: this.fm.throttle });
+    this.animator.animate(dt, {
+      controls: this.controls,
+      throttle: this.fm.throttle,
+      airbrake: this.fm.airbrakeDeploy,
+    });
   }
 }

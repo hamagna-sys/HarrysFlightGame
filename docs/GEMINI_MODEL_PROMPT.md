@@ -51,6 +51,9 @@ as a child offset from the pivot):
   axis by a positive angle must move the trailing edge towards +X.
 - If a hinge line is swept, rotate the pivot so its local X axis runs along the hinge.
 - Optional: "flap_L", "flap_R" (like ailerons), "gear" (Group with all landing gear, modelled extended).
+- If the aircraft has airbrakes or dive brakes: "airbrake_1", "airbrake_2", ... one pivot per panel on its
+  hinge, modelled CLOSED. Set userData.openAngle to the angle (radians, about the pivot's local X axis) that
+  opens it fully.
 
 Points (empty THREE.Object3D):
 - "muzzle_<weapon>_<n>" at the tip of every gun barrel, e.g. "muzzle_mg_1", "muzzle_mg_2", "muzzle_cannon_1".
@@ -69,6 +72,8 @@ AFTER THE CODE, also give me the aircraft's data as a JSON block, with numbers i
   "emptyMass_kg": 0, "loadedMass_kg": 0,
   "enginePowerPerEngine_kW": 0, "jetThrustPerEngine_kN": 0,
   "propRotationFromCockpit": "clockwise | anticlockwise | counter-rotating | none",
+  "wep": { "available": false, "powerBoostPercent": 0, "maxMinutes": 0 },
+  "airbrakes": { "available": false, "type": "dive brakes | speed brakes | none" },
   "topSpeed_kmh": 0, "topSpeedAltitude_m": 0, "stallSpeed_kmh": 0,
   "climbRate_ms": 0, "serviceCeiling_m": 0, "rollRate_degs": 0,
   "armament": [{ "weapon": "", "count": 0, "calibre_mm": 0, "roundsPerGun": 0 }],

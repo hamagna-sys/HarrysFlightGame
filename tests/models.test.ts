@@ -108,3 +108,13 @@ describe('propeller spin direction', () => {
     expect(model.propellers[0].node.rotation.z).toBeGreaterThan(0);
   });
 });
+
+describe('airbrake parts', () => {
+  it('open with the airbrake position', () => {
+    const { model } = bindAircraftModel(MODELS['placeholder-fighter']());
+    const brakes = model.surfaces.filter((s) => s.kind === 'airbrake');
+    expect(brakes).toHaveLength(2);
+    new ModelAnimator(model).animate(0.016, { controls: createInputs(), throttle: 1, airbrake: 1 });
+    expect(brakes[0].node.rotation.x).toBeGreaterThan(1);
+  });
+});

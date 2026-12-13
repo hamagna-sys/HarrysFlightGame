@@ -59,6 +59,7 @@ pivot so its local X axis runs along the hinge line.
 | Name | What it is |
 | --- | --- |
 | `flap_L`, `flap_R` | Like ailerons, + = trailing edge down |
+| `airbrake`, `airbrake_1`, `airbrake_2`… | Pivot on each airbrake / dive-brake panel's hinge. Rotates about **local X** when the brakes open, by `userData.openAngle` radians (default 1.2; can be negative) |
 | `gear` | Group with all landing gear (shown when the gear is down) |
 | `exhaust_1`, `exhaust_2`… | Empties at exhaust outlets (for smoke and flames) |
 | `canopy` | Canopy glass and frame seen from outside; hidden in cockpit view. Any node with `userData.hideInCockpit = true` is hidden too |

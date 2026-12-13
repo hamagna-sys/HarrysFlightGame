@@ -14,6 +14,8 @@ export interface AnimationState {
   flaps?: number;
   /** Landing gear down? */
   gearDown?: boolean;
+  /** Airbrake position 0..1. */
+  airbrake?: number;
 }
 
 /** Drives any contract-conforming model: view mode, propellers, control surfaces, gear. */
@@ -21,6 +23,8 @@ export class ModelAnimator {
   /** Maximum control surface deflection in radians. */
   maxDeflection = 0.4;
   maxFlap = 0.7;
+  /** Default airbrake opening angle (rad); a part's userData.openAngle overrides it. */
+  maxAirbrake = 1.2;
 
   /**
    * @param defaultSpin spin direction for propellers that don't set their own:
@@ -50,7 +54,10 @@ export class ModelAnimator {
     const c = state.controls;
     const d = this.maxDeflection;
     for (const s of this.model.surfaces) {
-      const [axis, angle] = this.deflection(s.kind, c, d, state.flaps ?? 0);
+      const [axis, angle] =
+        s.kind === 'airbrake'
+          ? [AXIS_X, (state.airbrake ?? 0) * (s.node.userData?.openAngle ?? this.maxAirbrake)]
+          : this.deflection(s.kind, c, d, state.flaps ?? 0);
       s.node.quaternion.copy(s.rest).multiply(_q.setFromAxisAngle(axis, angle));
     }
 
@@ -73,6 +80,8 @@ export class ModelAnimator {
       case 'flapL':
       case 'flapR':
         return [AXIS_X, flaps * this.maxFlap];
+      case 'airbrake':
+        return [AXIS_X, 0];
     }
   }
 }

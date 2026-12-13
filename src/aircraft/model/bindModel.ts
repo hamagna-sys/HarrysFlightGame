@@ -21,6 +21,7 @@ const SURFACE_PATTERNS: [SurfaceKind, RegExp][] = [
   ['rudder', PART_PATTERNS.rudder],
   ['flapL', PART_PATTERNS.flapL],
   ['flapR', PART_PATTERNS.flapR],
+  ['airbrake', PART_PATTERNS.airbrake],
 ];
 
 /**

@@ -20,7 +20,8 @@ Add `?autoplay` to the URL to run the sim without capturing the mouse (handy for
 | Input | Action |
 | --- | --- |
 | Mouse | Aim: the instructor flies the plane towards the circle |
-| W / S | Throttle up / down |
+| W / S | Throttle up / down. At 100%, release and press W again for WEP (emergency power) |
+| B | Airbrakes on / off |
 | A / D, Q / E, ↑ / ↓ | Manual roll / rudder / pitch override |
 | C or right mouse (hold) | Free look |
 | Mouse wheel | Chase camera distance |

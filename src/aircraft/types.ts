@@ -47,6 +47,10 @@ export interface AircraftSpec {
    * Leave out for jets and other aircraft without a propeller.
    */
   propeller?: PropellerSpec;
+  /** War Emergency Power: a temporary power boost above 100% throttle. Leave out if the aircraft has none. */
+  wep?: WepSpec;
+  /** Airbrakes / dive brakes. Leave out if the aircraft has none. */
+  airbrake?: AirbrakeSpec;
 
   // --- Handling (arcade layer) ---
   /** Maximum commanded rotation rates in rad/s. */
@@ -93,4 +97,24 @@ export interface PropellerSpec {
   gyroscopic: number;
   /** Airspeed (m/s) at which torque and slipstream are at their "full" strength; stronger below, weaker above. */
   referenceSpeed: number;
+}
+
+/** War Emergency Power (WEP): extra power for a limited time, then it must recharge. */
+export interface WepSpec {
+  /** Extra engine power while WEP is on, as a fraction (0.15 = +15%). */
+  powerBoost: number;
+  /** Seconds of continuous WEP from a full meter. */
+  duration: number;
+  /** Seconds to refill an empty meter while WEP is off. */
+  rechargeTime: number;
+  /** After running the meter empty, WEP stays locked until it refills to this fraction (0..1). */
+  unlockAt: number;
+}
+
+/** Airbrakes / dive brakes: extra drag on demand. */
+export interface AirbrakeSpec {
+  /** Drag coefficient added when fully open (compare cd0, usually 0.02-0.03). */
+  dragCoef: number;
+  /** Seconds to fully open or close. */
+  deployTime: number;
 }

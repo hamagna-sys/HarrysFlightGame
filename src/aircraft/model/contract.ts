@@ -31,6 +31,8 @@ import type { Group, Object3D, Quaternion, Vector3 } from 'three';
  *
  *   OPTIONAL
  *     flap_L[_N], flap_R[_N]   Like ailerons, + = trailing edge down.
+ *     airbrake[_N]             Pivot on the brake panel's hinge; rotates about its local X.
+ *                              Fully open = +maxAirbrake rad (userData.openAngle overrides, may be negative).
  *     gear                     Group with the landing gear (hidden when retracted).
  *     exhaust_N                Empty at each exhaust stack, pointing out of the exhaust.
  *     hit_<zone>               Invisible mesh/box covering a damage zone. Zones: engine, pilot, fuel,
@@ -45,7 +47,7 @@ import type { Group, Object3D, Quaternion, Vector3 } from 'three';
 export const HIT_ZONES = ['engine', 'pilot', 'fuel', 'wing_L', 'wing_R', 'tail', 'fuselage'] as const;
 export type HitZone = (typeof HIT_ZONES)[number];
 
-export type SurfaceKind = 'aileronL' | 'aileronR' | 'elevator' | 'rudder' | 'flapL' | 'flapR';
+export type SurfaceKind = 'aileronL' | 'aileronR' | 'elevator' | 'rudder' | 'flapL' | 'flapR' | 'airbrake';
 
 /** Name patterns for every part. Exported so tools (validator, review app) share them. */
 export const PART_PATTERNS = {
@@ -60,6 +62,7 @@ export const PART_PATTERNS = {
   rudder: /^rudder(_\d+)?$/,
   flapL: /^flap_L(_\d+)?$/,
   flapR: /^flap_R(_\d+)?$/,
+  airbrake: /^airbrake(_\d+)?$/,
   gear: /^gear$/,
   muzzle: /^muzzle_([a-z0-9]+)_\d+$/i,
   exhaust: /^exhaust(_\d+)?$/,

@@ -112,6 +112,45 @@ body {
   background: var(--hud);
 }
 
+.hud-bar > div.wep-on,
+.wep-on {
+  color: #ffb347;
+}
+.hud-bar > div.wep-on {
+  background: #ffb347;
+}
+.hud-wep {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.hud-wep-bar {
+  display: inline-block;
+  width: 70px;
+  height: 6px;
+  margin: 0 8px 2px 0;
+  vertical-align: middle;
+}
+.hud-wep-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--hud);
+}
+.hud-wep[data-state='active'] {
+  color: #ffb347;
+}
+.hud-wep[data-state='active'] .hud-wep-bar > span {
+  background: #ffb347;
+}
+.hud-wep[data-state='locked'] {
+  color: var(--danger);
+}
+.hud-wep[data-state='locked'] .hud-wep-bar > span {
+  background: var(--danger);
+}
+.brk-out {
+  color: #ffb347;
+}
+
 .hud-warning {
   position: absolute;
   top: 18%;

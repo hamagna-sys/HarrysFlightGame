@@ -111,6 +111,15 @@ export function createPlaceholderFighter(colors: PlaceholderColors = DEFAULT_COL
     add(exterior, new Mesh(new BoxGeometry(0.4, 0.24, 1.0), accent), side * 5.35, -0.35, -0.75);
   }
 
+  // Dive brakes: plates under each wing that swing down into the airflow.
+  for (const [i, x] of [[1, -1.9], [2, 1.9]] as const) {
+    const brake = named(new Group(), `airbrake_${i}`);
+    brake.position.set(x, -0.48, -1.2); // hinge on the panel's front edge
+    brake.userData.openAngle = 1.3; // + about X swings the trailing edge down
+    add(brake, new Mesh(new BoxGeometry(1.2, 0.04, 0.5), bottom), 0, 0, 0.25);
+    exterior.add(brake);
+  }
+
   // Four wing guns.
   let gun = 1;
   for (const x of [-2.6, -2.2, 2.2, 2.6]) {

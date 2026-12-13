@@ -25,10 +25,14 @@ export interface ControlInputs {
   yaw: number;
   /** 0..1 */
   throttle: number;
+  /** Request War Emergency Power (ignored if the aircraft has none or the meter is locked). */
+  wep: boolean;
+  /** Request airbrakes open (ignored if the aircraft has none). */
+  airbrake: boolean;
 }
 
 export function createInputs(): ControlInputs {
-  return { pitch: 0, roll: 0, yaw: 0, throttle: 0 };
+  return { pitch: 0, roll: 0, yaw: 0, throttle: 0, wep: false, airbrake: false };
 }
 
 /** Body rotation rates in rad/s, using the same sign convention as ControlInputs. */
@@ -92,6 +96,15 @@ export class FlightModel {
   readonly propEffect = { yaw: 0, roll: 0 };
   private noseRate = 0;
 
+  /** WEP is currently boosting the engine. */
+  wepActive = false;
+  /** WEP meter, 0..1. */
+  wepCharge = 1;
+  /** WEP ran empty and is locked until it recharges to spec.wep.unlockAt. */
+  wepLocked = false;
+  /** Airbrake position, 0 = closed, 1 = fully open. */
+  airbrakeDeploy = 0;
+
   constructor(readonly spec: AircraftSpec) {}
 
   /**
@@ -109,6 +122,34 @@ export class FlightModel {
     this.stalled = false;
     this.propEffect.yaw = this.propEffect.roll = 0;
     this.noseRate = 0;
+    this.wepActive = false;
+    this.wepCharge = 1;
+    this.wepLocked = false;
+    this.airbrakeDeploy = 0;
+  }
+
+  /** Update the WEP meter and decide whether WEP is boosting this step. */
+  private updateWep(dt: number, requested: boolean): void {
+    const w = this.spec.wep;
+    if (!w) {
+      this.wepActive = false;
+      return;
+    }
+    this.wepActive = requested && !this.wepLocked && this.wepCharge > 0;
+    if (this.wepActive) {
+      this.wepCharge = Math.max(0, this.wepCharge - dt / w.duration);
+      if (this.wepCharge === 0) this.wepLocked = true;
+    } else {
+      this.wepCharge = Math.min(1, this.wepCharge + dt / w.rechargeTime);
+      if (this.wepLocked && this.wepCharge >= w.unlockAt) this.wepLocked = false;
+    }
+  }
+
+  private updateAirbrake(dt: number, requested: boolean): void {
+    const a = this.spec.airbrake;
+    const target = a && requested ? 1 : 0;
+    const step = a ? dt / a.deployTime : 1;
+    this.airbrakeDeploy += clamp(target - this.airbrakeDeploy, -step, step);
   }
 
   forward(out = new Vector3()): Vector3 {
@@ -163,7 +204,7 @@ export class FlightModel {
       return out;
     }
     const lowSpeed = clamp((p.referenceSpeed / Math.max(this.airspeed, 25)) ** 2, 0, 2.5);
-    const power = this.throttle;
+    const power = this.throttle * (this.wepActive ? 1 + this.spec.wep!.powerBoost : 1);
     // A clockwise prop (seen from the cockpit) rolls the aircraft left and yaws the nose left.
     const dir = -p.rotation;
     const yaw = dir * power * (p.slipstreamYaw * lowSpeed + p.pFactor * Math.max(0, this.alpha));
@@ -178,6 +219,8 @@ export class FlightModel {
     const s = this.spec;
 
     this.throttle += (clamp(input.throttle, 0, 1) - this.throttle) * Math.min(1, dt * s.engineSpool);
+    this.updateWep(dt, input.wep && this.throttle > 0.95);
+    this.updateAirbrake(dt, input.airbrake);
 
     // --- Airflow relative to the airframe ---
     _qInv.copy(this.orientation).invert();
@@ -212,6 +255,7 @@ export class FlightModel {
         s.cd0 +
         s.inducedDragK * cl * cl +
         s.idleDrag * (1 - this.throttle) +
+        (s.airbrake?.dragCoef ?? 0) * this.airbrakeDeploy +
         stallSeverity * 0.12 +
         0.4 * this.beta * this.beta;
       _aero.addScaledVector(_vDir, -qbar * s.wingArea * cd);
@@ -223,8 +267,10 @@ export class FlightModel {
     }
     this.gLoad = _aero.dot(_up) / (s.mass * GRAVITY);
 
-    const propThrust = (s.enginePower * s.propEfficiency) / Math.max(speed, 1);
-    const thrust = this.throttle * Math.min(s.staticThrust, propThrust) * Math.sqrt(rho / SEA_LEVEL_DENSITY);
+    const boost = this.wepActive ? 1 + s.wep!.powerBoost : 1;
+    const propThrust = (s.enginePower * boost * s.propEfficiency) / Math.max(speed, 1);
+    const thrust =
+      this.throttle * Math.min(s.staticThrust * boost, propThrust) * Math.sqrt(rho / SEA_LEVEL_DENSITY);
 
     _force.copy(_aero).addScaledVector(_fwd, thrust);
     _force.y -= s.mass * GRAVITY;

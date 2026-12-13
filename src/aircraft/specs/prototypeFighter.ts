@@ -31,6 +31,16 @@ export const prototypeFighter: AircraftSpec = {
     gyroscopic: 0.04,
     referenceSpeed: 60,
   },
+  wep: {
+    powerBoost: 0.18,
+    duration: 90,
+    rechargeTime: 180,
+    unlockAt: 0.3,
+  },
+  airbrake: {
+    dragCoef: 0.06,
+    deployTime: 1.5,
+  },
 
   maxPitchRate: 1.3,
   maxRollRate: 2.6,

@@ -7,7 +7,12 @@ export interface ScreenPoint {
 export interface HudState {
   speedKmh: number;
   altitude: number;
+  /** Throttle lever 0..1.1 (above 1 = WEP zone). */
   throttle: number;
+  /** WEP state, or null if the aircraft has no WEP. */
+  wep: { charge: number; active: boolean; locked: boolean; requested: boolean } | null;
+  /** Airbrake position 0..1, or null if the aircraft has no airbrakes. */
+  airbrake: number | null;
   gLoad: number;
   aoaDeg: number;
   stallWarning: boolean;
@@ -27,6 +32,12 @@ export class HUD {
   private readonly alt: HTMLElement;
   private readonly thr: HTMLElement;
   private readonly thrBar: HTMLElement;
+  private readonly thrRow: HTMLElement;
+  private readonly wepRow: HTMLElement;
+  private readonly wepBar: HTMLElement;
+  private readonly wepText: HTMLElement;
+  private readonly brkRow: HTMLElement;
+  private readonly brk: HTMLElement;
   private readonly g: HTMLElement;
   private readonly aoa: HTMLElement;
   private readonly view: HTMLElement;
@@ -40,8 +51,12 @@ export class HUD {
       <div class="hud-panel hud-left">
         <div><span class="label">SPD</span><span data-k="speed">0</span><span class="unit">km/h</span></div>
         <div><span class="label">ALT</span><span data-k="alt">0</span><span class="unit">m</span></div>
-        <div><span class="label">THR</span><span data-k="thr">0</span><span class="unit">%</span></div>
+        <div data-k="thrRow"><span class="label">THR</span><span data-k="thr">0</span><span class="unit" data-k="thrUnit">%</span></div>
         <div class="hud-bar"><div data-k="thrBar"></div></div>
+        <div class="hud-wep" data-k="wepRow">
+          <span class="label">WEP</span><span class="hud-bar hud-wep-bar"><span data-k="wepBar"></span></span><span data-k="wepText"></span>
+        </div>
+        <div data-k="brkRow"><span class="label">BRK</span><span data-k="brk">IN</span></div>
       </div>
       <div class="hud-panel hud-right">
         <div><span class="label">G</span><span data-k="g">1.0</span></div>
@@ -58,6 +73,12 @@ export class HUD {
     this.alt = q('alt');
     this.thr = q('thr');
     this.thrBar = q('thrBar');
+    this.thrRow = q('thrRow');
+    this.wepRow = q('wepRow');
+    this.wepBar = q('wepBar');
+    this.wepText = q('wepText');
+    this.brkRow = q('brkRow');
+    this.brk = q('brk');
     this.g = q('g');
     this.aoa = q('aoa');
     this.view = q('view');
@@ -70,8 +91,26 @@ export class HUD {
     place(this.nose, s.nose);
     this.speed.textContent = Math.round(s.speedKmh).toString();
     this.alt.textContent = Math.round(s.altitude).toString();
-    this.thr.textContent = Math.round(s.throttle * 100).toString();
-    this.thrBar.style.width = `${Math.round(s.throttle * 100)}%`;
+    const inWep = s.throttle > 1;
+    this.thr.textContent = inWep ? 'WEP' : Math.round(s.throttle * 100).toString();
+    this.thrRow.classList.toggle('wep-on', inWep);
+    this.thrRow.querySelector<HTMLElement>('[data-k="thrUnit"]')!.style.visibility = inWep ? 'hidden' : 'visible';
+    this.thrBar.style.width = `${Math.round(Math.min(1, s.throttle) * 100)}%`;
+    this.thrBar.classList.toggle('wep-on', inWep);
+
+    this.wepRow.style.display = s.wep ? 'block' : 'none';
+    if (s.wep) {
+      this.wepBar.style.width = `${Math.round(s.wep.charge * 100)}%`;
+      const state = s.wep.locked ? 'locked' : s.wep.active ? 'active' : 'ready';
+      this.wepRow.dataset.state = state;
+      this.wepText.textContent = s.wep.locked ? 'RECHARGING' : s.wep.active ? 'ON' : '';
+    }
+
+    this.brkRow.style.display = s.airbrake === null ? 'none' : 'block';
+    if (s.airbrake !== null) {
+      this.brk.textContent = s.airbrake > 0.98 ? 'OUT' : s.airbrake > 0.02 ? 'MOVING' : 'IN';
+      this.brkRow.classList.toggle('brk-out', s.airbrake > 0.02);
+    }
     this.g.textContent = s.gLoad.toFixed(1);
     this.aoa.textContent = s.aoaDeg.toFixed(0);
     this.view.textContent = s.view.toUpperCase();

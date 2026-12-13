@@ -3,11 +3,11 @@ import { Aircraft } from '../aircraft/Aircraft';
 import { DEFAULT_AIRCRAFT } from '../aircraft/specs';
 import { CameraRig } from '../camera/CameraRig';
 import { Instructor } from '../flight/Instructor';
-import { clamp } from '../flight/math';
 import { HUD, type ScreenPoint } from '../ui/HUD';
 import { Minimap } from '../ui/Minimap';
 import { World } from '../world/World';
 import { Input } from './Input';
+import { ThrottleLever } from './ThrottleLever';
 
 const PHYSICS_DT = 1 / 120;
 const SPAWN = new Vector3(0, 1800, 9000);
@@ -36,7 +36,8 @@ export class Game {
   private readonly hud: HUD;
   private readonly minimap: Minimap;
 
-  private throttleTarget = 0.8;
+  private readonly throttle: ThrottleLever;
+  private airbrakeOn = false;
   private crashed = false;
   private accumulator = 0;
   private lastTime = 0;
@@ -61,6 +62,7 @@ export class Game {
 
     this.world = new World(this.scene);
     this.player = new Aircraft(DEFAULT_AIRCRAFT);
+    this.throttle = new ThrottleLever(!!DEFAULT_AIRCRAFT.wep, THROTTLE_RATE);
     this.scene.add(this.player.model.root);
     this.rig = new CameraRig(this.camera);
     this.hud = new HUD(hudRoot);
@@ -83,7 +85,8 @@ export class Game {
   private respawn(): void {
     this.player.fm.reset(SPAWN, 0, SPAWN_SPEED, 0.8);
     this.player.savePrevious();
-    this.throttleTarget = 0.8;
+    this.throttle.set(0.8);
+    this.airbrakeOn = false;
     this.rig.resetAim(this.player.fm.orientation);
     this.crashed = false;
     this.accumulator = 0;
@@ -110,12 +113,13 @@ export class Game {
     if (input.wasPressed('respawn')) this.respawn();
     if (input.wasPressed('toggleHelp')) document.body.classList.toggle('show-help');
     if (input.wasPressed('minimapZoom')) this.minimap.cycleZoom();
+    if (input.wasPressed('airbrake') && this.player.spec.airbrake) this.airbrakeOn = !this.airbrakeOn;
 
     const freeLook = input.isDown('freeLook') || input.rightMouse;
     if (this.running && !this.crashed) {
       this.rig.handleMouse(input.mouseDX, input.mouseDY, freeLook);
       if (input.wheel) this.rig.zoom(input.wheel);
-      this.throttleTarget = clamp(this.throttleTarget + input.axis('throttleDown', 'throttleUp') * dt * THROTTLE_RATE, 0, 1);
+      this.throttle.update(dt, input.axis('throttleDown', 'throttleUp'));
 
       this.accumulator += dt;
       while (this.accumulator >= PHYSICS_DT) {
@@ -160,7 +164,9 @@ export class Game {
       controls.yaw = yaw;
       this.overrides.push('YAW');
     }
-    controls.throttle = this.throttleTarget;
+    controls.throttle = this.throttle.throttle;
+    controls.wep = this.throttle.wep;
+    controls.airbrake = this.airbrakeOn;
 
     this.player.savePrevious();
     fm.step(dt, controls);
@@ -180,7 +186,11 @@ export class Game {
     this.hud.update({
       speedKmh: fm.airspeed * 3.6,
       altitude: fm.position.y,
-      throttle: this.throttleTarget,
+      throttle: this.throttle.value,
+      wep: fm.spec.wep
+        ? { charge: fm.wepCharge, active: fm.wepActive, locked: fm.wepLocked, requested: this.throttle.wep }
+        : null,
+      airbrake: fm.spec.airbrake ? fm.airbrakeDeploy : null,
       gLoad: fm.gLoad,
       aoaDeg: (fm.alpha * 180) / Math.PI,
       stallWarning: Math.abs(fm.alpha) > fm.spec.stallAlpha * 0.92,
