@@ -33,7 +33,8 @@ export class World implements GroundProvider {
     this.sky = new Sky(this.sunDirection);
     scene.add(this.sky.mesh);
 
-    scene.add(new HemisphereLight(0xcfe3ff, 0x55603f, 1.3));
+    // Ground bounce: a warm, fairly bright grey-green, so aircraft undersides aren't murky.
+    scene.add(new HemisphereLight(0xcfe3ff, 0x8f9474, 1.3));
 
     this.sun = new DirectionalLight(0xfff0d8, 2.6);
     this.sun.castShadow = true;

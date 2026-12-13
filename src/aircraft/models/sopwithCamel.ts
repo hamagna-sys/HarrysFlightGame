@@ -25,6 +25,8 @@ const WING_T = 0.07;
 const LOWER_ROOT = new Vector3(0.4, -0.42, 0);
 const DIHEDRAL = (5 * Math.PI) / 180;
 const LOWER_SPAN = 3.72; // each lower half, measured along the wing
+/** Underside roundels sit just below the linen sheet (which ends 0.007 below the wing slab). */
+const UNDER_Y = -WING_T / 2 - 0.008;
 
 export function createSopwithCamel(): Group {
   const root = new Group();
@@ -48,7 +50,9 @@ export function createSopwithCamel(): Group {
     station(1.4, 0.33, -0.36, 0.42),
     station(3.12, 0.035, 0.0, 0.24),
   ];
-  const fuselageGeo = loft(fuselage, (segment, edge) => (edge === 7 ? LINEN : segment === 0 ? ALU : PC10));
+  // Edges 0, 6 and 7 are the bottom and the two chamfers beside it: linen, seen from below.
+  const underside = (edge: number) => edge === 0 || edge === 6 || edge === 7;
+  const fuselageGeo = loft(fuselage, (segment, edge) => (segment === 0 ? ALU : underside(edge) ? LINEN : PC10));
   exterior.add(new Mesh(fuselageGeo, mat(0xffffff, { vertexColors: true })));
 
   // Open cockpit: dark opening with a leather rim.
@@ -141,6 +145,10 @@ export function createSopwithCamel(): Group {
     const r = rfcRoundel(0.45);
     r.rotation.x = -Math.PI / 2;
     add(upper, r, s * 2.9, WING_T / 2, -0.1);
+    // And underneath, outboard where it shows past the lower wing.
+    const u = rfcRoundel(0.4);
+    u.rotation.x = Math.PI / 2; // facing down
+    add(upper, u, s * 3.55, UNDER_Y, -0.05);
   }
   exterior.add(upper);
 
@@ -158,7 +166,7 @@ export function createSopwithCamel(): Group {
     half.add(aileron(`aileron_${s < 0 ? 'L' : 'R'}_2`, 2.0, s * (L - 1.0), 0, 0.81, pc10, linen));
     const r = rfcRoundel(0.45);
     r.rotation.x = Math.PI / 2; // facing down
-    add(half, r, s * 2.4, -WING_T / 2, 0.52);
+    add(half, r, s * 2.4, UNDER_Y, 0.52);
     exterior.add(half);
   }
 
@@ -185,16 +193,16 @@ export function createSopwithCamel(): Group {
   // --- Tail ---
   const tail = new Group();
   tail.position.y = 0.25;
-  tail.add(
-    new Mesh(
-      slab([[-0.2, -2.45], [0.2, -2.45], [1.45, -2.7], [1.45, -3.05], [-1.45, -3.05], [-1.45, -2.7]], 0.05),
-      pc10,
-    ),
-  );
+  // Tailplane: khaki on top, linen underneath like the wings.
+  const tailplane: [number, number][] = [[-0.2, -2.45], [0.2, -2.45], [1.45, -2.7], [1.45, -3.05], [-1.45, -3.05], [-1.45, -2.7]];
+  tail.add(new Mesh(slab(tailplane, 0.05), pc10));
+  add(tail, new Mesh(slab(tailplane, 0.004), linen), 0, -0.028, 0);
   for (const s of [-1, 1]) {
     const elev = new Mesh(new BoxGeometry(1.33, 0.04, 0.42), pc10);
     elev.position.z = 0.21;
-    tail.add(surface(`elevator_${s < 0 ? 'L' : 'R'}`, [elev], s * 0.785, 0, 3.05));
+    const sheet = new Mesh(new BoxGeometry(1.33, 0.004, 0.42), linen);
+    sheet.position.set(0, -0.023, 0.21);
+    tail.add(surface(`elevator_${s < 0 ? 'L' : 'R'}`, [elev, sheet], s * 0.785, 0, 3.05));
   }
   exterior.add(tail);
   add(exterior, new Mesh(sideSlab([[-2.75, 0], [-3.12, 0], [-3.12, 0.4]], 0.05), pc10), 0, 0.23, 0);
