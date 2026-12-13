@@ -114,7 +114,7 @@ export class Instructor {
     const trimK = Math.min(1, dt / this.propTrimTime);
     this.trimPropYaw += (fm.propEffect.yaw - this.trimPropYaw) * trimK;
     this.trimPropRoll += (fm.propEffect.roll - this.trimPropRoll) * trimK;
-    const c = this.propCompensation;
+    const c = s.propeller?.instructorCancel ?? this.propCompensation;
     const cancelRoll = fm.propEffect.roll * c + this.trimPropRoll * (1 - c);
     const cancelYaw = fm.propEffect.yaw * c + this.trimPropYaw * (1 - c);
     const holdRoll = wantRoll - cancelRoll;

@@ -24,13 +24,17 @@ export const prototypeFighter: AircraftSpec = {
   propEfficiency: 0.8,
   engineSpool: 2.5,
   propeller: {
+    // Deliberately strong: this plane fights you when you pour on the power.
     rotation: 1,
-    torqueRoll: 0.24,
-    slipstreamYaw: 0.14,
-    pFactor: 0.8,
+    torqueRoll: 0.36,
+    slipstreamYaw: 0.24,
+    pFactor: 1.3,
     gyroscopic: 0.04,
-    referenceSpeed: 60,
+    referenceSpeed: 80,
+    speedFade: 1,
+    instructorCancel: 0.15,
   },
+
   wep: {
     powerBoost: 0.18,
     duration: 90,

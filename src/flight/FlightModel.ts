@@ -203,7 +203,7 @@ export class FlightModel {
       out.yaw = out.roll = 0;
       return out;
     }
-    const lowSpeed = clamp((p.referenceSpeed / Math.max(this.airspeed, 25)) ** 2, 0, 2.5);
+    const lowSpeed = clamp((p.referenceSpeed / Math.max(this.airspeed, 25)) ** (p.speedFade ?? 2), 0, 2.5);
     const power = this.throttle * (this.wepActive ? 1 + this.spec.wep!.powerBoost : 1);
     // A clockwise prop (seen from the cockpit) rolls the aircraft left and yaws the nose left.
     const dir = -p.rotation;

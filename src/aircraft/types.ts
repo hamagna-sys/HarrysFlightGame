@@ -97,6 +97,16 @@ export interface PropellerSpec {
   gyroscopic: number;
   /** Airspeed (m/s) at which torque and slipstream are at their "full" strength; stronger below, weaker above. */
   referenceSpeed: number;
+  /**
+   * How quickly torque and slipstream fade above referenceSpeed: strength ~ (referenceSpeed / speed)^speedFade.
+   * 2 = fades fast (barely felt at cruise), 1 = gentle (still clearly felt at cruise). Default 2.
+   */
+  speedFade?: number;
+  /**
+   * How much of the pull the mouse-aim instructor cancels instantly (0..1); the rest is trimmed
+   * out over a couple of seconds. Lower = the nose gets dragged around more visibly. Default 0.4.
+   */
+  instructorCancel?: number;
 }
 
 /** War Emergency Power (WEP): extra power for a limited time, then it must recharge. */

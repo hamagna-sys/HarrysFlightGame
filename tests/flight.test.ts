@@ -112,9 +112,13 @@ function aimDir(yawDeg: number, pitchDeg: number): Vector3 {
   return new Vector3(0, 0, -1).applyAxisAngle(new Vector3(0, 1, 0), yaw).applyAxisAngle(right, (pitchDeg * Math.PI) / 180);
 }
 
+/** The steering-feel tests measure the instructor itself, so they fly without propeller torque. */
+const noTorque = { ...prototypeFighter, propeller: undefined };
+
 /** Flight-path error (deg) and max bank (deg) over a run. */
 function track(aimAt: (t: number) => Vector3, seconds: number) {
-  const fm = makePlane(130);
+  const fm = new FlightModel(noTorque);
+  fm.reset(new Vector3(0, 1500, 0), 0, 130, 0.8);
   const instructor = new Instructor();
   const inputs = createInputs();
   inputs.throttle = 0.8;
@@ -211,8 +215,19 @@ describe('propeller effects', () => {
     expect(r.bank).toBeGreaterThan(5);
   });
 
-  it('is much weaker at cruise speed than at low speed', () => {
-    expect(Math.abs(handsOff(prototypeFighter, 470).bank)).toBeLessThan(Math.abs(handsOff(prototypeFighter, 200).bank) / 3);
+  it('is weaker at cruise speed than at low speed', () => {
+    expect(Math.abs(handsOff(prototypeFighter, 470).bank)).toBeLessThan(Math.abs(handsOff(prototypeFighter, 200).bank) * 0.7);
+  });
+
+  it('fades much faster with the default speedFade', () => {
+    const fast = { ...prototypeFighter, propeller: { ...prototypeFighter.propeller!, speedFade: undefined } };
+    expect(Math.abs(handsOff(fast, 470).bank)).toBeLessThan(Math.abs(handsOff(prototypeFighter, 470).bank) * 0.75);
+  });
+
+  it('this fighter pulls strongly even at cruise when flown by hand', () => {
+    const r = handsOff(prototypeFighter, 470);
+    expect(r.heading).toBeLessThan(-3);
+    expect(r.bank).toBeLessThan(-15);
   });
 
   it('does nothing on an aircraft without a propeller', () => {
@@ -234,8 +249,8 @@ describe('propeller effects', () => {
       fm.step(DT, inputs);
       maxDrift = Math.max(maxDrift, Math.abs((fm.heading() * 180) / Math.PI));
     }
-    expect(maxDrift).toBeGreaterThan(3); // you can see it happen
-    expect(maxDrift).toBeLessThan(8); // but it stays controllable
+    expect(maxDrift).toBeGreaterThan(6); // you can clearly see it happen
+    expect(maxDrift).toBeLessThan(15); // but it stays controllable
     expect(Math.abs((fm.heading() * 180) / Math.PI)).toBeLessThan(2.5); // and it recovers
   });
 });
