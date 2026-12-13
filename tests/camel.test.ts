@@ -25,7 +25,8 @@ function fly(alt: number, kmh: number, seconds: number, aimFn: (fm: FlightModel)
   }
   return { fm, minAlt };
 }
-const level = () => new Vector3(0, 0, -1);
+/** Level flight: the nose (where you aim) rides one angle of attack above the horizon. */
+const level = (fm: FlightModel) => new Vector3(0, Math.sin(fm.alpha), -Math.cos(fm.alpha));
 
 describe('Sopwith Camel', () => {
   it('is the aircraft you fly', () => {
@@ -67,7 +68,7 @@ describe('Sopwith Camel', () => {
     for (const side of [1, -1]) {
       const { fm, minAlt } = fly(1500, 160, 6, (f) => {
         const h = f.heading() + side * 1.2;
-        return new Vector3(Math.sin(h), 0, -Math.cos(h));
+        return new Vector3(Math.sin(h) * Math.cos(f.alpha), Math.sin(f.alpha), -Math.cos(h) * Math.cos(f.alpha));
       });
       expect(Math.abs(fm.heading())).toBeGreaterThan(Math.PI * 0.8); // > ~145° in 6 s
       expect(minAlt).toBeGreaterThan(1400);

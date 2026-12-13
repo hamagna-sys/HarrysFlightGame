@@ -20,6 +20,8 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- War Thunder-style mouse aim: the nose (guns) sits on the circle, big turns snap round at the full roll
+  rate while small corrections stay calm, and a mouse sensitivity slider and invert-Y on the pause screen.
 - Aircraft model contract + validator (`docs/MODEL_CONTRACT.md`) and a Gemini prompt
   (`docs/GEMINI_MODEL_PROMPT.md`) so externally generated models plug straight in.
 - First real aircraft: Sopwith Camel F.1 (replaces the placeholder as the plane you fly), with

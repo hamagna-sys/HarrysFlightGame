@@ -32,7 +32,7 @@ and the tail skid brakes you to a stop.
 
 | Input | Action |
 | --- | --- |
-| Mouse | Aim: the instructor flies the plane towards the circle |
+| Mouse | Aim: the instructor points the nose (and guns) at the circle. To fly level, hold the circle a touch above the horizon |
 | W / S | Throttle up / down. At 100%, release and press W again for WEP (emergency power) |
 | B | Airbrakes on / off |
 | A / D, Q / E, ↑ / ↓ | Manual roll / rudder / pitch override |
@@ -44,6 +44,8 @@ and the tail skid brakes you to a stop.
 | R / Enter | Back to the runway |
 | Esc | Pause |
 
+Mouse sensitivity and invert-Y are on the pause screen and are remembered between visits.
+
 Key bindings live in `src/core/bindings.ts`.
 
 ## How it works
@@ -53,7 +55,9 @@ Key bindings live in `src/core/bindings.ts`.
   and overspeed: past the plane's never-exceed speed (Vne, indicated airspeed) the airframe takes stress
   and the wings fail if you stay there. The HUD speed is indicated airspeed (IAS).
 - `src/flight/Instructor.ts`: the virtual pilot. It turns the mouse-aim direction into stick inputs: wings level
-  for small corrections, bank and pull for big ones, aims the flight path and refuses to stall.
+  for small corrections, bank and pull at the full roll rate for big ones, and refuses to stall. Like War
+  Thunder it puts the nose on the circle; near the ground (below ~90 m) it blends back to aiming the flight
+  path so take-offs and landings stay gentle.
 - `src/camera/CameraRig.ts`: owns the mouse-aim direction; chase and cockpit cameras.
 - `src/aircraft/specs/`: one data file per aircraft. Copy one to add a new plane. You fly the
   Sopwith Camel (`sopwithCamel.ts`); `prototypeFighter.ts` is a test aircraft with WEP and airbrakes.

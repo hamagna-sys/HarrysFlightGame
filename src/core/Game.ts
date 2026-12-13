@@ -1,5 +1,6 @@
 import { ACESFilmicToneMapping, PCFSoftShadowMap, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { fieldPoint } from '../world/Airfield';
+import { bindControlSettings } from '../ui/controlSettings';
 import { loadUnitSystem, saveUnitSystem, UNIT_SETS, type UnitSystem } from '../ui/units';
 import { Aircraft } from '../aircraft/Aircraft';
 import { DEFAULT_AIRCRAFT } from '../aircraft/specs';
@@ -72,6 +73,14 @@ export class Game {
     const size = Math.max(this.player.model.size.wingspan, this.player.model.size.length);
     this.rig.chaseDistance = size * 1.35;
     this.rig.chaseHeight = size * 0.29;
+    const baseSensitivity = this.rig.sensitivity;
+    const panel = overlay.querySelector<HTMLElement>('.settings');
+    if (panel) {
+      bindControlSettings(panel, (c) => {
+        this.rig.sensitivity = baseSensitivity * c.sensitivity;
+        this.rig.invertY = c.invertY;
+      });
+    }
     this.hud = new HUD(hudRoot);
     this.minimap = new Minimap(hudRoot, this.world.terrain);
     this.minimap.airfields = this.world.airfields;

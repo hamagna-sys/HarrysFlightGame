@@ -20,34 +20,43 @@ function wrap(a: number): number {
  * needs to produce that rate. That makes it smooth and free of overshoot.
  *
  * - Small offsets: mostly elevator and rudder, with only a gentle, smoothed bank.
- * - Large offsets: bank so the lift points at the target, then pull.
- * - It aims the *flight path* at the target and refuses to pull past the stall.
+ * - Large offsets: snap-roll at full rate so the lift points at the target, then pull.
+ * - Like War Thunder, it points the *nose* (the guns) at the target, so the nose marker settles
+ *   on the aim circle. Near the ground it blends to aiming the *flight path* instead, so take-offs
+ *   and landings go where the circle is. It refuses to pull past the stall.
  */
 export class Instructor {
   /** Off-axis angle (rad) where "point the lift at the target" mode starts / is fully engaged. */
-  bigTurnStart = 0.2;
+  bigTurnStart = 0.15;
   bigTurnEnd = 0.75;
   /** Bank (rad) per radian of sideways error in small-correction mode, and its limit. */
-  smallBankGain = 3.5;
+  smallBankGain = 5;
   smallBankMax = 0.45;
 
   /** Desired rate (1/s) per radian of error. Tuned by simulated tracking runs. */
   rollRateGain = 2.2;
   pitchRateGain = 3.8;
-  yawRateGain = 4;
+  yawRateGain = 8;
   /** Damping on the difference between actual and desired rate. */
   rollDamping = 0.05;
   pitchDamping = 2;
-  /** The instructor uses at most this fraction of the aircraft's roll rate (manual roll still gets 100%). */
+  /**
+   * Fraction of the aircraft's roll rate the instructor uses for small corrections. Big turns
+   * (beyond bigTurnStart) blend up to the full roll rate. Manual roll always gets 100%.
+   */
   rollRateLimit = 0.6;
+  /** Height above ground (m) below which the instructor aims the flight path instead of the nose. */
+  pathAimHeight = 40;
+  /** Height above ground (m) where it is fully back to aiming the nose. */
+  noseAimHeight = 90;
   /** Time constant (s) for smoothing hand jitter out of the small-correction bank. */
   bankSmoothing = 0.3;
   /** Fraction of the stall angle the instructor is allowed to use. */
   stallMargin = 0.9;
 
   /** Damping: bank / rudder taken off per rad/s of flight-path turn rate. Stops heading overshoot. */
-  bankRateDamping = 2.5;
-  yawRateDamping = 1.5;
+  bankRateDamping = 1.5;
+  yawRateDamping = 0.5;
   /** How much of the sideslip the rudder actively holds (0 = let it wash out, 1 = hold it all). */
   slipHold = 0.3;
 
@@ -67,6 +76,13 @@ export class Instructor {
   private trimPropYaw = 0;
   private trimPropRoll = 0;
   private prevPathHeading: number | null = null;
+
+  /** 0 = aim the nose at the target (gunnery), 1 = aim the flight path (close to the ground). */
+  private pathAim(fm: FlightModel): number {
+    if (!fm.ground) return 0;
+    const agl = fm.position.y - fm.ground.heightAt(fm.position.x, fm.position.z);
+    return 1 - smoothstep(this.pathAimHeight, this.noseAimHeight, agl);
+  }
 
   /**
    * Landing flare: in the last few metres above the ground, ease the flight path up so the
@@ -128,9 +144,10 @@ export class Instructor {
     const eff = Math.max(fm.controlEffectiveness(), 0.05);
     const auth = fm.aeroAuthority();
 
-    // Errors of the target relative to the flight path, in the body frame.
-    const pitchErr = Math.atan2(_d.y, -_d.z) + fm.alpha + this.flare(fm);
-    const yawErr = Math.atan2(_d.x, -_d.z) - fm.beta;
+    // Errors of the target relative to the nose (or, near the ground, the flight path), in the body frame.
+    const path = this.pathAim(fm);
+    const pitchErr = Math.atan2(_d.y, -_d.z) + fm.alpha * path + this.flare(fm);
+    const yawErr = Math.atan2(_d.x, -_d.z) - fm.beta * path;
 
     // ---- Roll ----
     _worldUp.set(0, 1, 0).applyQuaternion(_qInv);
@@ -155,7 +172,7 @@ export class Instructor {
     const rollErr = wrap(smallRollErr + wrap(bigRollErr - smallRollErr) * w);
 
     const maxRoll = s.maxRollRate * eff;
-    const rollCap = maxRoll * this.rollRateLimit;
+    const rollCap = maxRoll * (this.rollRateLimit + (1 - this.rollRateLimit) * w);
     const wantRoll = clamp(rollErr * this.rollRateGain, -rollCap, rollCap);
     // Feed-forward: cancel the propeller's torque roll, like a pilot holding a bit of opposite stick.
     // The instructor cancels part of the propeller's pull at once and trims out the rest over

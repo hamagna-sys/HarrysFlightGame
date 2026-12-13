@@ -13,12 +13,12 @@ function makePlane(speed = 120, altitude = 1500) {
 }
 
 /** Fly with the instructor chasing a fixed world-space aim direction. */
-function fly(fm: FlightModel, aim: Vector3, seconds: number, throttle = 0.8, onStep?: () => void) {
+function fly(fm: FlightModel, aim: Vector3 | ((fm: FlightModel) => Vector3), seconds: number, throttle = 0.8, onStep?: () => void) {
   const instructor = new Instructor();
   const inputs = createInputs();
   inputs.throttle = throttle;
   for (let i = 0; i < seconds / DT; i++) {
-    instructor.update(fm, aim, inputs);
+    instructor.update(fm, typeof aim === 'function' ? aim(fm) : aim, inputs);
     fm.step(DT, inputs);
     onStep?.();
   }
@@ -39,12 +39,19 @@ describe('lift curve', () => {
 });
 
 describe('instructor + flight model', () => {
-  it('holds level flight when aiming at the horizon', () => {
+  it('puts the nose on the circle (the guns point where you aim)', () => {
     const fm = makePlane();
     const aim = new Vector3(0, 0, -1);
     fly(fm, aim, 30);
+    expect(angleBetween(fm, aim)).toBeLessThan(0.01);
+  });
+
+  it('holds level flight when the circle sits just above the horizon', () => {
+    // Like War Thunder: the nose rides a little above the flight path, so level
+    // flight means holding the circle about one angle of attack up.
+    const fm = makePlane();
+    fly(fm, (f) => new Vector3(0, Math.sin(f.alpha), -Math.cos(f.alpha)), 30);
     expect(Math.abs(fm.position.y - 1500)).toBeLessThan(60);
-    expect(angleBetween(fm, aim)).toBeLessThan(0.1);
   });
 
   it('turns to a target 90 degrees to the right within 10 s', () => {
@@ -115,7 +122,7 @@ function aimDir(yawDeg: number, pitchDeg: number): Vector3 {
 /** The steering-feel tests measure the instructor itself, so they fly without propeller torque. */
 const noTorque = { ...prototypeFighter, propeller: undefined };
 
-/** Flight-path error (deg) and max bank (deg) over a run. */
+/** Nose error (deg) and max bank (deg) over a run. */
 function track(aimAt: (t: number) => Vector3, seconds: number) {
   const fm = new FlightModel(noTorque);
   fm.reset(new Vector3(0, 1500, 0), 0, 130, 0.8);
@@ -128,7 +135,7 @@ function track(aimAt: (t: number) => Vector3, seconds: number) {
     const aim = aimAt(i * DT);
     instructor.update(fm, aim, inputs);
     fm.step(DT, inputs);
-    errors.push((fm.velocity.clone().normalize().angleTo(aim) * 180) / Math.PI);
+    errors.push((fm.forward().angleTo(aim) * 180) / Math.PI); // the nose (guns) on the circle
     maxBank = Math.max(maxBank, Math.abs((Math.asin(fm.right().y) * 180) / Math.PI));
   }
   const after = (t: number) => errors.slice(Math.round(t / DT));
@@ -249,7 +256,7 @@ describe('propeller effects', () => {
       fm.step(DT, inputs);
       maxDrift = Math.max(maxDrift, Math.abs((fm.heading() * 180) / Math.PI));
     }
-    expect(maxDrift).toBeGreaterThan(6); // you can clearly see it happen
+    expect(maxDrift).toBeGreaterThan(3); // you can see it happen (the nose-aim instructor catches it fast)
     expect(maxDrift).toBeLessThan(15); // but it stays controllable
     expect(Math.abs((fm.heading() * 180) / Math.PI)).toBeLessThan(2.5); // and it recovers
   });

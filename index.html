@@ -16,8 +16,14 @@
         <p class="takeoff">You start on the grass strip. Throttle up with <b>W</b>, keep the circle on the horizon
           while the tail comes up, then raise it to lift off. Land the same way: gently, with a little power.</p>
         <button type="button">Click to fly</button>
+        <div class="settings">
+          <label>Mouse sensitivity
+            <input id="sensitivity" type="range" step="0.05" />
+            <span id="sensitivity-value"></span></label>
+          <label><input id="invert-y" type="checkbox" /> Invert mouse Y</label>
+        </div>
         <table class="controls">
-          <tr><td>Mouse</td><td>Aim: the plane flies towards the circle</td></tr>
+          <tr><td>Mouse</td><td>Aim: the plane points its nose (and guns) at the circle</td></tr>
           <tr><td>W / S</td><td>Throttle up / down (on planes with WEP: release and press W again at 100%)</td></tr>
           <tr><td>B</td><td>Airbrakes (on planes that have them)</td></tr>
           <tr><td>A / D</td><td>Manual roll override</td></tr>
