@@ -5,6 +5,7 @@ import { CameraRig } from '../camera/CameraRig';
 import { Instructor } from '../flight/Instructor';
 import { clamp } from '../flight/math';
 import { HUD, type ScreenPoint } from '../ui/HUD';
+import { Minimap } from '../ui/Minimap';
 import { World } from '../world/World';
 import { Input } from './Input';
 
@@ -33,6 +34,7 @@ export class Game {
   private readonly rig: CameraRig;
   private readonly instructor = new Instructor();
   private readonly hud: HUD;
+  private readonly minimap: Minimap;
 
   private throttleTarget = 0.8;
   private crashed = false;
@@ -62,6 +64,7 @@ export class Game {
     this.scene.add(this.player.model.root);
     this.rig = new CameraRig(this.camera);
     this.hud = new HUD(hudRoot);
+    this.minimap = new Minimap(hudRoot, this.world.terrain);
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -106,6 +109,7 @@ export class Game {
     }
     if (input.wasPressed('respawn')) this.respawn();
     if (input.wasPressed('toggleHelp')) document.body.classList.toggle('show-help');
+    if (input.wasPressed('minimapZoom')) this.minimap.cycleZoom();
 
     const freeLook = input.isDown('freeLook') || input.rightMouse;
     if (this.running && !this.crashed) {
@@ -126,6 +130,7 @@ export class Game {
     this.rig.update(dt, freeLook, player.renderPosition, player.renderOrientation, player.model.eye);
     this.world.update(this.camera.position, player.renderPosition);
     this.updateHud();
+    this.updateMinimap();
 
     this.renderer.render(this.scene, this.camera);
     input.endFrame();
@@ -187,6 +192,20 @@ export class Game {
       nose: this.project(
         _tmp.set(0, 0, -1500).applyQuaternion(this.player.renderOrientation).add(this.player.renderPosition),
       ),
+    });
+  }
+
+  private updateMinimap(): void {
+    const pos = this.player.renderPosition;
+    _tmp.set(0, 0, -1).applyQuaternion(this.player.renderOrientation);
+    const heading = Math.atan2(_tmp.x, -_tmp.z);
+    this.rig.aimDirection(_aim);
+    const aimFlat = Math.hypot(_aim.x, _aim.z) > 0.05;
+    this.minimap.update({
+      x: pos.x,
+      z: pos.z,
+      heading,
+      aimHeading: aimFlat ? Math.atan2(_aim.x, -_aim.z) : null,
     });
   }
 

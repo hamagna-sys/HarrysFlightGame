@@ -25,6 +25,7 @@ Add `?autoplay` to the URL to run the sim without capturing the mouse (handy for
 | C or right mouse (hold) | Free look |
 | Mouse wheel | Chase camera distance |
 | V | Toggle chase / cockpit view |
+| M | Minimap zoom (close / medium / whole island) |
 | R / Enter | Respawn |
 | Esc | Pause |
 

@@ -16,6 +16,7 @@ export const BINDINGS = {
   toggleView: ['KeyV'],
   respawn: ['Enter', 'KeyR'],
   toggleHelp: ['KeyH'],
+  minimapZoom: ['KeyM'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type Action = keyof typeof BINDINGS;
