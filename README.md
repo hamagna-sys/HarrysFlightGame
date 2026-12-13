@@ -19,7 +19,7 @@ Add `?autoplay` to the URL to run the sim without capturing the mouse (handy for
 
 You start parked on a grass strip, engine idling, tail on the ground.
 
-1. **Throttle up** with W. The rotary's torque swings the nose left; the instructor holds it with rudder.
+1. **Throttle up** with Shift. The rotary's torque swings the nose left; the instructor holds it with rudder.
 2. **Keep the aim on the horizon**: the tail comes up as speed builds.
 3. **Raise the aim** above the horizon once you're fast enough (~55 mph) and the Camel lifts off.
 
@@ -33,9 +33,10 @@ and the tail skid brakes you to a stop.
 | Input | Action |
 | --- | --- |
 | Mouse | Aim: the instructor points the nose (and guns) at the circle. To fly level, hold the circle a touch above the horizon |
-| W / S | Throttle up / down. At 100%, release and press W again for WEP (emergency power) |
+| Shift / Ctrl | Throttle up / down. At 100%, release and press Shift again for WEP (emergency power). While flying, the browser asks before leaving the page, because Ctrl+W would close the tab |
 | B | Airbrakes on / off |
-| A / D, Q / E, ↑ / ↓ | Manual roll / rudder / pitch override |
+| A / D, Q / E | Manual roll / rudder override |
+| W / S (or ↑ / ↓) | Manual pitch override: W nose down, S nose up |
 | C or right mouse (hold) | Free look |
 | Mouse wheel | Chase camera distance |
 | V | Toggle chase / cockpit view |

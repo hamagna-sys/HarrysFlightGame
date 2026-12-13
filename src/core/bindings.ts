@@ -1,17 +1,18 @@
 /**
  * Keyboard bindings (KeyboardEvent.code values). Change them here.
- * Throttle uses W/S rather than Ctrl, because browsers reserve Ctrl+W.
+ * War Thunder layout: Shift / Ctrl throttle, W / S pitch. Browsers won't let a page block
+ * Ctrl+W (close tab), so the game asks before leaving while you fly (see Input).
  */
 export const BINDINGS = {
-  throttleUp: ['KeyW'],
-  throttleDown: ['KeyS'],
+  throttleUp: ['ShiftLeft', 'ShiftRight'],
+  throttleDown: ['ControlLeft', 'ControlRight'],
   /** Manual overrides: these replace the instructor on that axis while held. */
   rollLeft: ['KeyA', 'ArrowLeft'],
   rollRight: ['KeyD', 'ArrowRight'],
   yawLeft: ['KeyQ'],
   yawRight: ['KeyE'],
-  pitchUp: ['ArrowDown'],
-  pitchDown: ['ArrowUp'],
+  pitchUp: ['KeyS', 'ArrowDown'],
+  pitchDown: ['KeyW', 'ArrowUp'],
   freeLook: ['KeyC'],
   toggleView: ['KeyV'],
   respawn: ['Enter', 'KeyR'],

@@ -13,7 +13,7 @@ import { Input } from './Input';
 import { ThrottleLever } from './ThrottleLever';
 
 const PHYSICS_DT = 1 / 120;
-/** Throttle change per second while W/S is held. */
+/** Throttle change per second while Shift / Ctrl is held. */
 const THROTTLE_RATE = 1.0;
 
 const _aim = new Vector3();
@@ -243,7 +243,7 @@ export class Game {
   private groundHint(): string | null {
     const fm = this.player.fm;
     if (!fm.onGround || this.crashed) return null;
-    if (this.throttle.value < 0.5 && fm.airspeed < 8) return 'Throttle up with W to start your take-off run';
+    if (this.throttle.value < 0.5 && fm.airspeed < 8) return 'Throttle up with Shift to start your take-off run';
     if (fm.airspeed < fm.liftOffSpeed() * 0.95) return 'Keep the aim on the horizon: the tail comes up as you gain speed';
     return 'Raise the aim above the horizon to lift off';
   }

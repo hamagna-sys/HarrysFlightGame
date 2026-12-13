@@ -19,7 +19,8 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (!e.repeat) this.pressed.add(e.code);
       this.down.add(e.code);
-      if (this.locked && GAME_KEYS.has(e.code)) e.preventDefault();
+      // Ctrl is the throttle, so swallow Ctrl shortcuts (Ctrl+S, Ctrl+D...) the browser lets us.
+      if (this.locked && (GAME_KEYS.has(e.code) || e.ctrlKey)) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => {
@@ -54,6 +55,13 @@ export class Input {
       },
       { passive: false },
     );
+
+    // Ctrl+W (throttle down + pitch) closes the tab and can't be blocked: ask first while flying.
+    window.addEventListener('beforeunload', (e) => {
+      if (!this.locked) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
 
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.target;
