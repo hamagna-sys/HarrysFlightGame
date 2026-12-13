@@ -1,7 +1,10 @@
 import type { AircraftSpec } from '../types';
-import { prototypeFighter } from './prototypeFighter';
+import { sopwithCamel } from './sopwithCamel';
 
-/** All flyable aircraft. Add new specs here. */
-export const AIRCRAFT: readonly AircraftSpec[] = [prototypeFighter];
+/**
+ * All flyable aircraft. Add new specs here.
+ * (prototypeFighter.ts is kept out of this list: it's the test aircraft for WEP, airbrakes etc.)
+ */
+export const AIRCRAFT: readonly AircraftSpec[] = [sopwithCamel];
 
-export const DEFAULT_AIRCRAFT = prototypeFighter;
+export const DEFAULT_AIRCRAFT = sopwithCamel;

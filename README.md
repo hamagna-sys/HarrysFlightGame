@@ -41,10 +41,12 @@ Key bindings live in `src/core/bindings.ts`.
 - `src/flight/Instructor.ts`: the virtual pilot. It turns the mouse-aim direction into stick inputs: wings level
   for small corrections, bank and pull for big ones, aims the flight path and refuses to stall.
 - `src/camera/CameraRig.ts`: owns the mouse-aim direction; chase and cockpit cameras.
-- `src/aircraft/specs/`: one data file per aircraft. Copy one to add a new plane.
+- `src/aircraft/specs/`: one data file per aircraft. Copy one to add a new plane. You fly the
+  Sopwith Camel (`sopwithCamel.ts`); `prototypeFighter.ts` is a test aircraft with WEP and airbrakes.
 - `src/aircraft/model/`: the **model contract** (named parts every 3D model must have), the validator, and the
   animator that moves propellers and control surfaces. See `docs/MODEL_CONTRACT.md`.
-- `src/aircraft/models/`: the 3D models. `placeholderFighter.ts` is the reference example.
+- `src/aircraft/models/`: the 3D models: `sopwithCamel.ts`, and `placeholderFighter.ts`, the simplest
+  reference example of the contract. `parts.ts` has shared building blocks (lofted fuselages, wings, roundels).
   To have Gemini make one, use `docs/GEMINI_MODEL_PROMPT.md`.
 - `src/world/`: terrain, sky, clouds, water.
 - `src/ui/HUD.ts`: HUD overlay.

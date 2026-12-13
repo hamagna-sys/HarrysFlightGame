@@ -1,0 +1,326 @@
+import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, SphereGeometry, Vector3 } from 'three';
+import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab, slab, surface } from './parts';
+
+/**
+ * Low-poly Sopwith Camel F.1, following the model contract (nose -Z, top +Y, right wing +X, metres).
+ * Real dimensions: span 8.53 m (upper) / 8.2 m (lower), length 5.72 m, chord 1.37 m,
+ * wing gap ~1.5 m, upper wing 0.46 m ahead of the lower one, 5° dihedral on the lower wing only.
+ * Origin is the centre of gravity, about a quarter of the way back along the wings.
+ */
+
+const PC10 = 0x57553a; // khaki-green dope on top and sides
+const LINEN = 0xd8ccaa; // clear-doped linen underneath
+const ALU = 0xb9b9b2;
+const WOOD = 0x7b5530;
+const STEEL = 0x2b2b2b;
+const RFC_BLUE = 0x1f3784;
+const RFC_RED = 0xb3242a;
+const WHITE = 0xf1efe8;
+
+/** Pilot eye position. */
+const EYE = new Vector3(0, 0.8, 0.5);
+
+const UPPER_Y = 1.12;
+const WING_T = 0.07;
+const LOWER_ROOT = new Vector3(0.4, -0.42, 0);
+const DIHEDRAL = (5 * Math.PI) / 180;
+const LOWER_SPAN = 3.72; // each lower half, measured along the wing
+
+export function createSopwithCamel(): Group {
+  const root = new Group();
+  root.name = 'sopwith-camel';
+  const exterior = named(new Group(), 'exterior');
+  const cockpit = named(new Group(), 'cockpit');
+
+  const pc10 = mat(PC10);
+  // Faint glow stands in for light bouncing up from the ground onto the undersides.
+  const linen = mat(LINEN, { emissive: 0x3a352a });
+  const alu = mat(ALU, { metalness: 0.6, roughness: 0.35 });
+  const wood = mat(WOOD, { roughness: 0.6 });
+  const steel = mat(STEEL, { metalness: 0.4, roughness: 0.5 });
+  const leather = mat(0x3b2416, { roughness: 0.9 });
+
+  // --- Fuselage: a lofted box, aluminium panels at the front, linen underneath ---
+  const fuselage: LoftStation[] = [
+    station(-1.42, 0.38, -0.4, 0.44),
+    station(-0.6, 0.41, -0.45, 0.45),
+    station(0.5, 0.4, -0.45, 0.45),
+    station(1.4, 0.33, -0.36, 0.42),
+    station(3.12, 0.035, 0.0, 0.24),
+  ];
+  const fuselageGeo = loft(fuselage, (segment, edge) => (edge === 7 ? LINEN : segment === 0 ? ALU : PC10));
+  exterior.add(new Mesh(fuselageGeo, mat(0xffffff, { vertexColors: true })));
+
+  // Open cockpit: dark opening with a leather rim.
+  const hole = new Mesh(new CircleGeometry(0.32, 14), mat(0x151310));
+  hole.rotation.x = -Math.PI / 2;
+  hole.scale.set(1, 1.45, 1);
+  add(exterior, hole, 0, 0.456, 0.62);
+  const rim = new Mesh(new RingGeometry(0.32, 0.37, 14), leather);
+  rim.rotation.x = -Math.PI / 2;
+  rim.scale.set(1, 1.45, 1);
+  add(exterior, rim, 0, 0.46, 0.62);
+
+  // The "hump" over the gun breeches that gave the Camel its name.
+  const hump = (z: number, s: number): LoftStation => ({
+    z,
+    points: [
+      [0.24, 0],
+      [0.21, 0.13 * s],
+      [0.09, 0.22 * s],
+      [-0.09, 0.22 * s],
+      [-0.21, 0.13 * s],
+      [-0.24, 0],
+    ].map(([x, y]) => [x, y + 0.44]) as [number, number][],
+  });
+  exterior.add(new Mesh(loft([hump(-0.85, 0.3), hump(-0.55, 1), hump(-0.05, 1)], () => PC10), mat(0xffffff, { vertexColors: true })));
+
+  // Twin Vickers guns: cooling jackets in front of the hump, breeches poking out behind it.
+  for (const [i, x] of [[1, -0.12], [2, 0.12]] as const) {
+    const jacket = new CylinderGeometry(0.048, 0.048, 0.95, 7).rotateX(Math.PI / 2);
+    add(exterior, new Mesh(jacket, steel), x, 0.53, -1.0);
+    const muzzle = named(new Object3D(), `muzzle_mg_${i}`);
+    muzzle.position.set(x, 0.53, -1.5);
+    exterior.add(muzzle);
+    add(exterior, new Mesh(new BoxGeometry(0.1, 0.13, 0.32), steel), x, 0.56, 0.08);
+    add(exterior, new Mesh(new BoxGeometry(0.03, 0.05, 0.12), steel), x + Math.sign(x) * 0.06, 0.6, 0.15); // cocking lever
+  }
+
+  // --- Cowling and rotary engine ---
+  const cowl = new CylinderGeometry(0.5, 0.48, 0.55, 16, 1, true).rotateX(Math.PI / 2);
+  add(exterior, new Mesh(cowl, mat(ALU, { metalness: 0.6, roughness: 0.35, side: DoubleSide })), 0, 0.02, -1.675);
+  const cowlLip = new Mesh(new RingGeometry(0.3, 0.5, 16), alu);
+  cowlLip.rotation.y = Math.PI; // face forward
+  add(exterior, cowlLip, 0, 0.02, -1.95);
+  add(exterior, new Mesh(new CircleGeometry(0.47, 16), mat(0x1a1a1a)), 0, 0.02, -1.42).rotation.y = Math.PI;
+
+  // In a rotary the whole engine spins with the propeller, so it lives in the propeller group.
+  const propeller = named(new Group(), 'propeller'); // spin direction comes from the spec
+  propeller.position.set(0, 0.02, -2.08);
+  const engine = new Group();
+  engine.position.z = 0.3;
+  engine.add(new Mesh(new CylinderGeometry(0.13, 0.13, 0.16, 9).rotateX(Math.PI / 2), steel));
+  for (let i = 0; i < 9; i++) {
+    const arm = new Group();
+    arm.rotation.z = (i * Math.PI * 2) / 9;
+    add(arm, new Mesh(new CylinderGeometry(0.06, 0.06, 0.28, 6), steel), 0, 0.27, 0);
+    engine.add(arm);
+  }
+  propeller.add(engine);
+  add(propeller, new Mesh(new CylinderGeometry(0.09, 0.09, 0.18, 8).rotateX(Math.PI / 2), steel), 0, 0, 0.05);
+  for (const sign of [1, -1]) {
+    const blade = new Mesh(new BoxGeometry(0.17, 1.15, 0.05), wood);
+    blade.position.y = sign * 0.72;
+    blade.rotation.y = 0.28 * sign;
+    propeller.add(blade);
+  }
+  propeller.add(
+    new Mesh(
+      new CircleGeometry(1.3, 24),
+      new MeshStandardMaterial({ color: 0x3a2a1a, transparent: true, opacity: 0.12, side: DoubleSide, depthWrite: false }),
+    ),
+  );
+  exterior.add(propeller);
+  // Rotaries throw burnt castor oil out of the bottom of the cowling.
+  const exhaust = named(new Object3D(), 'exhaust_1');
+  exhaust.position.set(0, -0.46, -1.55);
+  exhaust.rotation.x = -Math.PI / 2;
+  exterior.add(exhaust);
+
+  // --- Upper wing: flat, with a cut-out over the pilot's head ---
+  const upper = new Group();
+  upper.position.y = UPPER_Y;
+  const upperOutline: [number, number][] = [
+    [-4.1, 0.62], [4.1, 0.62], [4.265, 0.42], [4.265, -0.35], [1.9, -0.35], [1.9, -0.75],
+    [0.45, -0.75], [0.3, -0.35], [-0.3, -0.35], [-0.45, -0.75],
+    [-1.9, -0.75], [-1.9, -0.35], [-4.265, -0.35], [-4.265, 0.42],
+  ];
+  wingWithUnderside(upper, upperOutline, pc10, linen);
+  for (const s of [-1, 1]) {
+    upper.add(aileron(`aileron_${s < 0 ? 'L' : 'R'}_1`, 2.365, s * 3.08, 0, 0.35, pc10, linen));
+    const r = rfcRoundel(0.45);
+    r.rotation.x = -Math.PI / 2;
+    add(upper, r, s * 2.9, WING_T / 2, -0.1);
+  }
+  exterior.add(upper);
+
+  // --- Lower wing: two halves with dihedral, 0.46 m behind the upper wing ---
+  for (const s of [-1, 1]) {
+    const half = new Group();
+    half.position.set(s * LOWER_ROOT.x, LOWER_ROOT.y, 0);
+    half.rotation.z = s * DIHEDRAL;
+    const L = LOWER_SPAN;
+    const outline: [number, number][] = [
+      [0, 0.16], [s * (L - 0.15), 0.16], [s * L, -0.05], [s * L, -0.81],
+      [s * (L - 2.0), -0.81], [s * (L - 2.0), -1.21], [0, -1.21],
+    ];
+    wingWithUnderside(half, outline, pc10, linen);
+    half.add(aileron(`aileron_${s < 0 ? 'L' : 'R'}_2`, 2.0, s * (L - 1.0), 0, 0.81, pc10, linen));
+    const r = rfcRoundel(0.45);
+    r.rotation.x = Math.PI / 2; // facing down
+    add(half, r, s * 2.4, -WING_T / 2, 0.52);
+    exterior.add(half);
+  }
+
+  // --- Struts and wires ---
+  const lowerY = (x: number) => LOWER_ROOT.y + (Math.abs(x) - LOWER_ROOT.x) * Math.tan(DIHEDRAL) + WING_T / 2;
+  const upperBottom = UPPER_Y - WING_T / 2;
+  const wire = mat(0x1c1c1c, { metalness: 0.5 });
+  for (const s of [-1, 1]) {
+    // Cabane struts (fuselage to upper wing).
+    exterior.add(bar(new Vector3(s * 0.3, 0.44, -0.72), new Vector3(s * 0.35, upperBottom, -0.4), 0.022, steel));
+    exterior.add(bar(new Vector3(s * 0.3, 0.44, -0.02), new Vector3(s * 0.35, upperBottom, 0.3), 0.022, steel));
+    // Interplane struts.
+    const sx = s * 2.8;
+    const ly = lowerY(sx);
+    exterior.add(bar(new Vector3(sx, ly, 0.09), new Vector3(sx, upperBottom, -0.37), 0.03, wood));
+    exterior.add(bar(new Vector3(sx, ly, 0.76), new Vector3(sx, upperBottom, 0.3), 0.03, wood));
+    // Flying wires (lower root to upper strut top) and landing wires (upper root to lower strut foot).
+    for (const [zl, zu] of [[0.09, -0.37], [0.76, 0.3]]) {
+      exterior.add(bar(new Vector3(s * 0.42, -0.4, zl), new Vector3(sx, upperBottom, zu), 0.007, wire, 3));
+      exterior.add(bar(new Vector3(s * 0.35, upperBottom, zu), new Vector3(sx, ly, zl), 0.007, wire, 3));
+    }
+  }
+
+  // --- Tail ---
+  const tail = new Group();
+  tail.position.y = 0.25;
+  tail.add(
+    new Mesh(
+      slab([[-0.2, -2.45], [0.2, -2.45], [1.45, -2.7], [1.45, -3.05], [-1.45, -3.05], [-1.45, -2.7]], 0.05),
+      pc10,
+    ),
+  );
+  for (const s of [-1, 1]) {
+    const elev = new Mesh(new BoxGeometry(1.33, 0.04, 0.42), pc10);
+    elev.position.z = 0.21;
+    tail.add(surface(`elevator_${s < 0 ? 'L' : 'R'}`, [elev], s * 0.785, 0, 3.05));
+  }
+  exterior.add(tail);
+  add(exterior, new Mesh(sideSlab([[-2.75, 0], [-3.12, 0], [-3.12, 0.4]], 0.05), pc10), 0, 0.23, 0);
+
+  // Rudder with RFC stripes: blue at the hinge, then white, then red.
+  // Outline is [aft, up] from the hinge.
+  const rudderOutline: [number, number][] = [
+    [0, -0.05], [0.3, -0.03], [0.46, 0.12], [0.5, 0.4], [0.44, 0.65], [0.28, 0.8], [0.08, 0.85], [0, 0.84],
+  ];
+  const rudder = named(new Group(), 'rudder');
+  rudder.position.set(0, 0, 3.12);
+  const stripe = [0, 1 / 6, 2 / 6, 0.5];
+  [RFC_BLUE, WHITE, RFC_RED].forEach((color, i) => {
+    const band = clipX(rudderOutline, stripe[i], stripe[i + 1]);
+    // sideSlab takes [forward, up]; aft is -forward.
+    rudder.add(new Mesh(sideSlab(band.map(([a, u]) => [-a, u]), 0.045), mat(color)));
+  });
+  exterior.add(rudder);
+
+  // Fuselage roundels, on the tapering rear sides.
+  for (const s of [-1, 1]) {
+    const r = rfcRoundel(0.2);
+    r.rotation.y = Math.atan2(s, 0.17);
+    add(exterior, r, s * 0.272, 0.05, 1.75);
+  }
+
+  // --- Fixed undercarriage (not named "gear": that would hide it when "retracted") ---
+  for (const s of [-1, 1]) {
+    exterior.add(bar(new Vector3(s * 0.3, -0.44, -0.9), new Vector3(s * 0.62, -1.15, -0.95), 0.025, steel));
+    exterior.add(bar(new Vector3(s * 0.3, -0.44, -0.25), new Vector3(s * 0.62, -1.15, -0.95), 0.025, steel));
+    const wheel = new Mesh(new CylinderGeometry(0.33, 0.33, 0.1, 14).rotateZ(Math.PI / 2), mat(0x232323));
+    add(exterior, wheel, s * 0.78, -1.15, -0.95);
+    const cover = new Mesh(new CylinderGeometry(0.24, 0.24, 0.11, 14).rotateZ(Math.PI / 2), linen);
+    add(exterior, cover, s * 0.78, -1.15, -0.95);
+  }
+  exterior.add(bar(new Vector3(-0.8, -1.15, -0.95), new Vector3(0.8, -1.15, -0.95), 0.03, steel));
+  exterior.add(bar(new Vector3(0, 0.02, 2.95), new Vector3(0, -0.26, 3.1), 0.02, wood)); // tail skid
+
+  // --- Pilot (outside view only) ---
+  const pilot = new Group();
+  pilot.userData.hideInCockpit = true;
+  add(pilot, new Mesh(new BoxGeometry(0.42, 0.3, 0.3), mat(0x4a3b2a)), 0, 0.58, 0.68);
+  add(pilot, new Mesh(new SphereGeometry(0.115, 10, 8), leather), 0, 0.82, 0.6);
+  add(pilot, new Mesh(new BoxGeometry(0.2, 0.045, 0.05), mat(0x9fb7c0, { metalness: 0.6, roughness: 0.2 })), 0, 0.84, 0.49);
+  exterior.add(pilot);
+
+  // --- Cockpit interior + eye ---
+  buildCockpit(cockpit, wood, steel);
+  const eye = named(new Object3D(), 'eye');
+  eye.position.copy(EYE);
+
+  // --- Hit zones ---
+  const hitMat = new MeshBasicMaterial({ visible: false });
+  const hit = (zone: string, w: number, h: number, d: number, x: number, y: number, z: number) =>
+    add(root, named(new Mesh(new BoxGeometry(w, h, d), hitMat), `hit_${zone}`), x, y, z);
+  hit('engine', 1.0, 1.0, 0.6, 0, 0.02, -1.68);
+  hit('pilot', 0.5, 0.8, 0.6, 0, 0.45, 0.6);
+  hit('fuel', 0.6, 0.5, 0.45, 0, 0.1, 1.05);
+  hit('wing_L', 3.9, 1.7, 1.9, -2.35, 0.35, 0.3);
+  hit('wing_R', 3.9, 1.7, 1.9, 2.35, 0.35, 0.3);
+  hit('tail', 2.9, 1.0, 1.2, 0, 0.4, 3.05);
+  hit('fuselage', 0.85, 0.9, 3.6, 0, 0, 0.6);
+
+  root.add(exterior, cockpit, eye);
+  return root;
+}
+
+/** Fuselage cross-section: an octagon, anticlockwise seen from behind. */
+function station(z: number, hw: number, bottom: number, top: number): LoftStation {
+  const h = top - bottom;
+  return {
+    z,
+    points: [
+      [0.75 * hw, bottom],
+      [hw, bottom + 0.15 * h],
+      [hw, top - 0.15 * h],
+      [0.62 * hw, top],
+      [-0.62 * hw, top],
+      [-hw, top - 0.15 * h],
+      [-hw, bottom + 0.15 * h],
+      [-0.75 * hw, bottom],
+    ],
+  };
+}
+
+/** A wing panel: coloured slab plus a thin linen sheet underneath. */
+function wingWithUnderside(parent: Group, outline: [number, number][], top: MeshStandardMaterial, under: MeshStandardMaterial): void {
+  parent.add(new Mesh(slab(outline, WING_T), top));
+  add(parent, new Mesh(slab(outline, 0.004), under), 0, -WING_T / 2 - 0.003, 0);
+}
+
+/** Aileron pivot on its hinge, extending 0.4 m behind it. */
+function aileron(name: string, length: number, x: number, y: number, hingeZ: number, top: MeshStandardMaterial, under: MeshStandardMaterial): Object3D {
+  const body = new Mesh(new BoxGeometry(length, 0.05, 0.4), top);
+  body.position.z = 0.2;
+  const sheet = new Mesh(new BoxGeometry(length, 0.004, 0.4), under);
+  sheet.position.set(0, -0.028, 0.2);
+  return surface(name, [body, sheet], x, y, hingeZ);
+}
+
+/** Royal Flying Corps roundel: blue, white, red centre. Faces +Z. */
+function rfcRoundel(radius: number): Group {
+  return roundel([
+    [radius, RFC_BLUE],
+    [radius * 0.66, WHITE],
+    [radius * 0.33, RFC_RED],
+  ]);
+}
+
+function buildCockpit(cockpit: Group, wood: MeshStandardMaterial, steel: MeshStandardMaterial): void {
+  // Plywood instrument board below the gun breeches.
+  add(cockpit, new Mesh(new BoxGeometry(0.66, 0.3, 0.03), wood), 0, 0.3, 0.24);
+  const face = new MeshStandardMaterial({ color: 0x111111, roughness: 0.5 });
+  const rimMat = new MeshStandardMaterial({ color: 0xb08d57, metalness: 0.7, roughness: 0.3 });
+  const needle = new MeshStandardMaterial({ color: 0xf0f0f0, emissive: 0x777777 });
+  for (const [x, y, r] of [[-0.2, 0.33, 0.05], [0, 0.36, 0.055], [0.2, 0.33, 0.05], [0.12, 0.22, 0.03]] as const) {
+    const dial = new Group();
+    dial.position.set(x, y, 0.257);
+    dial.add(new Mesh(new CircleGeometry(r, 16), face));
+    add(dial, new Mesh(new RingGeometry(r, r + 0.01, 16), rimMat), 0, 0, 0.001);
+    add(dial, new Mesh(new BoxGeometry(0.005, r * 0.8, 0.002), needle), 0, r * 0.35, 0.002).rotation.z = x * 7 + 1;
+    cockpit.add(dial);
+  }
+  // Control column with a spade grip.
+  cockpit.add(bar(new Vector3(0, -0.3, 0.45), new Vector3(0, 0.3, 0.4), 0.018, steel));
+  add(cockpit, new Mesh(new BoxGeometry(0.2, 0.04, 0.04), steel), 0, 0.31, 0.4);
+  // Cockpit side walls, so the gap under the decking edge is never see-through.
+  for (const s of [-1, 1]) add(cockpit, new Mesh(new BoxGeometry(0.02, 0.5, 1.0), wood), s * 0.38, 0.2, 0.6);
+}

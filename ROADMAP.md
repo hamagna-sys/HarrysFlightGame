@@ -22,6 +22,8 @@
 ## Done
 - Aircraft model contract + validator (`docs/MODEL_CONTRACT.md`) and a Gemini prompt
   (`docs/GEMINI_MODEL_PROMPT.md`) so externally generated models plug straight in.
+- First real aircraft: Sopwith Camel F.1 (replaces the placeholder as the plane you fly), with
+  rotary-engine torque and two-way gyroscopic precession.
 
 ## Later / TODO
 - **Model review app (do later):** build a separate app/artifact that lets Harry

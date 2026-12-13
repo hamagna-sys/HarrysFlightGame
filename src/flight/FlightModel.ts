@@ -93,8 +93,9 @@ export class FlightModel {
   gLoad = 1;
   stalled = false;
   /** Current propeller-induced yaw and roll rates (rad/s, + = right). Zero for jets. */
-  readonly propEffect = { yaw: 0, roll: 0 };
+  readonly propEffect = { yaw: 0, roll: 0, pitch: 0 };
   private noseRate = 0;
+  private yawRateTotal = 0;
 
   /** WEP is currently boosting the engine. */
   wepActive = false;
@@ -133,8 +134,9 @@ export class FlightModel {
     this.alpha = this.beta = 0;
     this.gLoad = 1;
     this.stalled = false;
-    this.propEffect.yaw = this.propEffect.roll = 0;
+    this.propEffect.yaw = this.propEffect.roll = this.propEffect.pitch = 0;
     this.noseRate = 0;
+    this.yawRateTotal = 0;
     this.wepActive = false;
     this.wepCharge = 1;
     this.wepLocked = false;
@@ -242,10 +244,10 @@ export class FlightModel {
    * Yaw and roll the propeller is pushing the aircraft with right now (rad/s, + = right).
    * Strongest at full throttle, low speed and high angle of attack.
    */
-  computePropEffect(out = this.propEffect): { yaw: number; roll: number } {
+  computePropEffect(out = this.propEffect): { yaw: number; roll: number; pitch: number } {
     const p = this.spec.propeller;
     if (!p) {
-      out.yaw = out.roll = 0;
+      out.yaw = out.roll = out.pitch = 0;
       return out;
     }
     const lowSpeed = clamp((p.referenceSpeed / Math.max(this.airspeed, 25)) ** (p.speedFade ?? 2), 0, 2.5);
@@ -253,9 +255,11 @@ export class FlightModel {
     // A clockwise prop (seen from the cockpit) rolls the aircraft left and yaws the nose left.
     const dir = -p.rotation;
     const yaw = dir * power * (p.slipstreamYaw * lowSpeed + p.pFactor * Math.max(0, this.alpha));
-    // Gyroscopic precession: with a clockwise prop, pitching up yaws the nose right.
-    const gyro = p.rotation * p.gyroscopic * this.noseRate * clamp(0.3 + power, 0, 1);
-    out.yaw = yaw + gyro;
+    // Gyroscopic precession: with a clockwise prop, pitching up yaws the nose right,
+    // and yawing right pitches the nose down (so it drops in right turns and rises in left ones).
+    const spin = p.rotation * p.gyroscopic * clamp(0.3 + power, 0, 1);
+    out.yaw = yaw + spin * this.noseRate;
+    out.pitch = -spin * this.yawRateTotal;
     out.roll = dir * power * p.torqueRoll * lowSpeed;
     return out;
   }
@@ -359,10 +363,11 @@ export class FlightModel {
     }
 
     // Weathervaning: the airflow pushes the nose back towards the flight path.
-    const pitchRate = this.rates.pitch - alphaHold;
-    this.noseRate = pitchRate;
+    this.noseRate = this.rates.pitch - alphaHold;
     const prop = this.computePropEffect();
+    const pitchRate = this.noseRate + prop.pitch;
     const yawRate = this.rates.yaw + this.beta * s.yawStability * this.aeroAuthority(speed) + prop.yaw;
+    this.yawRateTotal = yawRate;
     const rollRate = this.rates.roll + prop.roll;
 
     // Local angular velocity: +X pitches up, +Y yaws left, +Z rolls left.

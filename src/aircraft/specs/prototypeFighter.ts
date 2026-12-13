@@ -52,6 +52,8 @@ export const prototypeFighter: AircraftSpec = {
     recoveryRate: 0.15,
   },
 
+  cruiseSpeed: 130,
+
   maxPitchRate: 1.3,
   maxRollRate: 2.6,
   maxYawRate: 0.6,

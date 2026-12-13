@@ -11,7 +11,6 @@ import { ThrottleLever } from './ThrottleLever';
 
 const PHYSICS_DT = 1 / 120;
 const SPAWN = new Vector3(0, 1800, 9000);
-const SPAWN_SPEED = 130;
 const CRASH_CLEARANCE = 1.2;
 /** Throttle change per second while W/S is held. */
 const THROTTLE_RATE = 1.0;
@@ -65,6 +64,10 @@ export class Game {
     this.throttle = new ThrottleLever(!!DEFAULT_AIRCRAFT.wep, THROTTLE_RATE);
     this.scene.add(this.player.model.root);
     this.rig = new CameraRig(this.camera);
+    // Frame the chase camera to the aircraft's size (tuned on an ~11 m wingspan).
+    const size = Math.max(this.player.model.size.wingspan, this.player.model.size.length);
+    this.rig.chaseDistance = size * 1.35;
+    this.rig.chaseHeight = size * 0.29;
     this.hud = new HUD(hudRoot);
     this.minimap = new Minimap(hudRoot, this.world.terrain);
 
@@ -83,7 +86,7 @@ export class Game {
   }
 
   private respawn(): void {
-    this.player.fm.reset(SPAWN, 0, SPAWN_SPEED, 0.8);
+    this.player.fm.reset(SPAWN, 0, this.player.spec.cruiseSpeed, 0.8);
     this.player.savePrevious();
     this.throttle.set(0.8);
     this.airbrakeOn = false;

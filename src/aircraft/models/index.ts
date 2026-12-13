@@ -1,5 +1,6 @@
 import type { AircraftModelFactory } from '../model/contract';
 import { createPlaceholderFighter } from './placeholderFighter';
+import { createSopwithCamel } from './sopwithCamel';
 
 /**
  * Every aircraft model, by id. An AircraftSpec points at one of these with `modelId`.
@@ -8,4 +9,5 @@ import { createPlaceholderFighter } from './placeholderFighter';
  */
 export const MODELS: Record<string, AircraftModelFactory> = {
   'placeholder-fighter': () => createPlaceholderFighter(),
+  'sopwith-camel': () => createSopwithCamel(),
 };

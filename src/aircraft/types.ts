@@ -54,6 +54,9 @@ export interface AircraftSpec {
   /** Never-exceed speed and what happens beyond it. Leave out for an indestructible airframe. */
   overspeed?: OverspeedSpec;
 
+  /** Typical cruise airspeed in m/s: where the aircraft spawns. */
+  cruiseSpeed: number;
+
   // --- Handling (arcade layer) ---
   /** Maximum commanded rotation rates in rad/s. */
   maxPitchRate: number;
@@ -95,7 +98,10 @@ export interface PropellerSpec {
   slipstreamYaw: number;
   /** Yaw per radian of angle of attack at full throttle (P-factor), rad/s per rad. Typical 0.4-1.0. */
   pFactor: number;
-  /** Yaw per rad/s of pitch rate from gyroscopic precession. Typical 0.02-0.08. */
+  /**
+   * Gyroscopic precession: yaw per rad/s of pitch rate, and pitch per rad/s of yaw rate.
+   * Typical 0.02-0.08 for an inline or radial engine; much more for a rotary, where the whole engine spins.
+   */
   gyroscopic: number;
   /** Airspeed (m/s) at which torque and slipstream are at their "full" strength; stronger below, weaker above. */
   referenceSpeed: number;
