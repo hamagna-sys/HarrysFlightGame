@@ -23,14 +23,15 @@ const RFC_RED = 0xb3242a;
 const WHITE = 0xf1efe8;
 
 /** Fore-aft offsets (metres, +Z = aft) of the three sections, relative to where their parts are drawn. */
-const WING_Z = -0.25; // wings, struts, cockpit, pilot
+const WING_Z = -0.25; // wings and struts
+const COCKPIT_Z = WING_Z + 0.3; // cockpit, pilot, gun breeches: the pilot sits under the wing's trailing edge
 const NOSE_Z = 0.8; // cowling, engine, propeller
 const TAIL_Z = 0.6; // tailplane, fin, rudder, tailskid
 /** Rudder hinge line (the end of the fuselage). */
 const HINGE_Z = 3.12 + TAIL_Z;
 
 /** Pilot eye position. */
-const EYE = new Vector3(0, 0.8, 0.5 + WING_Z);
+const EYE = new Vector3(0, 0.8, 0.5 + COCKPIT_Z);
 
 const UPPER_Y = 1.12;
 const WING_T = 0.07;
@@ -59,7 +60,7 @@ export function createSopwithCamel(): Group {
   // fabric rear with a nearly straight top line, tapering to the sternpost.
   const fuselage: LoftStation[] = [
     station(-1.42 + NOSE_Z, 0.38, -0.4, 0.44),
-    station(-0.15, 0.41, -0.45, 0.45),
+    station(0.15, 0.41, -0.45, 0.45),
     station(0.7, 0.4, -0.45, 0.45),
     station(2.0, 0.33, -0.37, 0.42),
     station(HINGE_Z, 0.035, -0.02, 0.3),
@@ -73,13 +74,14 @@ export function createSopwithCamel(): Group {
   const hole = new Mesh(new CircleGeometry(0.32, 14), mat(0x151310));
   hole.rotation.x = -Math.PI / 2;
   hole.scale.set(1, 1.45, 1);
-  add(exterior, hole, 0, 0.456, 0.62 + WING_Z);
+  add(exterior, hole, 0, 0.456, 0.62 + COCKPIT_Z);
   const rim = new Mesh(new RingGeometry(0.32, 0.37, 14), leather);
   rim.rotation.x = -Math.PI / 2;
   rim.scale.set(1, 1.45, 1);
-  add(exterior, rim, 0, 0.46, 0.62 + WING_Z);
+  add(exterior, rim, 0, 0.46, 0.62 + COCKPIT_Z);
 
-  // The "hump" over the gun breeches that gave the Camel its name.
+  // The "hump" that gave the Camel its name: a long fairing over the guns from the back of the
+  // cowling to the cockpit, with only the breeches poking out at the pilot's end.
   const hump = (z: number, s: number): LoftStation => ({
     z,
     points: [
@@ -91,17 +93,18 @@ export function createSopwithCamel(): Group {
       [-0.24, 0],
     ].map(([x, y]) => [x, y + 0.44]) as [number, number][],
   });
-  exterior.add(new Mesh(loft([hump(-0.63, 0.3), hump(-0.5, 1), hump(-0.3, 1)], () => PC10), mat(0xffffff, { vertexColors: true })));
+  exterior.add(new Mesh(loft([hump(-0.64, 0.35), hump(-0.42, 0.9), hump(-0.15, 1), hump(0.2, 1)], () => PC10), mat(0xffffff, { vertexColors: true })));
 
   // Twin Vickers guns: cooling jackets in front of the hump, breeches poking out behind it.
   for (const [i, x] of [[1, -0.12], [2, 0.12]] as const) {
+    // Barrel jackets run forward over the cowling from inside the hump.
     const jacket = new CylinderGeometry(0.048, 0.048, 0.85, 7).rotateX(Math.PI / 2);
     add(exterior, new Mesh(jacket, steel), x, 0.53, -0.755);
     const muzzle = named(new Object3D(), `muzzle_mg_${i}`);
     muzzle.position.set(x, 0.53, -1.2);
     exterior.add(muzzle);
-    add(exterior, new Mesh(new BoxGeometry(0.1, 0.13, 0.32), steel), x, 0.56, 0.08 + WING_Z);
-    add(exterior, new Mesh(new BoxGeometry(0.03, 0.05, 0.12), steel), x + Math.sign(x) * 0.06, 0.6, 0.15 + WING_Z); // cocking lever
+    add(exterior, new Mesh(new BoxGeometry(0.1, 0.13, 0.32), steel), x, 0.56, 0.08 + COCKPIT_Z);
+    add(exterior, new Mesh(new BoxGeometry(0.03, 0.05, 0.12), steel), x + Math.sign(x) * 0.06, 0.6, 0.15 + COCKPIT_Z); // cocking lever
   }
 
   // --- Cowling and rotary engine ---
@@ -274,7 +277,7 @@ export function createSopwithCamel(): Group {
 
   // --- Pilot (outside view only) ---
   const pilot = new Group();
-  pilot.position.z = WING_Z;
+  pilot.position.z = COCKPIT_Z;
   pilot.userData.hideInCockpit = true;
   add(pilot, new Mesh(new BoxGeometry(0.42, 0.3, 0.3), mat(0x4a3b2a)), 0, 0.58, 0.68);
   add(pilot, new Mesh(new SphereGeometry(0.115, 10, 8), leather), 0, 0.82, 0.6);
@@ -282,7 +285,7 @@ export function createSopwithCamel(): Group {
   exterior.add(pilot);
 
   // --- Cockpit interior + eye ---
-  cockpit.position.z = WING_Z;
+  cockpit.position.z = COCKPIT_Z;
   buildCockpit(cockpit, wood, steel);
   const eye = named(new Object3D(), 'eye');
   eye.position.copy(EYE);
@@ -292,8 +295,8 @@ export function createSopwithCamel(): Group {
   const hit = (zone: string, w: number, h: number, d: number, x: number, y: number, z: number) =>
     add(root, named(new Mesh(new BoxGeometry(w, h, d), hitMat), `hit_${zone}`), x, y, z);
   hit('engine', 1.0, 1.0, 0.6, 0, 0.02, -1.68 + NOSE_Z);
-  hit('pilot', 0.5, 0.8, 0.6, 0, 0.45, 0.6 + WING_Z);
-  hit('fuel', 0.6, 0.5, 0.45, 0, 0.1, 1.05 + WING_Z);
+  hit('pilot', 0.5, 0.8, 0.6, 0, 0.45, 0.6 + COCKPIT_Z);
+  hit('fuel', 0.6, 0.5, 0.45, 0, 0.1, 1.05 + COCKPIT_Z);
   hit('wing_L', 3.9, 1.7, 1.9, -2.35, 0.35, 0.3 + WING_Z);
   hit('wing_R', 3.9, 1.7, 1.9, 2.35, 0.35, 0.3 + WING_Z);
   hit('tail', 2.9, 1.2, 1.3, 0, 0.45, HINGE_Z);
