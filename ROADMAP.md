@@ -20,6 +20,9 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Camel model checked against a side-view drawing: wings and cockpit moved forward over the cowling
+  (the real Camel's compact nose), bigger round fin and D-shaped rudder, bigger wheels, and a proper
+  linen underside with roundels under both wings.
 - Damage that changes performance, shown on a HUD damage diagram: holed wings pull the plane over,
   roll slower and stall early; tail hits weaken (or jam) the elevator; a shot-up engine misfires;
   fuselage hits add drag; a wounded pilot aims slow and shaky; fuel tanks leak and catch fire;
