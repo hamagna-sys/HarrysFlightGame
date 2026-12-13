@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three';
 import { createInputs, FlightModel, type ControlInputs } from '../flight/FlightModel';
 import { bindAircraftModelOrThrow } from './model/bindModel';
 import type { AircraftModel } from './model/contract';
@@ -11,6 +12,11 @@ export class Aircraft {
   readonly model: AircraftModel;
   readonly animator: ModelAnimator;
   readonly controls: ControlInputs = createInputs();
+  /** Pose drawn on screen: blended between the last two physics steps for smooth motion. */
+  readonly renderPosition = new Vector3();
+  readonly renderOrientation = new Quaternion();
+  private readonly prevPosition = new Vector3();
+  private readonly prevOrientation = new Quaternion();
 
   constructor(readonly spec: AircraftSpec) {
     this.fm = new FlightModel(spec);
@@ -20,10 +26,21 @@ export class Aircraft {
     this.animator = new ModelAnimator(this.model);
   }
 
-  /** Copy the physics state onto the 3D model and animate its moving parts. */
-  syncVisual(dt: number): void {
-    this.model.root.position.copy(this.fm.position);
-    this.model.root.quaternion.copy(this.fm.orientation);
+  /** Call before every physics step (and after a reset) so rendering can blend between steps. */
+  savePrevious(): void {
+    this.prevPosition.copy(this.fm.position);
+    this.prevOrientation.copy(this.fm.orientation);
+  }
+
+  /**
+   * Place the 3D model and animate its moving parts.
+   * @param blend 0..1: how far we are between the previous and the latest physics step.
+   */
+  syncVisual(dt: number, blend = 1): void {
+    this.renderPosition.lerpVectors(this.prevPosition, this.fm.position, blend);
+    this.renderOrientation.slerpQuaternions(this.prevOrientation, this.fm.orientation, blend);
+    this.model.root.position.copy(this.renderPosition);
+    this.model.root.quaternion.copy(this.renderOrientation);
     this.animator.animate(dt, { controls: this.controls, throttle: this.fm.throttle });
   }
 }

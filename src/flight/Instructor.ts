@@ -6,26 +6,38 @@ const _qInv = new Quaternion();
 const _d = new Vector3();
 const _worldUp = new Vector3();
 
+/** Wrap an angle to [-PI, PI]. */
+function wrap(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
 /**
  * The "instructor": a virtual pilot that turns the mouse-aim direction into
  * stick and rudder inputs, in the style of War Thunder's mouse aim.
  *
- * - Small offsets: keep the wings level, nudge with elevator and rudder.
- * - Large offsets: bank towards the target, then pull.
- * - It aims the *flight path* at the target (compensating for angle of attack)
- *   and refuses to pull past the stall.
+ * It works as a rate controller: each angle error is turned into a desired
+ * rotation rate, and the stick input is the exact input the flight model
+ * needs to produce that rate. That makes it smooth and free of overshoot.
+ *
+ * - Small offsets: a gentle bank proportional to the offset, plus elevator and rudder.
+ * - Large offsets: bank so the lift points at the target, then pull.
+ * - It aims the *flight path* at the target and refuses to pull past the stall.
  */
 export class Instructor {
-  /** Off-axis angle (rad) where banking towards the target starts / is fully engaged. */
-  rollEngageStart = 0.03;
-  rollEngageEnd = 0.2;
+  /** Off-axis angle (rad) where "point the lift at the target" mode starts / is fully engaged. */
+  bigTurnStart = 0.05;
+  bigTurnEnd = 0.5;
+  /** Bank (rad) per radian of sideways error in small-correction mode, and its limit. */
+  smallBankGain = 6;
+  smallBankMax = 0.9;
 
-  rollGain = 2.4;
-  rollDamping = 0.3;
-  pitchGain = 4;
-  pitchDamping = 0.35;
-  yawGain = 3;
-  yawDamping = 0.5;
+  /** Desired rate (1/s) per radian of error. Tuned by simulated tracking runs. */
+  rollRateGain = 2.9;
+  pitchRateGain = 3.8;
+  yawRateGain = 4;
+  /** Damping on the difference between actual and desired rate. */
+  rollDamping = 0.05;
+  pitchDamping = 2;
   /** Fraction of the stall angle the instructor is allowed to use. */
   stallMargin = 0.9;
 
@@ -34,56 +46,49 @@ export class Instructor {
     _qInv.copy(fm.orientation).invert();
     _d.copy(aimDir).normalize().applyQuaternion(_qInv);
     const angleOff = Math.acos(clamp(-_d.z, -1, 1));
-
-    // ---- Roll: choose which way "up" the aircraft should be ----
-    _worldUp.set(0, 1, 0).applyQuaternion(_qInv);
-    let ax = _worldUp.x;
-    let ay = _worldUp.y;
-    const aLen = Math.hypot(ax, ay);
-    if (aLen < 1e-3) {
-      ax = 0;
-      ay = 1;
-    } else {
-      ax /= aLen;
-      ay /= aLen;
-    }
-    let bx = _d.x;
-    let by = _d.y;
-    const bLen = Math.hypot(bx, by);
-    const w = bLen > 1e-4 ? smoothstep(this.rollEngageStart, this.rollEngageEnd, angleOff) : 0;
-    if (bLen > 1e-4) {
-      bx /= bLen;
-      by /= bLen;
-    }
-    let ux = ax * (1 - w) + bx * w;
-    let uy = ay * (1 - w) + by * w;
-    if (Math.hypot(ux, uy) < 1e-3) {
-      ux = bx;
-      uy = by;
-    }
-    const rollErr = Math.atan2(ux, uy);
-    out.roll = clamp(this.rollGain * rollErr - this.rollDamping * fm.rates.roll, -1, 1);
-
-    // ---- Pitch: put the flight path on the target ----
     const eff = Math.max(fm.controlEffectiveness(), 0.05);
-    const alphaHold = fm.alphaHoldRate();
-    const feedForward = alphaHold / (s.maxPitchRate * eff);
+    const auth = fm.aeroAuthority();
+
+    // Errors of the target relative to the flight path, in the body frame.
     const pitchErr = Math.atan2(_d.y, -_d.z) + fm.alpha;
-    // While banking towards a far-off target, only pull once the lift vector points at it.
+    const yawErr = Math.atan2(_d.x, -_d.z) - fm.beta;
+
+    // ---- Roll ----
+    _worldUp.set(0, 1, 0).applyQuaternion(_qInv);
+    const levelRoll = Math.hypot(_worldUp.x, _worldUp.y) > 1e-3 ? Math.atan2(_worldUp.x, _worldUp.y) : 0;
+    // Small mode: bank gently towards the target, proportional to how far off it is.
+    const smallBank = clamp(yawErr * this.smallBankGain, -this.smallBankMax, this.smallBankMax);
+    const smallRollErr = wrap(levelRoll + smallBank);
+    // Big mode: roll until the lift vector points at the target.
+    const hasLateral = Math.hypot(_d.x, _d.y) > 1e-4;
+    const bigRollErr = hasLateral ? Math.atan2(_d.x, _d.y) : smallRollErr;
+    const w = hasLateral ? smoothstep(this.bigTurnStart, this.bigTurnEnd, angleOff) : 0;
+    const rollErr = wrap(smallRollErr + wrap(bigRollErr - smallRollErr) * w);
+
+    const maxRoll = s.maxRollRate * eff;
+    const wantRoll = clamp(rollErr * this.rollRateGain, -maxRoll, maxRoll);
+    out.roll = clamp((wantRoll - this.rollDamping * (fm.rates.roll - wantRoll)) / maxRoll, -1, 1);
+
+    // ---- Pitch ----
+    const maxPitch = s.maxPitchRate * eff;
+    const alphaHold = fm.alphaHoldRate();
+    // While rolling towards a far-off target, only pull once the lift points at it.
     const alignment = Math.max(0, Math.cos(rollErr));
     const gate = 1 - w + w * alignment * alignment;
+    const wantPitch = clamp(pitchErr * this.pitchRateGain, -maxPitch, maxPitch) * gate;
     const noseRate = fm.rates.pitch - alphaHold;
-    let pitch = feedForward + this.pitchGain * pitchErr * gate - (this.pitchDamping * noseRate) / s.maxPitchRate;
+    let pitch = (alphaHold + wantPitch - this.pitchDamping * (noseRate - wantPitch)) / maxPitch;
 
     // Stall protection: never ask for more angle of attack than the wing can give.
     const limit = s.stallAlpha * this.stallMargin;
-    const maxUp = feedForward + (limit - fm.alpha) * 10;
-    const maxDown = feedForward + (-limit - fm.alpha) * 10;
-    pitch = clamp(pitch, maxDown, maxUp);
+    const feedForward = alphaHold / maxPitch;
+    pitch = clamp(pitch, feedForward + (-limit - fm.alpha) * 10, feedForward + (limit - fm.alpha) * 10);
     out.pitch = clamp(pitch, -1, 1);
 
     // ---- Yaw: rudder for fine aiming near the target ----
-    const yawErr = Math.atan2(_d.x, -_d.z) - fm.beta;
-    out.yaw = clamp((this.yawGain * yawErr * (1 - w)) - (this.yawDamping * fm.rates.yaw) / s.maxYawRate, -1, 1);
+    const maxYaw = s.maxYawRate * eff;
+    const wantYaw = clamp(yawErr * this.yawRateGain, -maxYaw, maxYaw) * (1 - w);
+    const slipRate = fm.beta * s.yawStability * auth;
+    out.yaw = clamp((wantYaw - slipRate) / maxYaw, -1, 1);
   }
 }

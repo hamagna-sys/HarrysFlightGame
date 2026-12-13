@@ -104,3 +104,55 @@ describe('instructor + flight model', () => {
     expect(stalled).toBe(true);
   });
 });
+
+/** Aim direction `yawDeg` right and `pitchDeg` up of north. */
+function aimDir(yawDeg: number, pitchDeg: number): Vector3 {
+  const yaw = (-yawDeg * Math.PI) / 180;
+  const right = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), yaw);
+  return new Vector3(0, 0, -1).applyAxisAngle(new Vector3(0, 1, 0), yaw).applyAxisAngle(right, (pitchDeg * Math.PI) / 180);
+}
+
+/** Flight-path error (deg) and max bank (deg) over a run. */
+function track(aimAt: (t: number) => Vector3, seconds: number) {
+  const fm = makePlane(130);
+  const instructor = new Instructor();
+  const inputs = createInputs();
+  inputs.throttle = 0.8;
+  const errors: number[] = [];
+  let maxBank = 0;
+  for (let i = 0; i < seconds / DT; i++) {
+    const aim = aimAt(i * DT);
+    instructor.update(fm, aim, inputs);
+    fm.step(DT, inputs);
+    errors.push((fm.velocity.clone().normalize().angleTo(aim) * 180) / Math.PI);
+    maxBank = Math.max(maxBank, Math.abs((Math.asin(fm.right().y) * 180) / Math.PI));
+  }
+  const after = (t: number) => errors.slice(Math.round(t / DT));
+  return { errors, maxBank, maxAfter: (t: number) => Math.max(...after(t)) };
+}
+
+describe('mouse-aim feel', () => {
+  it('settles small corrections quickly with only a gentle bank', () => {
+    const r = track(() => aimDir(3, 0), 6);
+    expect(r.maxAfter(2)).toBeLessThan(2);
+    expect(r.maxBank).toBeLessThan(25);
+  });
+
+  it('does not over-bank on medium corrections', () => {
+    const r = track(() => aimDir(8, 0), 6);
+    expect(r.maxBank).toBeLessThan(45);
+    expect(r.maxAfter(4)).toBeLessThan(1.5);
+  });
+
+  it('does not bounce when aiming slightly up', () => {
+    const r = track(() => aimDir(0, 5), 6);
+    expect(r.maxAfter(1.5)).toBeLessThan(2.5);
+    expect(r.maxAfter(3.5)).toBeLessThan(1);
+  });
+
+  it('follows a moving target without rocking the wings flat', () => {
+    const r = track((t) => aimDir(15 * Math.sin(t * 0.8), 4 * Math.sin(t * 1.3)), 10);
+    expect(r.maxBank).toBeLessThan(75);
+    expect(Math.max(...r.errors)).toBeLessThan(13);
+  });
+});

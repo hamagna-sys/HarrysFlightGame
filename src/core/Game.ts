@@ -77,6 +77,7 @@ export class Game {
 
   private respawn(): void {
     this.player.fm.reset(SPAWN, 0, SPAWN_SPEED, 0.8);
+    this.player.savePrevious();
     this.throttleTarget = 0.8;
     this.rig.resetAim(this.player.fm.orientation);
     this.crashed = false;
@@ -118,10 +119,10 @@ export class Game {
       }
     }
 
-    const fm = this.player.fm;
-    this.player.syncVisual(this.running && !this.crashed ? dt : 0);
-    this.rig.update(dt, freeLook, fm.position, fm.orientation, this.player.model.eye);
-    this.world.update(this.camera.position, fm.position);
+    const player = this.player;
+    player.syncVisual(this.running && !this.crashed ? dt : 0, this.accumulator / PHYSICS_DT);
+    this.rig.update(dt, freeLook, player.renderPosition, player.renderOrientation, player.model.eye);
+    this.world.update(this.camera.position, player.renderPosition);
     this.updateHud();
 
     this.renderer.render(this.scene, this.camera);
@@ -154,6 +155,7 @@ export class Game {
     }
     controls.throttle = this.throttleTarget;
 
+    this.player.savePrevious();
     fm.step(dt, controls);
 
     if (fm.position.y < this.world.groundHeight(fm.position.x, fm.position.z) + CRASH_CLEARANCE) {
@@ -179,8 +181,10 @@ export class Game {
       crashed: this.crashed,
       view: this.rig.mode,
       overrides: this.overrides,
-      aim: this.project(_tmp.copy(fm.position).addScaledVector(_aim, 1500)),
-      nose: this.project(fm.forward(_tmp).multiplyScalar(1500).add(fm.position)),
+      aim: this.project(_tmp.copy(this.player.renderPosition).addScaledVector(_aim, 1500)),
+      nose: this.project(
+        _tmp.set(0, 0, -1500).applyQuaternion(this.player.renderOrientation).add(this.player.renderPosition),
+      ),
     });
   }
 

@@ -1,5 +1,8 @@
 import { BINDINGS, type Action } from './bindings';
 
+/** Larger single mouse moves (px) are treated as browser glitches. */
+const MAX_MOUSE_JUMP = 250;
+
 const GAME_KEYS = new Set<string>(Object.values(BINDINGS).flat());
 
 /** Keyboard + pointer-locked mouse input, polled once per frame. */
@@ -26,6 +29,8 @@ export class Input {
 
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
+      // Some browsers occasionally report a huge bogus jump while the pointer is locked: ignore it.
+      if (Math.abs(e.movementX) > MAX_MOUSE_JUMP || Math.abs(e.movementY) > MAX_MOUSE_JUMP) return;
       this.mouseDX += e.movementX;
       this.mouseDY += e.movementY;
     });
