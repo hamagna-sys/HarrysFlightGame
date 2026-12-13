@@ -1,0 +1,72 @@
+import { Box3, Matrix4, Mesh, Vector3 } from 'three';
+import type { AircraftModel, HitZone } from '../aircraft/model/contract';
+
+/** A damage zone as an axis-aligned box in the aircraft's own frame (nose -Z, up +Y). */
+export interface HitBox {
+  zone: HitZone;
+  box: Box3;
+}
+
+const _inv = new Matrix4();
+const _rel = new Matrix4();
+
+/** Read the model's hit_<zone> boxes into the aircraft frame. */
+export function hitBoxesFromModel(model: AircraftModel): HitBox[] {
+  model.root.updateWorldMatrix(true, true);
+  _inv.copy(model.root.matrixWorld).invert();
+  const boxes: HitBox[] = [];
+  for (const [zone, node] of model.hitZones) {
+    const box = new Box3();
+    if (node instanceof Mesh) {
+      node.geometry.computeBoundingBox();
+      box.copy(node.geometry.boundingBox!);
+      box.applyMatrix4(_rel.multiplyMatrices(_inv, node.matrixWorld));
+    } else {
+      box.setFromObject(node).applyMatrix4(_inv);
+    }
+    boxes.push({ zone, box });
+  }
+  return boxes;
+}
+
+/** Radius of a sphere around the origin that holds every box. */
+export function boundingRadius(boxes: HitBox[]): number {
+  let r = 0;
+  for (const { box } of boxes) {
+    for (const x of [box.min.x, box.max.x])
+      for (const y of [box.min.y, box.max.y])
+        for (const z of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, y, z));
+  }
+  return r;
+}
+
+/**
+ * First box a segment passes through, in the aircraft frame.
+ * Returns the zone and how far along the segment (0..1) it entered, or null.
+ */
+export function segmentHit(boxes: HitBox[], a: Vector3, b: Vector3): { zone: HitZone; t: number } | null {
+  let best: { zone: HitZone; t: number } | null = null;
+  const d = [b.x - a.x, b.y - a.y, b.z - a.z];
+  const o = [a.x, a.y, a.z];
+  for (const { zone, box } of boxes) {
+    const min = [box.min.x, box.min.y, box.min.z];
+    const max = [box.max.x, box.max.y, box.max.z];
+    let t0 = 0;
+    let t1 = 1;
+    let hit = true;
+    for (let k = 0; k < 3 && hit; k++) {
+      if (Math.abs(d[k]) < 1e-9) {
+        if (o[k] < min[k] || o[k] > max[k]) hit = false;
+        continue;
+      }
+      let ta = (min[k] - o[k]) / d[k];
+      let tb = (max[k] - o[k]) / d[k];
+      if (ta > tb) [ta, tb] = [tb, ta];
+      t0 = Math.max(t0, ta);
+      t1 = Math.min(t1, tb);
+      if (t0 > t1) hit = false;
+    }
+    if (hit && (!best || t0 < best.t)) best = { zone, t: t0 };
+  }
+  return best;
+}

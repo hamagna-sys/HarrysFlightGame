@@ -25,6 +25,20 @@ Pick a map on the start screen (remembered between visits, or force one with `?m
 
 Maps live in `src/world/maps.ts`.
 
+## Fighting
+
+On the Flat map an enemy Camel (red, with black-and-white markings) comes at you head-on. Fire your twin
+Vickers with the left mouse button (or Space). The HUD shows:
+
+- a red box around the enemy with its distance, or an arrow at the screen edge pointing to it;
+- a red diamond where to put your circle to hit it (aiming ahead for its speed and bullet drop);
+- a white cross on your circle when your rounds hit;
+- your ammunition (1,000 rounds), kills and any damage you've taken.
+
+Hits land on damage zones. A shot-up engine loses power and smokes, the fuel tank can catch fire, and a wing,
+the tail, the fuselage or the pilot can be shot through, which brings the aircraft down. When an enemy goes down
+a new one turns up a few seconds later. If you're shot down, press R to start again.
+
 ## Taking off and landing
 
 On the Island map you start parked on a grass strip, engine idling, tail on the ground.
@@ -43,6 +57,7 @@ and the tail skid brakes you to a stop.
 | Input | Action |
 | --- | --- |
 | Mouse | Aim: the instructor points the nose (and guns) at the circle. To fly level, hold the circle a touch above the horizon |
+| Left mouse / Space | Fire guns |
 | Shift / Ctrl | Throttle up / down. At 100%, release and press Shift again for WEP (emergency power). While flying, the browser asks before leaving the page, because Ctrl+W would close the tab |
 | B | Airbrakes on / off |
 | A / D, Q / E | Manual roll / rudder override |
@@ -70,6 +85,9 @@ Key bindings live in `src/core/bindings.ts`.
   Thunder it puts the nose on the circle; near the ground (below ~90 m) it blends back to aiming the flight
   path so take-offs and landings stay gentle.
 - `src/camera/CameraRig.ts`: owns the mouse-aim direction; chase and cockpit cameras.
+- `src/combat/`: guns and rounds (`Guns.ts`, `Bullets.ts`), damage zones (`HitBoxes.ts`, `Damage.ts`), the enemy's
+  brain (`EnemyPilot.ts`, which flies through the same instructor you do), smoke and fire (`Effects.ts`) and
+  `Battle.ts`, which runs the fight.
 - `src/aircraft/specs/`: one data file per aircraft. Copy one to add a new plane. You fly the
   Sopwith Camel (`sopwithCamel.ts`); `prototypeFighter.ts` is a test aircraft with WEP and airbrakes.
 - `src/aircraft/model/`: the **model contract** (named parts every 3D model must have), the validator, and the

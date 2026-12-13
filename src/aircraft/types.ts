@@ -56,6 +56,8 @@ export interface AircraftSpec {
 
   /** Landing gear: how the aircraft sits and rolls on the ground. Leave out and any ground contact is a crash. */
   gear?: GearSpec;
+  /** Forward-firing guns. Without them the aircraft can't shoot. */
+  guns?: GunSpec;
 
   /** Typical cruise airspeed in m/s (used when spawning in the air). */
   cruiseSpeed: number;
@@ -178,4 +180,18 @@ export interface GearSpec {
   maxSinkRate: number;
   /** Points that must never touch the ground: wingtips, propeller tip, fin top. */
   strikePoints: [number, number, number][];
+}
+
+/** Fixed forward-firing guns (all the same type), one per muzzle_<weapon>_N on the model. */
+export interface GunSpec {
+  /** Rounds per minute, per gun. */
+  rpm: number;
+  /** m/s. */
+  muzzleVelocity: number;
+  /** Rounds carried per gun. */
+  ammo: number;
+  /** Damage per hit (a rifle-calibre round is 10). */
+  damage: number;
+  /** Random spread of each round, radians (cone half-angle). */
+  dispersion: number;
 }

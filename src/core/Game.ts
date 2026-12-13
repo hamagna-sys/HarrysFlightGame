@@ -10,6 +10,10 @@ import { HUD, type ScreenPoint } from '../ui/HUD';
 import { Minimap } from '../ui/Minimap';
 import { type MapDef, MAPS } from '../world/maps';
 import { World } from '../world/World';
+import { Battle } from '../combat/Battle';
+import { Combatant } from '../combat/Combatant';
+import { leadDirection } from '../combat/aiming';
+import type { CombatHud, TargetMarker } from '../ui/HUD';
 import { Input } from './Input';
 import { ThrottleLever } from './ThrottleLever';
 
@@ -23,6 +27,18 @@ const _aim = new Vector3();
 const _tmp = new Vector3();
 const _level = new Quaternion();
 const _yAxis = new Vector3(0, 1, 0);
+const _lead = new Vector3();
+/** Show the aim-ahead marker inside this range (m). */
+const LEAD_RANGE = 800;
+const ZONE_LABELS: Record<string, string> = {
+  engine: 'ENGINE',
+  pilot: 'PILOT',
+  fuel: 'FUEL TANK',
+  wing_L: 'LEFT WING',
+  wing_R: 'RIGHT WING',
+  tail: 'TAIL',
+  fuselage: 'FUSELAGE',
+};
 
 export interface GameOptions {
   /** Run the simulation without pointer lock (for automated testing / demos). */
@@ -38,6 +54,11 @@ export class Game {
   private readonly input: Input;
   private readonly world: World;
   private readonly player: Aircraft;
+  private readonly fighter: Combatant;
+  private readonly battle: Battle;
+  private hitMarker = 0;
+  private hurt = 0;
+  private message: { text: string; time: number } | null = null;
   private readonly rig: CameraRig;
   private readonly instructor = new Instructor();
   private readonly hud: HUD;
@@ -73,6 +94,12 @@ export class Game {
     this.player.fm.ground = this.world;
     this.throttle = new ThrottleLever(!!DEFAULT_AIRCRAFT.wep, THROTTLE_RATE);
     this.scene.add(this.player.model.root);
+    this.fighter = new Combatant(DEFAULT_AIRCRAFT, 'player', this.player);
+    this.battle = new Battle(this.scene, this.world, this.fighter, DEFAULT_AIRCRAFT, this.world.map.enemies, {
+      onPlayerHit: () => (this.hitMarker = 1),
+      onPlayerDamaged: () => (this.hurt = Math.min(1, this.hurt + 0.35)),
+      onKill: () => (this.message = { text: 'ENEMY SHOT DOWN', time: 3 }),
+    });
     this.rig = new CameraRig(this.camera);
     // Frame the chase camera to the aircraft's size (tuned on an ~11 m wingspan).
     const size = Math.max(this.player.model.size.wingspan, this.player.model.size.length);
@@ -136,6 +163,9 @@ export class Game {
     this.rig.resetAim(_level.setFromAxisAngle(_yAxis, -heading));
     this.crashed = false;
     this.accumulator = 0;
+    this.hitMarker = this.hurt = 0;
+    this.message = null;
+    this.battle.reset();
   }
 
   private resize(): void {
@@ -181,6 +211,14 @@ export class Game {
     this.rig.update(dt, freeLook, player.renderPosition, player.renderOrientation, player.model.eye);
     this.world.update(this.camera.position, player.renderPosition);
     this.rig.shake = this.running && !this.crashed ? player.fm.buffet : 0;
+    this.battle.update(dt, this.accumulator / PHYSICS_DT, this.running, this.camera.position);
+    if (this.running) {
+      this.hitMarker = Math.max(0, this.hitMarker - dt * 4);
+      this.hurt = Math.max(0, this.hurt - dt * 1.5);
+      if (this.message && (this.message.time -= dt) <= 0) this.message = null;
+    }
+    // The HUD projects through the camera: use where it is this frame, not last frame.
+    this.camera.updateMatrixWorld();
     this.updateHud();
     this.updateMinimap();
 
@@ -216,8 +254,11 @@ export class Game {
     controls.wep = this.throttle.wep;
     controls.airbrake = this.airbrakeOn;
 
+    this.battle.think(dt);
     this.player.savePrevious();
     fm.step(dt, controls);
+    this.battle.fly(dt);
+    this.battle.fight(dt, input.leftMouse || input.isDown('fire'));
 
     if (fm.crashReason) this.crashed = true;
   }
@@ -252,7 +293,68 @@ export class Game {
       nose: this.project(
         _tmp.set(0, 0, -1500).applyQuaternion(this.player.renderOrientation).add(this.player.renderPosition),
       ),
+      shotDown: this.fighter.damage.destroyed,
+      combat: this.combatHud(),
     });
+  }
+
+  private combatHud(): CombatHud | null {
+    if (this.world.map.enemies === 0) return null;
+    const me = this.player;
+    const targets: TargetMarker[] = [];
+    let nearest: Combatant | null = null;
+    let nearestDist = Infinity;
+    for (const t of this.battle.targets) {
+      const pos = t.aircraft.renderPosition;
+      const distance = pos.distanceTo(me.renderPosition);
+      targets.push({ ...this.edgeProject(pos), distance });
+      if (t.alive && distance < nearestDist) {
+        nearest = t;
+        nearestDist = distance;
+      }
+    }
+    let lead = null;
+    if (nearest && nearestDist < LEAD_RANGE && this.fighter.guns && this.fighter.alive) {
+      leadDirection(
+        me.renderPosition,
+        me.fm.velocity,
+        nearest.aircraft.renderPosition,
+        nearest.fm.velocity,
+        this.fighter.guns.spec.muzzleVelocity,
+        _lead,
+      );
+      lead = this.project(_tmp.copy(me.renderPosition).addScaledVector(_lead, nearestDist));
+    }
+    return {
+      ammo: this.fighter.guns?.ammo ?? null,
+      kills: this.battle.kills,
+      targets,
+      lead,
+      hitMarker: this.hitMarker,
+      hurt: this.hurt,
+      damage: this.fighter.damage
+        .damagedZones()
+        .map(([z, h]) => (h <= 0 ? `${ZONE_LABELS[z]} DESTROYED` : `${ZONE_LABELS[z]} ${Math.round(h * 100)}%`)),
+      message: this.message?.text ?? null,
+    };
+  }
+
+  /** Screen position for a marker: on screen, or pinned to the edge pointing the way to turn. */
+  private edgeProject(world: Vector3): Omit<TargetMarker, 'distance'> {
+    const p = _tmp.copy(world).project(this.camera);
+    const behind = p.z > 1;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (!behind && Math.abs(p.x) <= 0.94 && Math.abs(p.y) <= 0.9) {
+      return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h, onScreen: true, angle: 0 };
+    }
+    let dx = behind ? -p.x : p.x;
+    let dy = behind ? -p.y : p.y;
+    if (Math.abs(dx) < 1e-4 && Math.abs(dy) < 1e-4) dy = -1; // dead astern: point down
+    const k = 1 / Math.max(Math.abs(dx) / 0.9, Math.abs(dy) / 0.84);
+    dx *= k;
+    dy *= k;
+    return { x: ((dx + 1) / 2) * w, y: ((1 - dy) / 2) * h, onScreen: false, angle: Math.atan2(-dy * h, dx * w) };
   }
 
   /** Take-off help while sitting on the ground. */
@@ -275,6 +377,10 @@ export class Game {
       z: pos.z,
       heading,
       aimHeading: aimFlat ? Math.atan2(_aim.x, -_aim.z) : null,
+      contacts: this.battle.targets.map((t) => {
+        t.aircraft.fm.forward(_tmp);
+        return { x: t.aircraft.renderPosition.x, z: t.aircraft.renderPosition.z, heading: Math.atan2(_tmp.x, -_tmp.z) };
+      }),
     });
   }
 

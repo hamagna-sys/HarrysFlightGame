@@ -14,6 +14,8 @@ export interface MapDef {
   terrain: 'island' | 'flat';
   airfields: readonly Airfield[];
   spawn: SpawnDef;
+  /** Enemy aircraft in the air at once (a new one comes when one goes down). */
+  enemies: number;
 }
 
 const FT = 0.3048;
@@ -27,14 +29,16 @@ export const MAPS: readonly MapDef[] = [
     terrain: 'island',
     airfields: [HOME_FIELD],
     spawn: { kind: 'runway' },
+    enemies: 0,
   },
   {
     id: 'flat',
     name: 'Flat',
-    blurb: 'Open, level farmland. You start in the air at 1,000 ft, doing 100 mph.',
+    blurb: 'Open, level farmland and an enemy Camel. You start in the air at 1,000 ft, doing 100 mph.',
     terrain: 'flat',
     airfields: [],
     spawn: { kind: 'air', x: 0, z: 4000, altitude: 1000 * FT, speed: 100 * MPH, heading: 0 },
+    enemies: 1,
   },
 ];
 

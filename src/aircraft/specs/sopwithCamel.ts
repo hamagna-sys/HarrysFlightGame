@@ -70,6 +70,8 @@ export const sopwithCamel: AircraftSpec = {
   },
 
   cruiseSpeed: 45, // ~160 km/h
+  // Twin synchronised .303 Vickers, 500 rounds each.
+  guns: { rpm: 500, muzzleVelocity: 745, ammo: 500, damage: 10, dispersion: 0.0025 },
 
   maxPitchRate: 1.4,
   maxRollRate: 1.7,

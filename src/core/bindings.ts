@@ -20,6 +20,8 @@ export const BINDINGS = {
   minimapZoom: ['KeyM'],
   toggleUnits: ['KeyU'],
   airbrake: ['KeyB'],
+  /** Guns (the left mouse button fires too). */
+  fire: ['Space'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type Action = keyof typeof BINDINGS;

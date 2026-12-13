@@ -20,6 +20,9 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Guns and one enemy: twin Vickers with tracers, zone damage (engine, pilot, fuel fire, wings, tail),
+  an AI Camel that chases, leads its shots and breaks when you get on its tail, HUD target box, aim-ahead
+  marker, hit marker, kills, ammo, smoke and fire, enemies on the minimap.
 - Second map, Flat: level farmland with an air start at 1,000 ft and 100 mph, picked on the start screen.
 - War Thunder-style mouse aim: the nose (guns) sits on the circle, big turns snap round at the full roll
   rate while small corrections stay calm, and a mouse sensitivity slider and invert-Y on the pause screen.

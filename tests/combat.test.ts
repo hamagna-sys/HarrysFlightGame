@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { Box3, Vector3 } from 'three';
+import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
+import { Instructor } from '../src/flight/Instructor';
+import type { GroundProvider } from '../src/flight/FlightModel';
+import { BulletSystem } from '../src/combat/Bullets';
+import { Combatant } from '../src/combat/Combatant';
+import { EnemyPilot } from '../src/combat/EnemyPilot';
+import { segmentHit } from '../src/combat/HitBoxes';
+import { leadDirection } from '../src/combat/aiming';
+
+const DT = 1 / 120;
+const FLAT: GroundProvider = { heightAt: () => 5, isWater: () => false };
+
+/** Deterministic random numbers. */
+function rng(seed = 1) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+}
+
+function plane(team: 'player' | 'enemy', x: number, y: number, z: number, heading: number) {
+  const c = new Combatant(sopwithCamel, team);
+  c.fm.ground = FLAT;
+  c.fm.reset(new Vector3(x, y, z), heading, 45, 0.8);
+  return c;
+}
+
+describe('hit boxes', () => {
+  it('finds the first box a segment enters', () => {
+    const boxes = [
+      { zone: 'engine' as const, box: new Box3(new Vector3(-1, -1, -3), new Vector3(1, 1, -1)) },
+      { zone: 'tail' as const, box: new Box3(new Vector3(-1, -1, 1), new Vector3(1, 1, 3)) },
+    ];
+    const hit = segmentHit(boxes, new Vector3(0, 0, -10), new Vector3(0, 0, 10));
+    expect(hit?.zone).toBe('engine');
+    expect(hit!.t).toBeCloseTo(7 / 20);
+    expect(segmentHit(boxes, new Vector3(5, 0, -10), new Vector3(5, 0, 10))).toBeNull();
+  });
+
+  it('the Camel has every damage zone and two guns', () => {
+    const c = plane('player', 0, 500, 0, 0);
+    expect(c.hitBoxes.map((b) => b.zone).sort()).toEqual(['engine', 'fuel', 'fuselage', 'pilot', 'tail', 'wing_L', 'wing_R']);
+    expect(c.guns?.muzzles).toHaveLength(2);
+    expect(c.radius).toBeGreaterThan(4);
+    expect(c.radius).toBeLessThan(6);
+  });
+});
+
+describe('guns', () => {
+  it('fire at the Vickers rate and stop when the ammunition runs out', () => {
+    const c = plane('player', 0, 500, 0, 0);
+    const bullets = new BulletSystem();
+    for (let i = 0; i < 120; i++) c.guns!.update(DT, true, c, bullets, rng());
+    expect(c.guns!.maxAmmo - c.guns!.ammo).toBeGreaterThan(15); // 2 x 500 rpm = 16.7/s
+    expect(c.guns!.maxAmmo - c.guns!.ammo).toBeLessThan(18.5);
+    for (let i = 0; i < 120 * 70; i++) c.guns!.update(DT, true, c, bullets, rng());
+    expect(c.guns!.ammo).toBe(0);
+  });
+
+  it('a chasing Camel shoots down one flying straight ahead', () => {
+    const shooter = plane('player', 0, 500, 150, 0);
+    const target = plane('enemy', 0, 505, 0, 0);
+    const bullets = new BulletSystem();
+    const ins = new Instructor();
+    const aim = new Vector3();
+    const r = rng(3);
+    let t = 0;
+    for (; t < 20 && !target.damage.destroyed; t += DT) {
+      leadDirection(shooter.fm.position, shooter.fm.velocity, target.fm.position, target.fm.velocity, 745, aim);
+      ins.update(shooter.fm, aim, shooter.aircraft.controls, DT);
+      shooter.fm.step(DT, shooter.aircraft.controls);
+      target.fm.step(DT, target.aircraft.controls);
+      shooter.guns!.update(DT, shooter.fm.forward(new Vector3()).angleTo(aim) < 0.02, shooter, bullets, r);
+      for (const h of bullets.step(DT, [shooter, target], FLAT)) h.target.damage.hit(h.zone, h.bullet.damage, h.target.fm, r);
+    }
+    expect(target.damage.destroyed).toBe(true);
+    expect(t).toBeLessThan(10);
+  });
+
+  it('rounds drop and hit the ground', () => {
+    const c = plane('player', 0, 50, 0, 0);
+    const bullets = new BulletSystem();
+    bullets.spawn(new Vector3(0, 50, 0), new Vector3(0, -100, -700), c, 10);
+    let dust = 0;
+    for (let i = 0; i < 120; i++) bullets.step(DT, [c], FLAT, () => dust++);
+    expect(dust).toBe(1);
+    expect(bullets.bullets).toHaveLength(0);
+  });
+});
+
+describe('damage', () => {
+  it('shooting off a wing breaks the structure', () => {
+    const c = plane('enemy', 0, 500, 0, 0);
+    for (let i = 0; i < 9; i++) c.damage.hit('wing_L', 10, c.fm, () => 0.9);
+    expect(c.damage.destroyed).toBe(true);
+    expect(c.fm.structuralFailure).toBe(true);
+  });
+
+  it('a damaged engine loses power and a dead one stops', () => {
+    const c = plane('enemy', 0, 500, 0, 0);
+    c.damage.hit('engine', 30, c.fm, () => 0.9);
+    expect(c.fm.powerFactor).toBeLessThan(0.8);
+    expect(c.damage.destroyed).toBe(false);
+    c.damage.hit('engine', 40, c.fm, () => 0.9);
+    expect(c.fm.powerFactor).toBe(0);
+    c.repair();
+    expect(c.fm.powerFactor).toBe(1);
+  });
+});
+
+describe('enemy pilot', () => {
+  /** Enemy AI against a target the test flies; returns what happened. */
+  function duel(seconds: number, targetPath: (t: number, fm: Combatant['fm']) => Vector3, startDist = 1200) {
+    const player = plane('player', 0, 305, 0, 0);
+    const enemy = plane('enemy', 200, 360, -startDist, Math.PI);
+    const pilot = new EnemyPilot(enemy, 0.5, rng(7));
+    const ins = new Instructor();
+    const bullets = new BulletSystem();
+    const r = rng(11);
+    let minAgl = Infinity;
+    let firedAt = -1;
+    let t = 0;
+    for (; t < seconds; t += DT) {
+      ins.update(player.fm, targetPath(t, player.fm), player.aircraft.controls, DT);
+      player.aircraft.controls.throttle = 1;
+      pilot.update(DT, player, FLAT);
+      enemy.applyDamageToControls();
+      player.fm.step(DT, player.aircraft.controls);
+      enemy.fm.step(DT, enemy.aircraft.controls);
+      if (enemy.firing && firedAt < 0) firedAt = t;
+      enemy.guns!.update(DT, enemy.firing, enemy, bullets, r);
+      for (const h of bullets.step(DT, [player, enemy], FLAT)) h.target.damage.hit(h.zone, h.bullet.damage, h.target.fm, r);
+      minAgl = Math.min(minAgl, enemy.fm.position.y - 5);
+      if (player.damage.destroyed || enemy.fm.crashReason) break;
+    }
+    return { player, enemy, minAgl, firedAt, t };
+  }
+
+  it('hunts down and shoots down a target flying straight', () => {
+    const r = duel(90, () => new Vector3(0, 0.05, -1).normalize());
+    expect(r.enemy.fm.crashReason).toBeNull();
+    expect(r.firedAt).toBeGreaterThan(0);
+    expect(r.player.damage.destroyed).toBe(true);
+  });
+
+  it('keeps fighting a weaving target without flying into the ground', () => {
+    const r = duel(90, (t) => {
+      const h = Math.sin(t * 0.25) * 2.5;
+      return new Vector3(Math.sin(h), -0.05, -Math.cos(h)).normalize();
+    });
+    expect(r.enemy.fm.crashReason).toBeNull();
+    expect(r.minAgl).toBeGreaterThan(40);
+    expect(r.firedAt).toBeGreaterThan(0);
+  });
+});
+
+describe('damage arithmetic', () => {
+  it('seven hits on a 70 hp tail take it off', () => {
+    const c = new Combatant(sopwithCamel, 'enemy');
+    for (let i = 0; i < 7; i++) c.damage.hit('tail', 10, c.fm, () => 0.9);
+    expect(c.damage.destroyed).toBe(true);
+  });
+});

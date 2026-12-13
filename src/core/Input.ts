@@ -13,6 +13,8 @@ export class Input {
   mouseDY = 0;
   wheel = 0;
   rightMouse = false;
+  /** Left button held (fire). */
+  leftMouse = false;
   locked = false;
 
   constructor(private readonly target: HTMLElement) {
@@ -26,6 +28,7 @@ export class Input {
     window.addEventListener('blur', () => {
       this.down.clear();
       this.rightMouse = false;
+      this.leftMouse = false;
     });
 
     document.addEventListener('mousemove', (e) => {
@@ -41,9 +44,11 @@ export class Input {
         return;
       }
       if (e.button === 2) this.rightMouse = true;
+      if (e.button === 0) this.leftMouse = true;
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button === 2) this.rightMouse = false;
+      if (e.button === 0) this.leftMouse = false;
     });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
     target.addEventListener(
@@ -65,7 +70,7 @@ export class Input {
 
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.target;
-      if (!this.locked) this.rightMouse = false;
+      if (!this.locked) this.rightMouse = this.leftMouse = false;
     });
   }
 

@@ -17,6 +17,8 @@ export interface MinimapState {
   heading: number;
   /** Heading of the mouse aim, or null to hide the aim line. */
   aimHeading: number | null;
+  /** Enemy aircraft to show (world metres, heading as above). */
+  contacts?: { x: number; z: number; heading: number }[];
 }
 
 const BASE_RESOLUTION = 1024;
@@ -111,6 +113,26 @@ export class Minimap {
       const l = Math.max(f.length, 10 / scale);
       ctx.fillRect(-w / 2, -l / 2, w, l);
       ctx.restore();
+    }
+
+    // Enemies: red arrowheads, pinned to the frame edge when out of view.
+    const u0 = px / 210;
+    for (const c of s.contacts ?? []) {
+      const m = 8 * u0;
+      const ex = Math.min(px - m, Math.max(m, px / 2 + (c.x - cx) * scale));
+      const ey = Math.min(px - m, Math.max(m, px / 2 + (c.z - cz) * scale));
+      ctx.setTransform(1, 0, 0, 1, ex, ey);
+      ctx.rotate(c.heading);
+      ctx.fillStyle = '#ff5a4a';
+      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.lineWidth = 1.2 * u0;
+      ctx.beginPath();
+      ctx.moveTo(0, -6.5 * u0);
+      ctx.lineTo(5 * u0, 5 * u0);
+      ctx.lineTo(-5 * u0, 5 * u0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
 
     // Player overlays in canvas pixels (clamped to the frame if the player is off the map view).

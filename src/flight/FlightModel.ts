@@ -139,6 +139,8 @@ export class FlightModel {
   buffet = 0;
   /** The wings have failed: no control, little lift. */
   structuralFailure = false;
+  /** Engine health from battle damage: multiplies thrust (1 = undamaged, 0 = dead engine). */
+  powerFactor = 1;
   private time = 0;
   private failureRollDir = -1;
 
@@ -217,9 +219,17 @@ export class FlightModel {
     this.stress = 0;
     this.buffet = 0;
     this.structuralFailure = false;
+    this.powerFactor = 1;
     this.time = 0;
     this.onGround = false;
     this.crashReason = null;
+  }
+
+  /** A wing is shot off (or fails): no control, little lift, rolling towards `rollDir` (+1 right). */
+  failStructure(rollDir: number): void {
+    if (this.structuralFailure) return;
+    this.structuralFailure = true;
+    this.failureRollDir = rollDir >= 0 ? 1 : -1;
   }
 
   /** Track overstress beyond Vne; may fail the structure. */
@@ -396,6 +406,7 @@ export class FlightModel {
     const boost = this.wepActive ? 1 + s.wep!.powerBoost : 1;
     const propThrust = (s.enginePower * boost * s.propEfficiency) / Math.max(speed, 1);
     const thrust =
+      this.powerFactor *
       this.throttle * Math.min(s.staticThrust * boost, propThrust) * Math.sqrt(rho / SEA_LEVEL_DENSITY);
 
     _force.copy(_aero).addScaledVector(_fwd, thrust);

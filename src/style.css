@@ -330,3 +330,119 @@ body {
   font-family: 'Consolas', 'Menlo', monospace;
   white-space: nowrap;
 }
+
+/* ---------- Combat ---------- */
+.hud-hitmarker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.hud-hitmarker::before,
+.hud-hitmarker::after {
+  content: '';
+  position: absolute;
+  background: #fff;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+}
+.hud-hitmarker::before {
+  left: 0;
+  right: 0;
+  top: 22px;
+  height: 2px;
+  background: linear-gradient(90deg, #fff 30%, transparent 30% 70%, #fff 70%);
+}
+.hud-hitmarker::after {
+  top: 0;
+  bottom: 0;
+  left: 22px;
+  width: 2px;
+  background: linear-gradient(180deg, #fff 30%, transparent 30% 70%, #fff 70%);
+}
+.hud-lead {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 16px;
+  height: 16px;
+}
+.hud-lead::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border: 2px solid #ff8f7a;
+  transform: rotate(45deg);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.7);
+}
+.hud-target {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  color: #ff6b5a;
+  font-size: 13px;
+  text-shadow: 0 0 3px #000;
+}
+.hud-target .hud-target-arrow {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #ff6b5a;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.7);
+}
+.hud-target span {
+  position: absolute;
+  left: 18px;
+  top: -24px;
+  white-space: nowrap;
+}
+.hud-target.offscreen .hud-target-arrow {
+  left: -14px;
+  top: -10px;
+  width: 0;
+  height: 0;
+  border: none;
+  border-top: 10px solid transparent;
+  border-bottom: 10px solid transparent;
+  border-left: 24px solid #ff6b5a;
+  box-shadow: none;
+  filter: drop-shadow(0 0 2px #000);
+}
+.hud-target.offscreen span {
+  left: -24px;
+  top: 14px;
+}
+.hud-hurt {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 120px 30px rgba(200, 20, 10, 0.7);
+}
+.hud-message {
+  position: absolute;
+  top: 26%;
+  width: 100%;
+  text-align: center;
+  font-size: 30px;
+  font-weight: bold;
+  letter-spacing: 3px;
+  color: var(--hud);
+  text-shadow: 0 0 6px #000;
+  display: none;
+}
+.hud-damage {
+  margin-top: 6px;
+  color: #ffb36b;
+  font-size: 13px;
+}
+.ammo-low {
+  color: var(--danger);
+}
