@@ -51,12 +51,24 @@ export class Instructor {
   /** How much of the sideslip the rudder actively holds (0 = let it wash out, 1 = hold it all). */
   slipHold = 0.3;
 
+  /**
+   * How much of the propeller's pull the instructor cancels instantly (0..1).
+   * Below 1, the nose visibly gets pulled aside when power changes, like a real pilot
+   * feeding in rudder a moment late; the rest is trimmed out over propTrimTime.
+   */
+  propCompensation = 0.4;
+  /** Seconds the instructor takes to "trim out" the rest of the propeller's pull. */
+  propTrimTime = 1.5;
+
   private smoothYawErr = 0;
+  private trimPropYaw = 0;
+  private trimPropRoll = 0;
   private prevPathHeading: number | null = null;
 
   reset(): void {
     this.smoothYawErr = 0;
     this.prevPathHeading = null;
+    this.trimPropYaw = this.trimPropRoll = 0;
   }
 
   update(fm: FlightModel, aimDir: Vector3, out: ControlInputs, dt = 1 / 120): void {
@@ -97,7 +109,15 @@ export class Instructor {
     const rollCap = maxRoll * this.rollRateLimit;
     const wantRoll = clamp(rollErr * this.rollRateGain, -rollCap, rollCap);
     // Feed-forward: cancel the propeller's torque roll, like a pilot holding a bit of opposite stick.
-    const holdRoll = wantRoll - fm.propEffect.roll;
+    // The instructor cancels part of the propeller's pull at once and trims out the rest over
+    // propTrimTime, so a sudden power change visibly drags the nose before it is caught.
+    const trimK = Math.min(1, dt / this.propTrimTime);
+    this.trimPropYaw += (fm.propEffect.yaw - this.trimPropYaw) * trimK;
+    this.trimPropRoll += (fm.propEffect.roll - this.trimPropRoll) * trimK;
+    const c = this.propCompensation;
+    const cancelRoll = fm.propEffect.roll * c + this.trimPropRoll * (1 - c);
+    const cancelYaw = fm.propEffect.yaw * c + this.trimPropYaw * (1 - c);
+    const holdRoll = wantRoll - cancelRoll;
     out.roll = clamp((holdRoll - this.rollDamping * (fm.rates.roll - holdRoll)) / maxRoll, -1, 1);
 
     // ---- Pitch ----
@@ -121,6 +141,6 @@ export class Instructor {
     const wantYaw = clamp(yawErr * this.yawRateGain - pathTurnRate * this.yawRateDamping, -maxYaw, maxYaw) * (1 - w);
     const slipRate = fm.beta * s.yawStability * auth * this.slipHold;
     // Feed-forward: cancel the propeller's yaw with rudder.
-    out.yaw = clamp((wantYaw - slipRate - fm.propEffect.yaw) / maxYaw, -1, 1);
+    out.yaw = clamp((wantYaw - slipRate - cancelYaw) / maxYaw, -1, 1);
   }
 }

@@ -25,9 +25,9 @@ export const prototypeFighter: AircraftSpec = {
   engineSpool: 2.5,
   propeller: {
     rotation: 1,
-    torqueRoll: 0.12,
-    slipstreamYaw: 0.07,
-    pFactor: 0.4,
+    torqueRoll: 0.24,
+    slipstreamYaw: 0.14,
+    pFactor: 0.8,
     gyroscopic: 0.04,
     referenceSpeed: 60,
   },

@@ -221,19 +221,21 @@ describe('propeller effects', () => {
     expect(Math.abs(r.bank)).toBeLessThan(0.1);
   });
 
-  it('the instructor holds the nose when the throttle is slammed open at low speed', () => {
+  it('slamming the throttle open at low speed visibly pulls the nose, then the instructor recovers', () => {
     const fm = makePlane(200 / 3.6);
     fm.throttle = 0;
     const instructor = new Instructor();
     const inputs = createInputs();
     const aim = new Vector3(0, 0, -1);
     let maxDrift = 0;
-    for (let i = 0; i < 6 / DT; i++) {
+    for (let i = 0; i < 7 / DT; i++) {
       inputs.throttle = i * DT > 1 ? 1 : 0;
       instructor.update(fm, aim, inputs, DT);
       fm.step(DT, inputs);
       maxDrift = Math.max(maxDrift, Math.abs((fm.heading() * 180) / Math.PI));
     }
-    expect(maxDrift).toBeLessThan(2);
+    expect(maxDrift).toBeGreaterThan(3); // you can see it happen
+    expect(maxDrift).toBeLessThan(8); // but it stays controllable
+    expect(Math.abs((fm.heading() * 180) / Math.PI)).toBeLessThan(2.5); // and it recovers
   });
 });

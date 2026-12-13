@@ -87,11 +87,11 @@ export interface PropellerSpec {
    * -1 = anticlockwise (e.g. many German and Soviet engines). Clockwise props pull the nose left.
    */
   rotation: 1 | -1;
-  /** Roll from engine torque at full throttle and low speed (rad/s). Typical 0.05-0.2. */
+  /** Roll from engine torque at full throttle and low speed (rad/s). Typical 0.1-0.35. */
   torqueRoll: number;
-  /** Yaw from the corkscrew slipstream hitting the fin at full throttle and low speed (rad/s). Typical 0.03-0.12. */
+  /** Yaw from the corkscrew slipstream hitting the fin at full throttle and low speed (rad/s). Typical 0.06-0.2. */
   slipstreamYaw: number;
-  /** Yaw per radian of angle of attack at full throttle (P-factor), rad/s per rad. Typical 0.2-0.6. */
+  /** Yaw per radian of angle of attack at full throttle (P-factor), rad/s per rad. Typical 0.4-1.0. */
   pFactor: number;
   /** Yaw per rad/s of pitch rate from gyroscopic precession. Typical 0.02-0.08. */
   gyroscopic: number;
