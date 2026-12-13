@@ -35,8 +35,18 @@ Vickers with the left mouse button (or Space). The HUD shows:
 - a white cross on your circle when your rounds hit;
 - your ammunition (1,000 rounds), kills and any damage you've taken.
 
-Hits land on damage zones. A shot-up engine loses power and smokes, the fuel tank can catch fire, and a wing,
-the tail, the fuselage or the pilot can be shot through, which brings the aircraft down. When an enemy goes down
+Hits land on damage zones, and damage builds up gradually (the diagram in the bottom-right panel shows each
+part green, yellow, orange or red):
+
+- **Wings:** less lift on that side, so the plane pulls towards the damaged wing and holds a little bank;
+  slower roll, earlier stall, more drag. Shot through, the wing folds.
+- **Tail:** weaker elevator and rudder; the elevator can jam.
+- **Engine:** less power, then misfires and smoke; at zero it stops and you glide. Engine hits can jam a gun.
+- **Fuselage:** more drag, so a lower top speed.
+- **Fuel tank:** leaks, and the more holes the likelier it catches fire.
+- **Pilot:** wounded first (the plane reacts late and wobbles around your circle), killed only at zero.
+
+Wings, tail, fuselage, a fire or a dead pilot bring the aircraft down. When an enemy goes down
 a new one turns up a few seconds later. If you're shot down, press R to start again.
 
 ## Taking off and landing

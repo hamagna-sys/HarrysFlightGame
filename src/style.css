@@ -438,10 +438,34 @@ body {
   text-shadow: 0 0 6px #000;
   display: none;
 }
-.hud-damage {
-  margin-top: 6px;
+.hud-dmg {
+  margin-top: 8px;
+  text-align: center;
+}
+.hud-dmg svg {
+  width: 120px;
+  height: 108px;
+  display: block;
+  margin: 0 auto;
+}
+.hud-dmg svg g,
+.hud-dmg svg .gun {
+  stroke: rgba(0, 0, 0, 0.75);
+  stroke-width: 0.8;
+  transition: fill 0.25s;
+}
+.hud-dmg svg g.gone {
+  opacity: 0.85;
+  stroke-dasharray: 2 1.5;
+}
+.hud-dmg svg g.burning {
+  animation: blink 0.4s steps(2) infinite;
+}
+.hud-dmg-status {
   color: #ffb36b;
-  font-size: 13px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  line-height: 1.35;
 }
 .ammo-low {
   color: var(--danger);

@@ -50,8 +50,14 @@ export class EnemyPilot {
     self.fm.forward(this.aim);
   }
 
+  /** Skill after wounds: a wounded pilot reacts slower, aims worse and fires wilder. */
+  get effectiveSkill(): number {
+    return this.skill * (1 - 0.7 * this.self.damage.pilotWound);
+  }
+
   update(dt: number, target: Combatant | null, ground: GroundProvider | null): void {
     this.time += dt;
+    const skill = this.effectiveSkill;
     const fm = this.self.fm;
     const c = this.self.aircraft.controls;
     const pos = fm.position;
@@ -89,7 +95,7 @@ export class EnemyPilot {
       leadDirection(pos, fm.velocity, t.fm.position, t.fm.velocity, mv, _lead);
       _want.copy(_lead);
       // An imperfect hand: a slow wander, bigger for worse pilots.
-      const wobble = (0.035 - 0.025 * this.skill) * 1;
+      const wobble = 0.035 - 0.025 * skill;
       _want.x += Math.sin(this.time * 0.9 + this.phase) * wobble;
       _want.y += Math.sin(this.time * 1.3 + this.phase * 2) * wobble * 0.7;
       _want.normalize();
@@ -102,7 +108,7 @@ export class EnemyPilot {
     }
 
     // Reaction time: the aim follows what it wants at a limited rate.
-    const rate = 2 + 4 * this.skill;
+    const rate = 2 + 4 * skill;
     this.aim.lerp(_want, Math.min(1, rate * dt)).normalize();
 
     this.instructor.update(fm, this.aim, c, dt);
@@ -118,7 +124,7 @@ export class EnemyPilot {
     }
     // Fire when the target sits inside the cone it covers at this range, plus some slack.
     const targetAngle = Math.atan2(target.radius * 0.8, dist);
-    const slack = 0.01 + (1 - this.skill) * 0.02;
+    const slack = 0.01 + (1 - this.effectiveSkill) * 0.02;
     const lined = offAngle < targetAngle + slack;
     if (this.pauseTimer > 0) {
       this.pauseTimer -= dt;

@@ -17,6 +17,8 @@ export class GunBattery {
   readonly maxAmmo: number;
   private cooldown = 0;
   private next = 0;
+  /** Jammed guns stop firing (their ammunition stays in the shared count). */
+  private readonly jammed: boolean[];
 
   constructor(
     readonly spec: GunSpec,
@@ -24,21 +26,33 @@ export class GunBattery {
     readonly muzzles: Vector3[],
   ) {
     this.maxAmmo = this.ammo = spec.ammo * muzzles.length;
+    this.jammed = muzzles.map(() => false);
+  }
+
+  get jammedCount(): number {
+    return this.jammed.filter(Boolean).length;
+  }
+
+  /** Jam one of the guns that still works (no effect once all are jammed). */
+  jamOne(): void {
+    const i = this.jammed.indexOf(false);
+    if (i >= 0) this.jammed[i] = true;
   }
 
   reload(): void {
     this.ammo = this.maxAmmo;
     this.cooldown = 0;
+    this.jammed.fill(false);
   }
 
   /** Seconds between rounds from the whole battery. */
   get interval(): number {
-    return 60 / this.spec.rpm / this.muzzles.length;
+    return 60 / this.spec.rpm / Math.max(1, this.muzzles.length - this.jammedCount);
   }
 
   update(dt: number, trigger: boolean, owner: Combatant, bullets: BulletSystem, rng: () => number): void {
     this.cooldown -= dt;
-    if (!trigger || this.ammo <= 0) {
+    if (!trigger || this.ammo <= 0 || this.jammedCount >= this.muzzles.length) {
       this.cooldown = Math.max(this.cooldown, 0);
       return;
     }
@@ -52,6 +66,7 @@ export class GunBattery {
   }
 
   private fireOne(fm: FlightModel, owner: Combatant, bullets: BulletSystem, rng: () => number, late: number): void {
+    while (this.jammed[this.next]) this.next = (this.next + 1) % this.muzzles.length;
     const muzzle = this.muzzles[this.next];
     this.next = (this.next + 1) % this.muzzles.length;
     this.ammo--;

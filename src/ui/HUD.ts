@@ -1,3 +1,5 @@
+import type { HitZone } from '../aircraft/model/contract';
+import { DamageDiagram } from './DamageDiagram';
 import { UNIT_SETS, type UnitSet, type UnitSystem } from './units';
 
 export interface ScreenPoint {
@@ -28,8 +30,12 @@ export interface CombatHud {
   hitMarker: number;
   /** 0..1: fades after you are hit. */
   hurt: number;
-  /** Damaged parts, worst first, e.g. "ENGINE 40%". */
-  damage: string[];
+  /** Health of each part (0..1) for the damage diagram. */
+  health: Map<HitZone, number>;
+  jammedGuns: number;
+  onFire: boolean;
+  /** Short status lines, e.g. "ENGINE ROUGH". */
+  status: string[];
   message: string | null;
 }
 
@@ -98,7 +104,7 @@ export class HUD {
   private readonly ammo: HTMLElement;
   private readonly killsRow: HTMLElement;
   private readonly kills: HTMLElement;
-  private readonly damage: HTMLElement;
+  private readonly damage = new DamageDiagram();
   private readonly targetEls: HTMLElement[] = [];
 
   constructor(root: HTMLElement) {
@@ -124,7 +130,7 @@ export class HUD {
         <div><span class="label">AoA</span><span data-k="aoa">0</span><span class="unit">°</span></div>
         <div><span class="label">VIEW</span><span data-k="view">CHASE</span></div>
         <div data-k="killsRow"><span class="label">KILLS</span><span data-k="kills">0</span></div>
-        <div class="hud-damage" data-k="damage"></div>
+
       </div>
       <div class="hud-warning" data-k="warning"></div>
       <div class="hud-message" data-k="message"></div>
@@ -162,7 +168,7 @@ export class HUD {
     this.ammo = q('ammo');
     this.killsRow = q('killsRow');
     this.kills = q('kills');
-    this.damage = q('damage');
+    root.querySelector('.hud-right')!.appendChild(this.damage.el);
   }
 
   setUnits(system: UnitSystem): void {
@@ -228,7 +234,7 @@ export class HUD {
   private updateCombat(c: CombatHud | null): void {
     this.ammoRow.style.display = c && c.ammo !== null ? 'block' : 'none';
     this.killsRow.style.display = c ? 'block' : 'none';
-    this.damage.style.display = c && c.damage.length ? 'block' : 'none';
+    this.damage.el.style.display = c ? 'block' : 'none';
     this.message.textContent = c?.message ?? '';
     this.message.style.display = c?.message ? 'block' : 'none';
     if (!c) {
@@ -242,7 +248,7 @@ export class HUD {
       this.ammoRow.classList.toggle('ammo-low', c.ammo < 100);
     }
     this.kills.textContent = String(c.kills);
-    this.damage.innerHTML = c.damage.map((d) => `<div>${d}</div>`).join('');
+    this.damage.update(c.health, c.jammedGuns, c.status, c.onFire);
     place(this.lead, c.lead ?? { x: 0, y: 0, visible: false });
     this.hitMarker.style.opacity = c.hitMarker.toFixed(2);
     this.hurt.style.opacity = c.hurt.toFixed(2);

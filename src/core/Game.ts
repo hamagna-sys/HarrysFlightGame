@@ -30,15 +30,6 @@ const _yAxis = new Vector3(0, 1, 0);
 const _lead = new Vector3();
 /** Show the aim-ahead marker inside this range (m). */
 const LEAD_RANGE = 800;
-const ZONE_LABELS: Record<string, string> = {
-  engine: 'ENGINE',
-  pilot: 'PILOT',
-  fuel: 'FUEL TANK',
-  wing_L: 'LEFT WING',
-  wing_R: 'RIGHT WING',
-  tail: 'TAIL',
-  fuselage: 'FUSELAGE',
-};
 
 export interface GameOptions {
   /** Run the simulation without pointer lock (for automated testing / demos). */
@@ -59,6 +50,9 @@ export class Game {
   private hitMarker = 0;
   private hurt = 0;
   private message: { text: string; time: number } | null = null;
+  /** What the instructor actually gets when the pilot is wounded: a lagging, shaky aim. */
+  private readonly heldAim = new Vector3(0, 0, -1);
+  private woundClock = 0;
   private readonly rig: CameraRig;
   private readonly instructor = new Instructor();
   private readonly hud: HUD;
@@ -164,6 +158,7 @@ export class Game {
     this.crashed = false;
     this.accumulator = 0;
     this.hitMarker = this.hurt = 0;
+    this.player.fm.forward(this.heldAim);
     this.message = null;
     this.battle.reset();
   }
@@ -231,7 +226,7 @@ export class Game {
     const input = this.input;
 
     this.rig.aimDirection(_aim);
-    this.instructor.update(fm, _aim, controls, dt);
+    this.instructor.update(fm, this.woundedAim(_aim, dt), controls, dt);
 
     // Keyboard overrides replace the instructor on their axis.
     this.overrides.length = 0;
@@ -282,7 +277,7 @@ export class Game {
       airbrake: fm.spec.airbrake ? fm.airbrakeDeploy : null,
       gLoad: fm.gLoad,
       aoaDeg: (fm.alpha * 180) / Math.PI,
-      stallWarning: !fm.onGround && Math.abs(fm.alpha) > fm.spec.stallAlpha * 0.92,
+      stallWarning: !fm.onGround && Math.abs(fm.alpha) > fm.stallAngle * 0.92,
       pullUp: !this.crashed && !fm.onGround && sink > 5 && agl / sink < 5,
       crashed: this.crashed,
       crashReason: fm.crashReason,
@@ -296,6 +291,23 @@ export class Game {
       shotDown: this.fighter.damage.destroyed,
       combat: this.combatHud(),
     });
+  }
+
+  /**
+   * A wounded pilot reacts slowly and can't hold the aim steady. The circle stays where
+   * you put it; the plane just gets there late and wobbles around it.
+   */
+  private woundedAim(aim: Vector3, dt: number): Vector3 {
+    const w = this.fighter.damage.pilotWound;
+    if (w <= 0) return this.heldAim.copy(aim);
+    this.woundClock += dt;
+    const t = this.woundClock;
+    const rate = 14 - 11 * w; // 1/s: how fast the held aim catches up
+    this.heldAim.lerp(aim, Math.min(1, rate * dt));
+    const shake = 0.025 * w;
+    this.heldAim.x += Math.sin(t * 2.3) * Math.sin(t * 0.7) * shake;
+    this.heldAim.y += Math.sin(t * 1.9 + 1) * Math.sin(t * 0.9) * shake;
+    return this.heldAim.normalize();
   }
 
   private combatHud(): CombatHud | null {
@@ -332,9 +344,10 @@ export class Game {
       lead,
       hitMarker: this.hitMarker,
       hurt: this.hurt,
-      damage: this.fighter.damage
-        .damagedZones()
-        .map(([z, h]) => (h <= 0 ? `${ZONE_LABELS[z]} DESTROYED` : `${ZONE_LABELS[z]} ${Math.round(h * 100)}%`)),
+      health: this.fighter.damage.health,
+      jammedGuns: this.fighter.guns?.jammedCount ?? 0,
+      onFire: this.fighter.damage.onFire,
+      status: this.fighter.damage.statusLines(this.fighter.guns),
       message: this.message?.text ?? null,
     };
   }

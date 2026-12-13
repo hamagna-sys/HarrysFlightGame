@@ -20,6 +20,10 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Damage that changes performance, shown on a HUD damage diagram: holed wings pull the plane over,
+  roll slower and stall early; tail hits weaken (or jam) the elevator; a shot-up engine misfires;
+  fuselage hits add drag; a wounded pilot aims slow and shaky; fuel tanks leak and catch fire;
+  engine hits can jam a gun.
 - Guns and one enemy: twin Vickers with tracers, zone damage (engine, pilot, fuel fire, wings, tail),
   an AI Camel that chases, leads its shots and breaks when you get on its tail, HUD target box, aim-ahead
   marker, hit marker, kills, ammo, smoke and fire, enemies on the minimap.
@@ -39,3 +43,10 @@
   move, compare against specs) *before* they are pushed into the game.
   It should reuse `bindAircraftModel()` to show the validator's errors/warnings,
   and toggle exterior/cockpit/hit-zone views.
+- **Crash damage on the plane (Harry wants this, with physics):** when you crash, show it happen to the
+  airframe instead of just a "CRASHED" screen. Parts break off and tumble with physics (wings fold or
+  snap, the undercarriage collapses, the prop shatters on a nose-over, the tail breaks away), the wreck
+  slides/cartwheels along the ground, then smoke and fire. Needs breakable named parts in the model
+  contract (shared with shot-off parts in combat) and a simple rigid-body step for the debris.
+- **Visible battle damage (next after performance damage):** bullet holes stuck where rounds hit, then
+  parts that get shot off (ailerons, wingtips, rudder) as tumbling debris.

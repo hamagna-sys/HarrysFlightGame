@@ -124,7 +124,7 @@ export class Battle {
     });
     for (const h of hits) {
       const wasAlive = !h.target.damage.destroyed;
-      h.target.damage.hit(h.zone, h.bullet.damage, h.target.fm, Math.random);
+      h.target.damage.hit(h.zone, h.bullet.damage, h.target.fm, Math.random, h.target.guns);
       for (let i = 0; i < 3; i++) this.effects.emit('spark', h.point, h.target.fm.velocity);
       if (h.bullet.owner === player && h.target !== player) this.events.onPlayerHit?.(h.target);
       if (h.target === player) this.events.onPlayerDamaged?.();
@@ -202,6 +202,11 @@ export class Battle {
       if (this.emitTick) this.effects.emit('blackSmoke', _p, _drift);
     } else if (d.engine < 0.6 && Math.random() < 0.9 - d.engine) {
       this.effects.emit(d.engine < 0.25 ? 'blackSmoke' : 'smoke', _p, _drift);
+    }
+    if (d.fuelLeak && !d.destroyed && this.emitTick) {
+      // A thin mist of fuel from the tank, streaming behind.
+      _p.copy(c.fuelPoint).applyQuaternion(a.renderOrientation).add(a.renderPosition);
+      this.effects.emit('vapour', _p, _drift);
     }
   }
 

@@ -14,7 +14,7 @@ interface Puff {
   fade: Color | null;
 }
 
-export type PuffKind = 'smoke' | 'blackSmoke' | 'fire' | 'spark' | 'dust' | 'explosion';
+export type PuffKind = 'smoke' | 'blackSmoke' | 'fire' | 'spark' | 'dust' | 'explosion' | 'vapour';
 
 const COLORS = {
   smoke: new Color(0x8a8a88),
@@ -22,6 +22,7 @@ const COLORS = {
   fire: new Color(0xffa23a),
   spark: new Color(0xfff0a0),
   dust: new Color(0x8a7a58),
+  vapour: new Color(0xe8ecef),
 };
 
 const _m = new Matrix4();
@@ -106,6 +107,13 @@ export class Effects {
         puff.size1 = 1.8;
         puff.color.copy(COLORS.dust);
         puff.velocity.multiplyScalar(3).y += 3;
+        break;
+      case 'vapour':
+        puff.life = 1.1;
+        puff.size0 = 0.15;
+        puff.size1 = 0.9;
+        puff.color.copy(COLORS.vapour);
+        puff.velocity.multiplyScalar(0.6);
         break;
       case 'explosion':
         puff.life = 1.4;

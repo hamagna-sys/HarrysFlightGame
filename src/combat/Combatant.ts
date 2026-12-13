@@ -18,6 +18,8 @@ export class Combatant {
   firing = false;
   /** Engine position in the aircraft frame, where smoke comes from. */
   readonly enginePoint = new Vector3(0, 0, -1.5);
+  /** Fuel tank position in the aircraft frame, where leaks come from. */
+  readonly fuelPoint = new Vector3(0, 0, 1);
 
   constructor(
     spec: AircraftSpec,
@@ -29,6 +31,8 @@ export class Combatant {
     this.radius = boundingRadius(this.hitBoxes);
     const engine = this.hitBoxes.find((b) => b.zone === 'engine');
     if (engine) engine.box.getCenter(this.enginePoint);
+    const fuel = this.hitBoxes.find((b) => b.zone === 'fuel');
+    if (fuel) fuel.box.getCenter(this.fuelPoint).setY(fuel.box.min.y);
     const muzzles = this.aircraft.model.muzzles.map((m) => {
       m.node.updateWorldMatrix(true, false);
       return m.node.getWorldPosition(new Vector3()).sub(this.aircraft.model.root.position);
@@ -52,7 +56,7 @@ export class Combatant {
   /** Back to new: full health and ammunition. */
   repair(): void {
     this.damage.reset();
-    this.fm.powerFactor = 1;
+    this.damage.applyTo(this.fm);
     this.guns?.reload();
     this.firing = false;
   }

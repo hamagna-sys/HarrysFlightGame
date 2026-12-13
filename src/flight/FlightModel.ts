@@ -64,6 +64,30 @@ export interface GroundProvider {
 }
 
 /** Why the aircraft was destroyed on contact with the ground. */
+/** How battle damage changes the way the airframe flies. All 1 / 0 when undamaged. */
+export interface AirframeDamage {
+  /** Lift each wing still makes, 0..1. A weak wing also pulls the aircraft over towards it. */
+  liftLeft: number;
+  liftRight: number;
+  /** Added to the drag coefficient (holes, torn fabric, dangling bits). */
+  extraDrag: number;
+  /** Control authority, 0..1. */
+  rollAuthority: number;
+  pitchAuthority: number;
+  yawAuthority: number;
+  /** Fraction the stall angle is lowered by (a holed wing stalls early). */
+  stallLoss: number;
+  /** 0..1: a shot-up engine misfires and surges. */
+  engineRough: number;
+}
+
+export function undamagedAirframe(): AirframeDamage {
+  return { liftLeft: 1, liftRight: 1, extraDrag: 0, rollAuthority: 1, pitchAuthority: 1, yawAuthority: 1, stallLoss: 0, engineRough: 0 };
+}
+
+/** Roll rate (rad/s) a wing with no lift at all would cause, at full airflow. */
+const DAMAGE_ROLL_PULL = 1.2;
+
 export type CrashReason = 'terrain' | 'water' | 'hard-landing' | 'strike';
 
 /** Steepest ground (rise per metre) the gear can stand on. */
@@ -141,6 +165,8 @@ export class FlightModel {
   structuralFailure = false;
   /** Engine health from battle damage: multiplies thrust (1 = undamaged, 0 = dead engine). */
   powerFactor = 1;
+  /** Battle damage to the wings, tail and fuselage (see AirframeDamage). */
+  readonly damage: AirframeDamage = undamagedAirframe();
   private time = 0;
   private failureRollDir = -1;
 
@@ -220,9 +246,25 @@ export class FlightModel {
     this.buffet = 0;
     this.structuralFailure = false;
     this.powerFactor = 1;
+    Object.assign(this.damage, undamagedAirframe());
     this.time = 0;
     this.onGround = false;
     this.crashReason = null;
+  }
+
+  /** Stall angle of attack, lowered by wing damage. */
+  get stallAngle(): number {
+    return this.spec.stallAlpha * (1 - this.damage.stallLoss);
+  }
+
+  /** Engine output multiplier from misfires (1 = running smoothly). */
+  private misfire(): number {
+    const r = this.damage.engineRough;
+    if (r <= 0) return 1;
+    // Irregular coughs: deterministic so tests repeat.
+    const t = this.time;
+    const cough = Math.max(0, Math.sin(t * 5.3) * Math.sin(t * 1.7 + 0.4) * Math.sin(t * 11.9));
+    return 1 - r * (0.25 + 0.75 * Math.min(1, cough * 3));
   }
 
   /** A wing is shot off (or fails): no control, little lift, rolling towards `rollDir` (+1 right). */
@@ -364,8 +406,10 @@ export class FlightModel {
     this.alpha = flying ? Math.atan2(-_vLocal.y, -_vLocal.z) : 0;
     this.beta = flying ? Math.atan2(_vLocal.x, -_vLocal.z) : 0;
     const absAlpha = Math.abs(this.alpha);
-    this.stalled = absAlpha > s.stallAlpha;
-    const stallSeverity = clamp((absAlpha - s.stallAlpha) / 0.2, 0, 1);
+    const stallAlpha = this.stallAngle;
+    this.stalled = absAlpha > stallAlpha;
+    const stallSeverity = clamp((absAlpha - stallAlpha) / 0.2, 0, 1);
+    const dmg = this.damage;
 
     // --- Forces ---
     this.forward(_fwd);
@@ -379,7 +423,7 @@ export class FlightModel {
     _aero.set(0, 0, 0);
     if (flying) {
       _vDir.copy(this.velocity).divideScalar(speed);
-      const cl = liftCoefficient(this.alpha, s.clAlpha, s.stallAlpha);
+      const cl = liftCoefficient(this.alpha, s.clAlpha, stallAlpha) * (dmg.liftLeft + dmg.liftRight) * 0.5;
 
       _liftDir.copy(_up).addScaledVector(_vDir, -_up.dot(_vDir));
       if (_liftDir.lengthSq() > 1e-8) {
@@ -393,6 +437,7 @@ export class FlightModel {
         (s.airbrake?.dragCoef ?? 0) * this.airbrakeDeploy +
         stallSeverity * 0.12 +
         (broken ? 0.06 : 0) +
+        dmg.extraDrag +
         0.4 * this.beta * this.beta;
       _aero.addScaledVector(_vDir, -qbar * s.wingArea * cd);
 
@@ -407,6 +452,7 @@ export class FlightModel {
     const propThrust = (s.enginePower * boost * s.propEfficiency) / Math.max(speed, 1);
     const thrust =
       this.powerFactor *
+      this.misfire() *
       this.throttle * Math.min(s.staticThrust * boost, propThrust) * Math.sqrt(rho / SEA_LEVEL_DENSITY);
 
     _force.copy(_aero).addScaledVector(_fwd, thrust);
@@ -432,10 +478,11 @@ export class FlightModel {
     const gRate = ((s.maxG - 1) * GRAVITY) / Math.max(speed, 30);
     // After a structural failure the controls no longer do anything.
     const control = broken ? 0 : 1;
-    let targetPitch = clamp(input.pitch, -1, 1) * s.maxPitchRate * eff * control;
+    const dmg = this.damage;
+    let targetPitch = clamp(input.pitch, -1, 1) * s.maxPitchRate * eff * control * dmg.pitchAuthority;
     targetPitch = clamp(targetPitch, alphaHold - 0.5 * gRate, alphaHold + gRate);
-    const targetRoll = broken ? this.failureRollDir * 3 : clamp(input.roll, -1, 1) * s.maxRollRate * eff;
-    const targetYaw = clamp(input.yaw, -1, 1) * s.maxYawRate * eff * control;
+    const targetRoll = broken ? this.failureRollDir * 3 : clamp(input.roll, -1, 1) * s.maxRollRate * eff * dmg.rollAuthority;
+    const targetYaw = clamp(input.yaw, -1, 1) * s.maxYawRate * eff * control * dmg.yawAuthority;
 
     const k = Math.min(1, s.controlResponse * dt);
     this.rates.pitch += (targetPitch - this.rates.pitch) * k;
@@ -461,7 +508,9 @@ export class FlightModel {
     const pitchRate = this.noseRate + prop.pitch;
     const yawRate = this.rates.yaw + this.beta * s.yawStability * this.aeroAuthority(speed) + prop.yaw;
     this.yawRateTotal = yawRate;
-    const rollRate = this.rates.roll + prop.roll;
+    // A weak wing drops: roll towards it, harder the faster we fly.
+    const wingPull = broken ? 0 : (dmg.liftLeft - dmg.liftRight) * DAMAGE_ROLL_PULL * this.aeroAuthority(speed);
+    const rollRate = this.rates.roll + prop.roll + wingPull;
 
     // Local angular velocity: +X pitches up, +Y yaws left, +Z rolls left.
     _omega.set(pitchRate, -yawRate, -rollRate);
