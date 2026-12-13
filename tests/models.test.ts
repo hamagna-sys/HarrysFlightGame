@@ -93,3 +93,18 @@ describe('model validator', () => {
     expect(lights).toBe(0);
   });
 });
+
+describe('propeller spin direction', () => {
+  it('spins clockwise seen from the cockpit (negative Z rotation) for a clockwise spec', () => {
+    const { model } = bindAircraftModel(MODELS['placeholder-fighter']());
+    const animator = new ModelAnimator(model, 1);
+    animator.animate(0.1, { controls: createInputs(), throttle: 1 });
+    expect(model.propellers[0].node.rotation.z).toBeLessThan(0);
+  });
+
+  it('spins the other way for an anticlockwise spec', () => {
+    const { model } = bindAircraftModel(MODELS['placeholder-fighter']());
+    new ModelAnimator(model, -1).animate(0.1, { controls: createInputs(), throttle: 1 });
+    expect(model.propellers[0].node.rotation.z).toBeGreaterThan(0);
+  });
+});

@@ -23,6 +23,14 @@ export const prototypeFighter: AircraftSpec = {
   staticThrust: 19_000,
   propEfficiency: 0.8,
   engineSpool: 2.5,
+  propeller: {
+    rotation: 1,
+    torqueRoll: 0.12,
+    slipstreamYaw: 0.07,
+    pFactor: 0.4,
+    gyroscopic: 0.04,
+    referenceSpeed: 60,
+  },
 
   maxPitchRate: 1.3,
   maxRollRate: 2.6,

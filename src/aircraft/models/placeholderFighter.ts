@@ -69,7 +69,7 @@ export function createPlaceholderFighter(colors: PlaceholderColors = DEFAULT_COL
 
   // --- Propeller (spinner + blades spin together about local Z) ---
   const propeller = named(new Group(), 'propeller');
-  propeller.userData.spin = 1;
+  // No userData.spin: the prop follows the aircraft spec's propeller.rotation.
   propeller.position.set(0, 0, -4.75);
   const spinner = new ConeGeometry(0.28, 0.7, 10);
   spinner.rotateX(-Math.PI / 2); // tip -> -Z

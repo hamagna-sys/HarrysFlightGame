@@ -92,7 +92,7 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
   // --- Moving parts ---
   const propellers = find(PART_PATTERNS.propeller).map((node) => ({
     node,
-    spin: node.userData?.spin === -1 ? -1 : 1,
+    spin: node.userData?.spin === -1 ? -1 : node.userData?.spin === 1 ? 1 : 0,
   }));
 
   const surfaces: ControlSurface[] = [];

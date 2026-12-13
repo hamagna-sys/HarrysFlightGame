@@ -22,7 +22,14 @@ export class ModelAnimator {
   maxDeflection = 0.4;
   maxFlap = 0.7;
 
-  constructor(readonly model: AircraftModel) {
+  /**
+   * @param defaultSpin spin direction for propellers that don't set their own:
+   *   1 = clockwise seen from the cockpit, -1 = anticlockwise.
+   */
+  constructor(
+    readonly model: AircraftModel,
+    private readonly defaultSpin: 1 | -1 = 1,
+  ) {
     this.setView('chase');
   }
 
@@ -34,7 +41,11 @@ export class ModelAnimator {
 
   animate(dt: number, state: AnimationState): void {
     const spinRate = 20 + state.throttle * 45;
-    for (const p of this.model.propellers) p.node.rotation.z += p.spin * spinRate * dt;
+    for (const p of this.model.propellers) {
+      // Looking forward from the cockpit (down -Z), a negative Z rotation is clockwise.
+      const spin = p.spin || this.defaultSpin;
+      p.node.rotation.z -= spin * spinRate * dt;
+    }
 
     const c = state.controls;
     const d = this.maxDeflection;

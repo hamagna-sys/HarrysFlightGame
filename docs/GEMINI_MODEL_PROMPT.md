@@ -41,7 +41,8 @@ Groups:
 Moving parts (each one is a PIVOT Group, positioned exactly on its hinge or axle, with the visible mesh
 as a child offset from the pivot):
 - "propeller" (or "propeller_1", "propeller_2", ... for multi-engine): pivot at the hub; spinner, blades and
-  a faint transparent disc inside it. It spins around its local Z axis. Set userData.spin = 1 or -1.
+  a faint transparent disc inside it. It spins around its local Z axis. Set userData.spin = 1 if it turns
+  clockwise as seen from the cockpit, -1 if anticlockwise (use the real engine's direction).
   Jets have no propellers.
 - "aileron_L", "aileron_R": pivot on the hinge line; the surface mesh extends backwards (+Z) from it.
   Rotating the pivot about its local X axis by a positive angle must move the trailing edge DOWN.
@@ -67,6 +68,7 @@ AFTER THE CODE, also give me the aircraft's data as a JSON block, with numbers i
   "length_m": 0, "wingspan_m": 0, "height_m": 0, "wingArea_m2": 0,
   "emptyMass_kg": 0, "loadedMass_kg": 0,
   "enginePowerPerEngine_kW": 0, "jetThrustPerEngine_kN": 0,
+  "propRotationFromCockpit": "clockwise | anticlockwise | counter-rotating | none",
   "topSpeed_kmh": 0, "topSpeedAltitude_m": 0, "stallSpeed_kmh": 0,
   "climbRate_ms": 0, "serviceCeiling_m": 0, "rollRate_degs": 0,
   "armament": [{ "weapon": "", "count": 0, "calibre_mm": 0, "roundsPerGun": 0 }],

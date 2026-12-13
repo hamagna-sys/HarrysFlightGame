@@ -23,7 +23,7 @@ export class Aircraft {
     const factory = MODELS[spec.modelId];
     if (!factory) throw new Error(`Aircraft "${spec.id}" uses unknown model "${spec.modelId}".`);
     this.model = bindAircraftModelOrThrow(factory(), spec.modelId);
-    this.animator = new ModelAnimator(this.model);
+    this.animator = new ModelAnimator(this.model, spec.propeller?.rotation ?? 1);
   }
 
   /** Call before every physics step (and after a reset) so rendering can blend between steps. */

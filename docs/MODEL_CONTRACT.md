@@ -45,7 +45,7 @@ A `.glb` file exported from Blender with the same node names works the same way.
 | --- | --- | --- |
 | `exterior` | Group with everything seen from outside | Always visible |
 | `cockpit` | Group with the cockpit interior (panel, dials, frame bars, gunsight). **Not inside `exterior`.** | Only visible in cockpit view |
-| `propeller`, `propeller_1`, `propeller_2`… | Pivot at the propeller hub, with spinner and blades inside it | Spins about its **local Z**. `userData.spin = 1` or `-1` sets the direction |
+| `propeller`, `propeller_1`, `propeller_2`… | Pivot at the propeller hub, with spinner and blades inside it | Spins about its **local Z**. Optional `userData.spin`: `1` = clockwise seen from the cockpit, `-1` = anticlockwise. Leave it out to use the aircraft's spec; set it per prop for counter-rotating twins |
 | `aileron_L`, `aileron_R` | Pivot on the aileron hinge line, surface mesh inside it extending backwards | Rotates about **local X**; + = trailing edge **down** |
 | `elevator` (or `elevator_L` + `elevator_R`) | Same idea as ailerons | Local X; + = trailing edge down |
 | `rudder` (or `rudder_1`, `rudder_2` for twin tails) | Pivot on the rudder hinge line | Rotates about **local Y**; + = trailing edge to the **right (+X)** |

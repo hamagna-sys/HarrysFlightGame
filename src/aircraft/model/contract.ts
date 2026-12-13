@@ -20,7 +20,9 @@ import type { Group, Object3D, Quaternion, Vector3 } from 'three';
  *   EXPECTED (warning if missing)
  *     exterior            Group with everything visible from outside (defaults to the whole model).
  *     cockpit             Group with the cockpit interior; only shown in cockpit view.
- *     propeller[_N]       Pivot at the prop hub; spins about its local Z. userData.spin = 1 | -1.
+ *     propeller[_N]       Pivot at the prop hub; spins about its local Z. Optional userData.spin:
+ *                         1 = clockwise seen from the cockpit, -1 = anticlockwise. If left out, the
+ *                         aircraft spec's propeller.rotation is used (set it per prop for counter-rotating twins).
  *     aileron_L[_N]       Pivot on the hinge line; rotates about its local X. +rotation = trailing edge DOWN.
  *     aileron_R[_N]       Same as above.
  *     elevator[_L|_R][_N] Same as ailerons.
@@ -73,7 +75,7 @@ export interface ControlSurface {
 
 export interface Propeller {
   node: Object3D;
-  /** 1 or -1: spin direction about the local Z axis. */
+  /** 1 = clockwise seen from the cockpit, -1 = anticlockwise, 0 = not set (use the aircraft spec's direction). */
   spin: number;
 }
 

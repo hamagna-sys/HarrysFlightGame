@@ -42,6 +42,11 @@ export interface AircraftSpec {
   propEfficiency: number;
   /** How fast the engine responds to throttle changes (1/s). */
   engineSpool: number;
+  /**
+   * Propeller side-effects (torque, slipstream, P-factor, gyroscopic precession).
+   * Leave out for jets and other aircraft without a propeller.
+   */
+  propeller?: PropellerSpec;
 
   // --- Handling (arcade layer) ---
   /** Maximum commanded rotation rates in rad/s. */
@@ -65,4 +70,27 @@ export interface AircraftSpec {
   // --- Presentation ---
   /** Which 3D model to use: a key of MODELS in src/aircraft/models/index.ts. */
   modelId: string;
+}
+
+/**
+ * How a propeller pushes the aircraft around, besides pulling it forward.
+ * All effects scale with throttle and fade as airspeed builds up,
+ * because the tail and wings gain more authority the faster you go.
+ */
+export interface PropellerSpec {
+  /**
+   * Spin direction as seen from the cockpit: 1 = clockwise (most US and UK engines),
+   * -1 = anticlockwise (e.g. many German and Soviet engines). Clockwise props pull the nose left.
+   */
+  rotation: 1 | -1;
+  /** Roll from engine torque at full throttle and low speed (rad/s). Typical 0.05-0.2. */
+  torqueRoll: number;
+  /** Yaw from the corkscrew slipstream hitting the fin at full throttle and low speed (rad/s). Typical 0.03-0.12. */
+  slipstreamYaw: number;
+  /** Yaw per radian of angle of attack at full throttle (P-factor), rad/s per rad. Typical 0.2-0.6. */
+  pFactor: number;
+  /** Yaw per rad/s of pitch rate from gyroscopic precession. Typical 0.02-0.08. */
+  gyroscopic: number;
+  /** Airspeed (m/s) at which torque and slipstream are at their "full" strength; stronger below, weaker above. */
+  referenceSpeed: number;
 }

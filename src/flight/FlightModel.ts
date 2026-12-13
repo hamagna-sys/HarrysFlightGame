@@ -88,6 +88,9 @@ export class FlightModel {
   /** Load factor felt by the pilot, in g. */
   gLoad = 1;
   stalled = false;
+  /** Current propeller-induced yaw and roll rates (rad/s, + = right). Zero for jets. */
+  readonly propEffect = { yaw: 0, roll: 0 };
+  private noseRate = 0;
 
   constructor(readonly spec: AircraftSpec) {}
 
@@ -104,6 +107,8 @@ export class FlightModel {
     this.alpha = this.beta = 0;
     this.gLoad = 1;
     this.stalled = false;
+    this.propEffect.yaw = this.propEffect.roll = 0;
+    this.noseRate = 0;
   }
 
   forward(out = new Vector3()): Vector3 {
@@ -145,6 +150,28 @@ export class FlightModel {
   /** Pitch rate needed just to hold the current angle of attack against stability. */
   alphaHoldRate(): number {
     return this.alpha * this.spec.pitchStability * this.aeroAuthority();
+  }
+
+  /**
+   * Yaw and roll the propeller is pushing the aircraft with right now (rad/s, + = right).
+   * Strongest at full throttle, low speed and high angle of attack.
+   */
+  computePropEffect(out = this.propEffect): { yaw: number; roll: number } {
+    const p = this.spec.propeller;
+    if (!p) {
+      out.yaw = out.roll = 0;
+      return out;
+    }
+    const lowSpeed = clamp((p.referenceSpeed / Math.max(this.airspeed, 25)) ** 2, 0, 2.5);
+    const power = this.throttle;
+    // A clockwise prop (seen from the cockpit) rolls the aircraft left and yaws the nose left.
+    const dir = -p.rotation;
+    const yaw = dir * power * (p.slipstreamYaw * lowSpeed + p.pFactor * Math.max(0, this.alpha));
+    // Gyroscopic precession: with a clockwise prop, pitching up yaws the nose right.
+    const gyro = p.rotation * p.gyroscopic * this.noseRate * clamp(0.3 + power, 0, 1);
+    out.yaw = yaw + gyro;
+    out.roll = dir * power * p.torqueRoll * lowSpeed;
+    return out;
   }
 
   step(dt: number, input: ControlInputs): void {
@@ -228,10 +255,13 @@ export class FlightModel {
 
     // Weathervaning: the airflow pushes the nose back towards the flight path.
     const pitchRate = this.rates.pitch - alphaHold;
-    const yawRate = this.rates.yaw + this.beta * s.yawStability * this.aeroAuthority(speed);
+    this.noseRate = pitchRate;
+    const prop = this.computePropEffect();
+    const yawRate = this.rates.yaw + this.beta * s.yawStability * this.aeroAuthority(speed) + prop.yaw;
+    const rollRate = this.rates.roll + prop.roll;
 
     // Local angular velocity: +X pitches up, +Y yaws left, +Z rolls left.
-    _omega.set(pitchRate, -yawRate, -this.rates.roll);
+    _omega.set(pitchRate, -yawRate, -rollRate);
     const angle = _omega.length() * dt;
     if (angle > 1e-9) {
       _dq.setFromAxisAngle(_omega.normalize(), angle);

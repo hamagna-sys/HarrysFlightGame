@@ -185,3 +185,55 @@ describe('throttle authority', () => {
     expect(full - half).toBeGreaterThan(100);
   });
 });
+
+describe('propeller effects', () => {
+  /** Hands-off at full throttle for 2 s; returns heading and bank change in degrees (+ = right). */
+  function handsOff(spec: typeof prototypeFighter, kmh: number) {
+    const fm = new FlightModel(spec);
+    fm.reset(new Vector3(0, 1500, 0), 0, kmh / 3.6, 1);
+    const inputs = createInputs();
+    inputs.throttle = 1;
+    for (let i = 0; i < 2 / DT; i++) fm.step(DT, inputs);
+    return { heading: (fm.heading() * 180) / Math.PI, bank: (-Math.asin(fm.right().y) * 180) / Math.PI };
+  }
+  const anticlockwise = { ...prototypeFighter, propeller: { ...prototypeFighter.propeller!, rotation: -1 as const } };
+  const jet = { ...prototypeFighter, propeller: undefined };
+
+  it('a clockwise prop pulls the nose and rolls the aircraft left at low speed', () => {
+    const r = handsOff(prototypeFighter, 200);
+    expect(r.heading).toBeLessThan(-2);
+    expect(r.bank).toBeLessThan(-5);
+  });
+
+  it('an anticlockwise prop pulls the other way', () => {
+    const r = handsOff(anticlockwise, 200);
+    expect(r.heading).toBeGreaterThan(2);
+    expect(r.bank).toBeGreaterThan(5);
+  });
+
+  it('is much weaker at cruise speed than at low speed', () => {
+    expect(Math.abs(handsOff(prototypeFighter, 470).bank)).toBeLessThan(Math.abs(handsOff(prototypeFighter, 200).bank) / 3);
+  });
+
+  it('does nothing on an aircraft without a propeller', () => {
+    const r = handsOff(jet, 200);
+    expect(Math.abs(r.heading)).toBeLessThan(0.1);
+    expect(Math.abs(r.bank)).toBeLessThan(0.1);
+  });
+
+  it('the instructor holds the nose when the throttle is slammed open at low speed', () => {
+    const fm = makePlane(200 / 3.6);
+    fm.throttle = 0;
+    const instructor = new Instructor();
+    const inputs = createInputs();
+    const aim = new Vector3(0, 0, -1);
+    let maxDrift = 0;
+    for (let i = 0; i < 6 / DT; i++) {
+      inputs.throttle = i * DT > 1 ? 1 : 0;
+      instructor.update(fm, aim, inputs, DT);
+      fm.step(DT, inputs);
+      maxDrift = Math.max(maxDrift, Math.abs((fm.heading() * 180) / Math.PI));
+    }
+    expect(maxDrift).toBeLessThan(2);
+  });
+});

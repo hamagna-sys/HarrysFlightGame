@@ -96,7 +96,9 @@ export class Instructor {
     const maxRoll = s.maxRollRate * eff;
     const rollCap = maxRoll * this.rollRateLimit;
     const wantRoll = clamp(rollErr * this.rollRateGain, -rollCap, rollCap);
-    out.roll = clamp((wantRoll - this.rollDamping * (fm.rates.roll - wantRoll)) / maxRoll, -1, 1);
+    // Feed-forward: cancel the propeller's torque roll, like a pilot holding a bit of opposite stick.
+    const holdRoll = wantRoll - fm.propEffect.roll;
+    out.roll = clamp((holdRoll - this.rollDamping * (fm.rates.roll - holdRoll)) / maxRoll, -1, 1);
 
     // ---- Pitch ----
     const maxPitch = s.maxPitchRate * eff;
@@ -118,6 +120,7 @@ export class Instructor {
     const maxYaw = s.maxYawRate * eff;
     const wantYaw = clamp(yawErr * this.yawRateGain - pathTurnRate * this.yawRateDamping, -maxYaw, maxYaw) * (1 - w);
     const slipRate = fm.beta * s.yawStability * auth * this.slipHold;
-    out.yaw = clamp((wantYaw - slipRate) / maxYaw, -1, 1);
+    // Feed-forward: cancel the propeller's yaw with rudder.
+    out.yaw = clamp((wantYaw - slipRate - fm.propEffect.yaw) / maxYaw, -1, 1);
   }
 }
