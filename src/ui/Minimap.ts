@@ -1,3 +1,5 @@
+import { UNIT_SETS, type UnitSet } from './units';
+
 /** Anything the minimap can draw terrain from. */
 export interface MinimapTerrain {
   /** Side length of the square terrain in metres, centred on the origin. */
@@ -32,6 +34,8 @@ export class Minimap {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly base: HTMLCanvasElement;
   private zoomIndex = 1;
+  /** Units for the scale bar. */
+  units: UnitSet = UNIT_SETS.imperial;
 
   constructor(
     root: HTMLElement,
@@ -140,7 +144,7 @@ export class Minimap {
     ctx.fillStyle = '#c8ffd0';
     ctx.fillText('N', 16 * u, 16.5 * u);
 
-    const barMetres = view >= 20000 ? 5000 : view >= 10000 ? 2000 : 1000;
+    const [barMetres, barLabel] = this.units.scaleBars[view >= 20000 ? 2 : view >= 10000 ? 1 : 0];
     const barPx = barMetres * scale;
     const x0 = 10 * u;
     const y0 = px - 12 * u;
@@ -156,7 +160,7 @@ export class Minimap {
     ctx.textBaseline = 'bottom';
     ctx.font = `${11 * u}px Consolas, Menlo, monospace`;
     ctx.fillStyle = '#c8ffd0';
-    ctx.fillText(`${barMetres / 1000} km`, x0 + barPx + 5 * u, y0 + 2 * u);
+    ctx.fillText(barLabel, x0 + barPx + 5 * u, y0 + 2 * u);
   }
 
   /** Pre-render the terrain as a shaded relief image. */

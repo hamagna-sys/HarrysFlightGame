@@ -27,6 +27,7 @@ Add `?autoplay` to the URL to run the sim without capturing the mouse (handy for
 | Mouse wheel | Chase camera distance |
 | V | Toggle chase / cockpit view |
 | M | Minimap zoom (close / medium / whole island) |
+| U | Switch units: mph and feet (default) or km/h and metres. Remembered between visits |
 | R / Enter | Respawn |
 | Esc | Pause |
 

@@ -1,3 +1,5 @@
+import { UNIT_SETS, type UnitSet, type UnitSystem } from './units';
+
 export interface ScreenPoint {
   x: number;
   y: number;
@@ -35,6 +37,9 @@ export class HUD {
   private readonly speed: HTMLElement;
   private readonly speedRow: HTMLElement;
   private readonly alt: HTMLElement;
+  private readonly speedUnit: HTMLElement;
+  private readonly altUnit: HTMLElement;
+  private units: UnitSet = UNIT_SETS.imperial;
   private readonly thr: HTMLElement;
   private readonly thrBar: HTMLElement;
   private readonly thrRow: HTMLElement;
@@ -55,8 +60,8 @@ export class HUD {
       <div class="hud-aim"></div>
       <div class="hud-nose"></div>
       <div class="hud-panel hud-left">
-        <div data-k="speedRow"><span class="label">IAS</span><span data-k="speed">0</span><span class="unit">km/h</span></div>
-        <div><span class="label">ALT</span><span data-k="alt">0</span><span class="unit">m</span></div>
+        <div data-k="speedRow"><span class="label">IAS</span><span data-k="speed">0</span><span class="unit" data-k="speedUnit">mph</span></div>
+        <div><span class="label">ALT</span><span data-k="alt">0</span><span class="unit" data-k="altUnit">ft</span></div>
         <div data-k="thrRow"><span class="label">THR</span><span data-k="thr">0</span><span class="unit" data-k="thrUnit">%</span></div>
         <div class="hud-bar"><div data-k="thrBar"></div></div>
         <div class="hud-wep" data-k="wepRow">
@@ -88,20 +93,28 @@ export class HUD {
     this.brk = q('brk');
     this.g = q('g');
     this.aoa = q('aoa');
+    this.speedUnit = q('speedUnit');
+    this.altUnit = q('altUnit');
     this.view = q('view');
     this.warning = q('warning');
     this.crash = q('crash');
     this.crashTitle = q('crashTitle');
   }
 
+  setUnits(system: UnitSystem): void {
+    this.units = UNIT_SETS[system];
+    this.speedUnit.textContent = this.units.speedLabel;
+    this.altUnit.textContent = this.units.altLabel;
+  }
+
   update(s: HudState): void {
     place(this.aim, s.aim);
     place(this.nose, s.nose);
-    this.speed.textContent = Math.round(s.speedKmh).toString();
+    this.speed.textContent = Math.round(s.speedKmh * this.units.speedFromKmh).toString();
     const o = s.overspeed;
     this.speedRow.classList.toggle('speed-warn', !!o && o.ratio >= o.warnAt && o.ratio < 1);
     this.speedRow.classList.toggle('speed-over', !!o && o.ratio >= 1);
-    this.alt.textContent = Math.round(s.altitude).toString();
+    this.alt.textContent = Math.round(s.altitude * this.units.altFromMetres).toString();
     const inWep = s.throttle > 1;
     this.thr.textContent = inWep ? 'WEP' : Math.round(s.throttle * 100).toString();
     this.thrRow.classList.toggle('wep-on', inWep);

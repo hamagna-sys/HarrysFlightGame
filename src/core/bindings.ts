@@ -17,6 +17,7 @@ export const BINDINGS = {
   respawn: ['Enter', 'KeyR'],
   toggleHelp: ['KeyH'],
   minimapZoom: ['KeyM'],
+  toggleUnits: ['KeyU'],
   airbrake: ['KeyB'],
 } as const satisfies Record<string, readonly string[]>;
 

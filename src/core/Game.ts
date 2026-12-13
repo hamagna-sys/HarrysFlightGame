@@ -1,4 +1,5 @@
 import { ACESFilmicToneMapping, PCFSoftShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { loadUnitSystem, saveUnitSystem, UNIT_SETS, type UnitSystem } from '../ui/units';
 import { Aircraft } from '../aircraft/Aircraft';
 import { DEFAULT_AIRCRAFT } from '../aircraft/specs';
 import { CameraRig } from '../camera/CameraRig';
@@ -37,6 +38,7 @@ export class Game {
 
   private readonly throttle: ThrottleLever;
   private airbrakeOn = false;
+  private units: UnitSystem = 'imperial';
   private crashed = false;
   private accumulator = 0;
   private lastTime = 0;
@@ -70,6 +72,7 @@ export class Game {
     this.rig.chaseHeight = size * 0.29;
     this.hud = new HUD(hudRoot);
     this.minimap = new Minimap(hudRoot, this.world.terrain);
+    this.setUnits(loadUnitSystem());
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -83,6 +86,13 @@ export class Game {
 
   private get running(): boolean {
     return this.input.locked || !!this.options.autoplay;
+  }
+
+  private setUnits(system: UnitSystem): void {
+    this.units = system;
+    this.hud.setUnits(system);
+    this.minimap.units = UNIT_SETS[system];
+    saveUnitSystem(system);
   }
 
   private respawn(): void {
@@ -116,6 +126,7 @@ export class Game {
     if (input.wasPressed('respawn')) this.respawn();
     if (input.wasPressed('toggleHelp')) document.body.classList.toggle('show-help');
     if (input.wasPressed('minimapZoom')) this.minimap.cycleZoom();
+    if (input.wasPressed('toggleUnits')) this.setUnits(this.units === 'imperial' ? 'metric' : 'imperial');
     if (input.wasPressed('airbrake') && this.player.spec.airbrake) this.airbrakeOn = !this.airbrakeOn;
 
     const freeLook = input.isDown('freeLook') || input.rightMouse;
