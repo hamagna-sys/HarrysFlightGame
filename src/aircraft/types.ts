@@ -27,6 +27,11 @@ export interface AircraftSpec {
   inducedDragK: number;
   /** How strongly the fuselage resists sideslip. */
   sideForceCoef: number;
+  /**
+   * Extra drag coefficient at zero throttle: a windmilling propeller acts as an air brake.
+   * Scales down to 0 at full throttle. Use a small value for jets.
+   */
+  idleDrag: number;
 
   // --- Engine ---
   /** Engine power at sea level in watts. */

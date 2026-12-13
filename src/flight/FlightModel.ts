@@ -181,7 +181,12 @@ export class FlightModel {
         _aero.addScaledVector(_liftDir.normalize(), qbar * s.wingArea * cl);
       }
 
-      const cd = s.cd0 + s.inducedDragK * cl * cl + stallSeverity * 0.12 + 0.4 * this.beta * this.beta;
+      const cd =
+        s.cd0 +
+        s.inducedDragK * cl * cl +
+        s.idleDrag * (1 - this.throttle) +
+        stallSeverity * 0.12 +
+        0.4 * this.beta * this.beta;
       _aero.addScaledVector(_vDir, -qbar * s.wingArea * cd);
 
       _sideDir.copy(_right).addScaledVector(_vDir, -_right.dot(_vDir));

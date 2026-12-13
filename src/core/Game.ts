@@ -12,6 +12,8 @@ const PHYSICS_DT = 1 / 120;
 const SPAWN = new Vector3(0, 1800, 9000);
 const SPAWN_SPEED = 130;
 const CRASH_CLEARANCE = 1.2;
+/** Throttle change per second while W/S is held. */
+const THROTTLE_RATE = 1.0;
 
 const _aim = new Vector3();
 const _tmp = new Vector3();
@@ -109,7 +111,7 @@ export class Game {
     if (this.running && !this.crashed) {
       this.rig.handleMouse(input.mouseDX, input.mouseDY, freeLook);
       if (input.wheel) this.rig.zoom(input.wheel);
-      this.throttleTarget = clamp(this.throttleTarget + input.axis('throttleDown', 'throttleUp') * dt * 0.6, 0, 1);
+      this.throttleTarget = clamp(this.throttleTarget + input.axis('throttleDown', 'throttleUp') * dt * THROTTLE_RATE, 0, 1);
 
       this.accumulator += dt;
       while (this.accumulator >= PHYSICS_DT) {

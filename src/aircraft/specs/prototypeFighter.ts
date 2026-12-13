@@ -14,14 +14,15 @@ export const prototypeFighter: AircraftSpec = {
 
   clAlpha: 5.0,
   stallAlpha: 0.27,
-  cd0: 0.021,
+  cd0: 0.029,
   inducedDragK: 0.06,
   sideForceCoef: 1.2,
+  idleDrag: 0.025,
 
-  enginePower: 1_150_000,
-  staticThrust: 14_000,
+  enginePower: 1_600_000,
+  staticThrust: 19_000,
   propEfficiency: 0.8,
-  engineSpool: 1.5,
+  engineSpool: 2.5,
 
   maxPitchRate: 1.3,
   maxRollRate: 2.6,

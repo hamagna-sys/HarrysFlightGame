@@ -162,3 +162,26 @@ describe('mouse-aim feel', () => {
     expect(r.maxBank).toBeLessThan(20);
   });
 });
+
+describe('throttle authority', () => {
+  /** Level flight from 450 km/h for `seconds` at a fixed throttle; returns final km/h. */
+  function speedAfter(throttle: number, seconds: number): number {
+    const fm = makePlane(450 / 3.6);
+    fly(fm, new Vector3(0, 0, -1), seconds, throttle);
+    return fm.airspeed * 3.6;
+  }
+
+  it('cutting the throttle slows the aircraft noticeably', () => {
+    expect(speedAfter(0, 5)).toBeLessThan(415);
+  });
+
+  it('full throttle accelerates noticeably from cruise', () => {
+    expect(speedAfter(1, 5)).toBeGreaterThan(465);
+  });
+
+  it('different throttle settings give clearly different cruise speeds', () => {
+    const half = speedAfter(0.5, 60);
+    const full = speedAfter(1, 60);
+    expect(full - half).toBeGreaterThan(100);
+  });
+});
