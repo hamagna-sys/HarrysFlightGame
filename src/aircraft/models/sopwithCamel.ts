@@ -80,26 +80,33 @@ export function createSopwithCamel(): Group {
   rim.scale.set(1, 1.45, 1);
   add(exterior, rim, 0, 0.46, 0.62 + COCKPIT_Z);
 
-  // The "hump" that gave the Camel its name: a long fairing over the guns from the back of the
-  // cowling to the cockpit, with only the breeches poking out at the pilot's end.
-  const hump = (z: number, s: number): LoftStation => ({
-    z,
-    points: [
-      [0.24, 0],
-      [0.21, 0.13 * s],
-      [0.09, 0.22 * s],
-      [-0.09, 0.22 * s],
-      [-0.21, 0.13 * s],
-      [-0.24, 0],
-    ].map(([x, y]) => [x, y + 0.44]) as [number, number][],
-  });
-  exterior.add(new Mesh(loft([hump(-0.64, 0.35), hump(-0.42, 0.9), hump(-0.15, 1), hump(0.2, 1)], () => PC10), mat(0xffffff, { vertexColors: true })));
+  // Raised, rounded decking behind the pilot: it rises from the back of the cockpit and fades
+  // into the fuselage top line on the way to the tail. Nothing is faired over the guns in front.
+  const fuselageTop = (z: number) => (z < 2.0 ? 0.45 - (0.03 * (z - 0.7)) / 1.3 : 0.42 - (0.12 * (z - 2.0)) / (HINGE_Z - 2.0));
+  const deckHalfWidth = (z: number) => 0.62 * (z < 2.0 ? 0.4 - (0.07 * (z - 0.7)) / 1.3 : 0.33 - (0.295 * (z - 2.0)) / (HINGE_Z - 2.0));
+  const deck = (z: number, h: number): LoftStation => {
+    const w = deckHalfWidth(z) + 0.01;
+    const y0 = fuselageTop(z) - 0.01;
+    return {
+      z,
+      points: [
+        [w, y0],
+        [0.875 * w, y0 + 0.6 * h],
+        [0.375 * w, y0 + h],
+        [-0.375 * w, y0 + h],
+        [-0.875 * w, y0 + 0.6 * h],
+        [-w, y0],
+      ],
+    };
+  };
+  const decking = loft([deck(1.02, 0), deck(1.16, 0.15), deck(1.5, 0.14), deck(2.2, 0.07), deck(2.9, 0)], () => PC10);
+  exterior.add(new Mesh(decking, mat(0xffffff, { vertexColors: true })));
 
-  // Twin Vickers guns: cooling jackets in front of the hump, breeches poking out behind it.
+  // Twin Vickers guns on top of the nose, breeches just in front of the pilot.
   for (const [i, x] of [[1, -0.12], [2, 0.12]] as const) {
-    // Barrel jackets run forward over the cowling from inside the hump.
-    const jacket = new CylinderGeometry(0.048, 0.048, 0.85, 7).rotateX(Math.PI / 2);
-    add(exterior, new Mesh(jacket, steel), x, 0.53, -0.755);
+    // Barrel jacket over the cowling, running back to the breech.
+    const jacket = new CylinderGeometry(0.048, 0.048, 1.15, 7).rotateX(Math.PI / 2);
+    add(exterior, new Mesh(jacket, steel), x, 0.53, -0.605);
     const muzzle = named(new Object3D(), `muzzle_mg_${i}`);
     muzzle.position.set(x, 0.53, -1.2);
     exterior.add(muzzle);
