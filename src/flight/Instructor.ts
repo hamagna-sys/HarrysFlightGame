@@ -19,29 +19,47 @@ function wrap(a: number): number {
  * rotation rate, and the stick input is the exact input the flight model
  * needs to produce that rate. That makes it smooth and free of overshoot.
  *
- * - Small offsets: a gentle bank proportional to the offset, plus elevator and rudder.
+ * - Small offsets: mostly elevator and rudder, with only a gentle, smoothed bank.
  * - Large offsets: bank so the lift points at the target, then pull.
  * - It aims the *flight path* at the target and refuses to pull past the stall.
  */
 export class Instructor {
   /** Off-axis angle (rad) where "point the lift at the target" mode starts / is fully engaged. */
-  bigTurnStart = 0.05;
-  bigTurnEnd = 0.5;
+  bigTurnStart = 0.2;
+  bigTurnEnd = 0.75;
   /** Bank (rad) per radian of sideways error in small-correction mode, and its limit. */
-  smallBankGain = 6;
-  smallBankMax = 0.9;
+  smallBankGain = 3.5;
+  smallBankMax = 0.45;
 
   /** Desired rate (1/s) per radian of error. Tuned by simulated tracking runs. */
-  rollRateGain = 2.9;
+  rollRateGain = 2.2;
   pitchRateGain = 3.8;
   yawRateGain = 4;
   /** Damping on the difference between actual and desired rate. */
   rollDamping = 0.05;
   pitchDamping = 2;
+  /** The instructor uses at most this fraction of the aircraft's roll rate (manual roll still gets 100%). */
+  rollRateLimit = 0.6;
+  /** Time constant (s) for smoothing hand jitter out of the small-correction bank. */
+  bankSmoothing = 0.3;
   /** Fraction of the stall angle the instructor is allowed to use. */
   stallMargin = 0.9;
 
-  update(fm: FlightModel, aimDir: Vector3, out: ControlInputs): void {
+  /** Damping: bank / rudder taken off per rad/s of flight-path turn rate. Stops heading overshoot. */
+  bankRateDamping = 2.5;
+  yawRateDamping = 1.5;
+  /** How much of the sideslip the rudder actively holds (0 = let it wash out, 1 = hold it all). */
+  slipHold = 0.3;
+
+  private smoothYawErr = 0;
+  private prevPathHeading: number | null = null;
+
+  reset(): void {
+    this.smoothYawErr = 0;
+    this.prevPathHeading = null;
+  }
+
+  update(fm: FlightModel, aimDir: Vector3, out: ControlInputs, dt = 1 / 120): void {
     const s = fm.spec;
     _qInv.copy(fm.orientation).invert();
     _d.copy(aimDir).normalize().applyQuaternion(_qInv);
@@ -57,7 +75,17 @@ export class Instructor {
     _worldUp.set(0, 1, 0).applyQuaternion(_qInv);
     const levelRoll = Math.hypot(_worldUp.x, _worldUp.y) > 1e-3 ? Math.atan2(_worldUp.x, _worldUp.y) : 0;
     // Small mode: bank gently towards the target, proportional to how far off it is.
-    const smallBank = clamp(yawErr * this.smallBankGain, -this.smallBankMax, this.smallBankMax);
+    // How fast the flight path is turning (rad/s, + = right), used to damp the lateral corrections.
+    const pathHeading = Math.atan2(fm.velocity.x, -fm.velocity.z);
+    const pathTurnRate = this.prevPathHeading === null ? 0 : wrap(pathHeading - this.prevPathHeading) / dt;
+    this.prevPathHeading = pathHeading;
+
+    this.smoothYawErr += (yawErr - this.smoothYawErr) * Math.min(1, dt / this.bankSmoothing);
+    const smallBank = clamp(
+      this.smoothYawErr * this.smallBankGain - pathTurnRate * this.bankRateDamping,
+      -this.smallBankMax,
+      this.smallBankMax,
+    );
     const smallRollErr = wrap(levelRoll + smallBank);
     // Big mode: roll until the lift vector points at the target.
     const hasLateral = Math.hypot(_d.x, _d.y) > 1e-4;
@@ -66,7 +94,8 @@ export class Instructor {
     const rollErr = wrap(smallRollErr + wrap(bigRollErr - smallRollErr) * w);
 
     const maxRoll = s.maxRollRate * eff;
-    const wantRoll = clamp(rollErr * this.rollRateGain, -maxRoll, maxRoll);
+    const rollCap = maxRoll * this.rollRateLimit;
+    const wantRoll = clamp(rollErr * this.rollRateGain, -rollCap, rollCap);
     out.roll = clamp((wantRoll - this.rollDamping * (fm.rates.roll - wantRoll)) / maxRoll, -1, 1);
 
     // ---- Pitch ----
@@ -87,8 +116,8 @@ export class Instructor {
 
     // ---- Yaw: rudder for fine aiming near the target ----
     const maxYaw = s.maxYawRate * eff;
-    const wantYaw = clamp(yawErr * this.yawRateGain, -maxYaw, maxYaw) * (1 - w);
-    const slipRate = fm.beta * s.yawStability * auth;
+    const wantYaw = clamp(yawErr * this.yawRateGain - pathTurnRate * this.yawRateDamping, -maxYaw, maxYaw) * (1 - w);
+    const slipRate = fm.beta * s.yawStability * auth * this.slipHold;
     out.yaw = clamp((wantYaw - slipRate) / maxYaw, -1, 1);
   }
 }

@@ -24,8 +24,8 @@ export const prototypeFighter: AircraftSpec = {
   engineSpool: 1.5,
 
   maxPitchRate: 1.3,
-  maxRollRate: 3.2,
-  maxYawRate: 0.55,
+  maxRollRate: 2.6,
+  maxYawRate: 0.6,
   controlResponse: 5,
   controlRefSpeed: 95,
   controlLockSpeed: 175,

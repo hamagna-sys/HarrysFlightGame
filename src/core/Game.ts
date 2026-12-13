@@ -134,7 +134,7 @@ export class Game {
     const input = this.input;
 
     this.rig.aimDirection(_aim);
-    this.instructor.update(fm, _aim, controls);
+    this.instructor.update(fm, _aim, controls, dt);
 
     // Keyboard overrides replace the instructor on their axis.
     this.overrides.length = 0;

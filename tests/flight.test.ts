@@ -132,16 +132,17 @@ function track(aimAt: (t: number) => Vector3, seconds: number) {
 }
 
 describe('mouse-aim feel', () => {
-  it('settles small corrections quickly with only a gentle bank', () => {
+  it('settles small corrections quickly with barely any bank', () => {
     const r = track(() => aimDir(3, 0), 6);
-    expect(r.maxAfter(2)).toBeLessThan(2);
-    expect(r.maxBank).toBeLessThan(25);
+    expect(r.maxAfter(2)).toBeLessThan(1);
+    expect(r.maxBank).toBeLessThan(8);
   });
 
   it('does not over-bank on medium corrections', () => {
     const r = track(() => aimDir(8, 0), 6);
-    expect(r.maxBank).toBeLessThan(45);
-    expect(r.maxAfter(4)).toBeLessThan(1.5);
+    expect(r.maxBank).toBeLessThan(18);
+    // No overshoot / sway: once settled it stays settled.
+    expect(r.maxAfter(3)).toBeLessThan(1);
   });
 
   it('does not bounce when aiming slightly up', () => {
@@ -150,9 +151,14 @@ describe('mouse-aim feel', () => {
     expect(r.maxAfter(3.5)).toBeLessThan(1);
   });
 
-  it('follows a moving target without rocking the wings flat', () => {
+  it('follows a moving target without rocking the wings', () => {
     const r = track((t) => aimDir(15 * Math.sin(t * 0.8), 4 * Math.sin(t * 1.3)), 10);
-    expect(r.maxBank).toBeLessThan(75);
-    expect(Math.max(...r.errors)).toBeLessThan(13);
+    expect(r.maxBank).toBeLessThan(35);
+    expect(Math.max(...r.errors)).toBeLessThan(16);
+  });
+
+  it('ignores a shaky hand instead of rocking the wings', () => {
+    const r = track((t) => aimDir(10 + 1.2 * Math.sin(t * 9), Math.sin(t * 11)), 8);
+    expect(r.maxBank).toBeLessThan(20);
   });
 });
