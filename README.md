@@ -15,6 +15,19 @@ Then open the URL Vite prints (usually http://localhost:5173) and click **Click 
 Other commands: `npm test` (flight model tests), `npm run build` (production build into `dist/`).
 Add `?autoplay` to the URL to run the sim without capturing the mouse (handy for testing).
 
+## Taking off and landing
+
+You start parked on a grass strip, engine idling, tail on the ground.
+
+1. **Throttle up** with W. The rotary's torque swings the nose left; the instructor holds it with rudder.
+2. **Keep the aim on the horizon**: the tail comes up as speed builds.
+3. **Raise the aim** above the horizon once you're fast enough (~55 mph) and the Camel lifts off.
+
+To land, approach slowly with a little power (or a steeper glide at idle), aiming just short of the
+strip. The instructor flares in the last few metres. Touch down too hard (sink faster than the gear's
+limit), on a slope, in the water or with a wingtip, and it's a crash. Throttle back after touchdown
+and the tail skid brakes you to a stop.
+
 ## Controls
 
 | Input | Action |
@@ -28,7 +41,7 @@ Add `?autoplay` to the URL to run the sim without capturing the mouse (handy for
 | V | Toggle chase / cockpit view |
 | M | Minimap zoom (close / medium / whole island) |
 | U | Switch units: mph and feet (default) or km/h and metres. Remembered between visits |
-| R / Enter | Respawn |
+| R / Enter | Back to the runway |
 | Esc | Pause |
 
 Key bindings live in `src/core/bindings.ts`.

@@ -1,4 +1,5 @@
-import { ACESFilmicToneMapping, PCFSoftShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, PCFSoftShadowMap, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
+import { fieldPoint } from '../world/Airfield';
 import { loadUnitSystem, saveUnitSystem, UNIT_SETS, type UnitSystem } from '../ui/units';
 import { Aircraft } from '../aircraft/Aircraft';
 import { DEFAULT_AIRCRAFT } from '../aircraft/specs';
@@ -11,13 +12,13 @@ import { Input } from './Input';
 import { ThrottleLever } from './ThrottleLever';
 
 const PHYSICS_DT = 1 / 120;
-const SPAWN = new Vector3(0, 1800, 9000);
-const CRASH_CLEARANCE = 1.2;
 /** Throttle change per second while W/S is held. */
 const THROTTLE_RATE = 1.0;
 
 const _aim = new Vector3();
 const _tmp = new Vector3();
+const _level = new Quaternion();
+const _yAxis = new Vector3(0, 1, 0);
 
 export interface GameOptions {
   /** Run the simulation without pointer lock (for automated testing / demos). */
@@ -63,6 +64,7 @@ export class Game {
 
     this.world = new World(this.scene);
     this.player = new Aircraft(DEFAULT_AIRCRAFT);
+    this.player.fm.ground = this.world;
     this.throttle = new ThrottleLever(!!DEFAULT_AIRCRAFT.wep, THROTTLE_RATE);
     this.scene.add(this.player.model.root);
     this.rig = new CameraRig(this.camera);
@@ -72,6 +74,7 @@ export class Game {
     this.rig.chaseHeight = size * 0.29;
     this.hud = new HUD(hudRoot);
     this.minimap = new Minimap(hudRoot, this.world.terrain);
+    this.minimap.airfields = this.world.airfields;
     this.setUnits(loadUnitSystem());
 
     window.addEventListener('resize', () => this.resize());
@@ -96,11 +99,16 @@ export class Game {
   }
 
   private respawn(): void {
-    this.player.fm.reset(SPAWN, 0, this.player.spec.cruiseSpeed, 0.8);
+    // Start at the beginning of the home strip, engine idling, pointing down the runway.
+    const field = this.world.airfields[0];
+    const start = fieldPoint(field, -field.length / 2 + 40);
+    this.player.fm.placeOnGround(start.x, start.z, field.heading);
     this.player.savePrevious();
-    this.throttle.set(0.8);
+    this.throttle.set(0);
     this.airbrakeOn = false;
-    this.rig.resetAim(this.player.fm.orientation);
+    this.instructor.reset();
+    // Aim level down the strip (not up at the sky the nose is pointing at).
+    this.rig.resetAim(_level.setFromAxisAngle(_yAxis, -field.heading));
     this.crashed = false;
     this.accumulator = 0;
   }
@@ -186,9 +194,7 @@ export class Game {
     this.player.savePrevious();
     fm.step(dt, controls);
 
-    if (fm.position.y < this.world.groundHeight(fm.position.x, fm.position.z) + CRASH_CLEARANCE) {
-      this.crashed = true;
-    }
+    if (fm.crashReason) this.crashed = true;
   }
 
   private updateHud(): void {
@@ -210,9 +216,11 @@ export class Game {
       airbrake: fm.spec.airbrake ? fm.airbrakeDeploy : null,
       gLoad: fm.gLoad,
       aoaDeg: (fm.alpha * 180) / Math.PI,
-      stallWarning: Math.abs(fm.alpha) > fm.spec.stallAlpha * 0.92,
-      pullUp: !this.crashed && sink > 5 && agl / sink < 5,
+      stallWarning: !fm.onGround && Math.abs(fm.alpha) > fm.spec.stallAlpha * 0.92,
+      pullUp: !this.crashed && !fm.onGround && sink > 5 && agl / sink < 5,
       crashed: this.crashed,
+      crashReason: fm.crashReason,
+      hint: this.groundHint(),
       view: this.rig.mode,
       overrides: this.overrides,
       aim: this.project(_tmp.copy(this.player.renderPosition).addScaledVector(_aim, 1500)),
@@ -220,6 +228,15 @@ export class Game {
         _tmp.set(0, 0, -1500).applyQuaternion(this.player.renderOrientation).add(this.player.renderPosition),
       ),
     });
+  }
+
+  /** Take-off help while sitting on the ground. */
+  private groundHint(): string | null {
+    const fm = this.player.fm;
+    if (!fm.onGround || this.crashed) return null;
+    if (this.throttle.value < 0.5 && fm.airspeed < 8) return 'Throttle up with W to start your take-off run';
+    if (fm.airspeed < fm.liftOffSpeed() * 0.95) return 'Keep the aim on the horizon: the tail comes up as you gain speed';
+    return 'Raise the aim above the horizon to lift off';
   }
 
   private updateMinimap(): void {

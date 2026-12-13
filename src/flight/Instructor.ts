@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import type { ControlInputs, FlightModel } from './FlightModel';
+import { airDensity, type ControlInputs, type FlightModel, GRAVITY, liftCoefficient } from './FlightModel';
 import { clamp, smoothstep } from './math';
 
 const _qInv = new Quaternion();
@@ -60,10 +60,55 @@ export class Instructor {
   /** Seconds the instructor takes to "trim out" the rest of the propeller's pull. */
   propTrimTime = 1.5;
 
+  /** Height above the ground (m, wheels) where the landing flare starts. */
+  flareHeight = 10;
+
   private smoothYawErr = 0;
   private trimPropYaw = 0;
   private trimPropRoll = 0;
   private prevPathHeading: number | null = null;
+
+  /**
+   * Landing flare: in the last few metres above the ground, ease the flight path up so the
+   * sink rate drops towards a gentle touchdown, like a pilot raising the nose. Returns extra
+   * climb angle (rad) to add to the pitch error.
+   */
+  private flare(fm: FlightModel): number {
+    if (!fm.ground || !fm.spec.gear || fm.velocity.y > -0.8) return 0;
+    const agl = fm.position.y - fm.ground.heightAt(fm.position.x, fm.position.z) - fm.gearHeight(fm.restPitch);
+    if (agl > this.flareHeight) return 0;
+    const sink = -fm.velocity.y;
+    const extra = (sink - 0.8) / Math.max(fm.airspeed, 10);
+    return clamp(extra, 0, 0.25) * smoothstep(this.flareHeight, this.flareHeight * 0.3, agl);
+  }
+
+  /**
+   * On the ground: steer with the rudder towards the aim's heading, and treat the aim's
+   * height as the attitude to hold: aim at the horizon to raise the tail and build speed,
+   * aim above the nose to hold the tail down until the wings lift you off.
+   */
+  private groundUpdate(fm: FlightModel, aimDir: Vector3, out: ControlInputs): void {
+    _d.copy(aimDir).normalize();
+    const aimHeading = Math.atan2(_d.x, -_d.z);
+    const aimElevation = Math.asin(clamp(_d.y, -1, 1));
+    const headingErr = wrap(aimHeading - fm.heading());
+    out.yaw = clamp(headingErr * 6 - fm.rates.yaw * 0.8, -1, 1);
+    out.pitch = clamp((aimElevation - fm.pitchAngle()) * 10, -1, 1);
+    // Power off (landing roll, taxiing): keep it on the ground. While it's still fast enough to fly
+    // with the tail down, hold the tail up; once slower, stick back so the tail skid digs in and brakes.
+    if (fm.throttle < 0.3) {
+      const s = fm.spec;
+      const liftTailDown =
+        0.5 * airDensity(fm.position.y) * fm.airspeed ** 2 * s.wingArea * liftCoefficient(fm.restPitch, s.clAlpha, s.stallAlpha);
+      out.pitch = liftTailDown < 0.7 * s.mass * GRAVITY ? 0.5 : -0.6;
+    }
+    out.roll = 0;
+    // Start flying with a clean slate, already trimmed for the propeller.
+    this.smoothYawErr = 0;
+    this.prevPathHeading = null;
+    this.trimPropYaw = fm.propEffect.yaw;
+    this.trimPropRoll = fm.propEffect.roll;
+  }
 
   reset(): void {
     this.smoothYawErr = 0;
@@ -72,6 +117,10 @@ export class Instructor {
   }
 
   update(fm: FlightModel, aimDir: Vector3, out: ControlInputs, dt = 1 / 120): void {
+    if (fm.onGround) {
+      this.groundUpdate(fm, aimDir, out);
+      return;
+    }
     const s = fm.spec;
     _qInv.copy(fm.orientation).invert();
     _d.copy(aimDir).normalize().applyQuaternion(_qInv);
@@ -80,7 +129,7 @@ export class Instructor {
     const auth = fm.aeroAuthority();
 
     // Errors of the target relative to the flight path, in the body frame.
-    const pitchErr = Math.atan2(_d.y, -_d.z) + fm.alpha;
+    const pitchErr = Math.atan2(_d.y, -_d.z) + fm.alpha + this.flare(fm);
     const yawErr = Math.atan2(_d.x, -_d.z) - fm.beta;
 
     // ---- Roll ----

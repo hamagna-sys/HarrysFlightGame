@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest';
+import { Quaternion, Vector3 } from 'three';
+import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
+import { prototypeFighter } from '../src/aircraft/specs/prototypeFighter';
+import { createInputs, FlightModel, type GroundProvider } from '../src/flight/FlightModel';
+import { Instructor } from '../src/flight/Instructor';
+import { Terrain } from '../src/world/Terrain';
+import { fieldPoint, HOME_FIELD } from '../src/world/Airfield';
+
+const DT = 1 / 120;
+const GROUND = 50;
+const flat: GroundProvider = { heightAt: () => GROUND, isWater: () => false };
+const sea: GroundProvider = { heightAt: () => 0, isWater: () => true };
+const EAST = Math.PI / 2;
+
+function onRunway() {
+  const fm = new FlightModel(sopwithCamel);
+  fm.ground = flat;
+  fm.placeOnGround(0, 0, EAST);
+  return fm;
+}
+
+/** Take-off run: full power, aim at the horizon, then raise the aim 10° once past 95 km/h. */
+function takeOff(seconds: number) {
+  const fm = onRunway();
+  const ins = new Instructor();
+  const c = createInputs();
+  let liftOff: { t: number; distance: number; kmh: number } | null = null;
+  let maxSwing = 0;
+  for (let i = 0; i < seconds / DT && !fm.crashReason; i++) {
+    const up = fm.airspeed * 3.6 > 95 ? 0.18 : 0;
+    c.throttle = 1;
+    ins.update(fm, new Vector3(Math.cos(up), Math.sin(up), 0), c, DT);
+    fm.step(DT, c);
+    maxSwing = Math.max(maxSwing, Math.abs(fm.heading() - EAST));
+    if (!liftOff && !fm.onGround) liftOff = { t: i * DT, distance: fm.position.x, kmh: fm.airspeed * 3.6 };
+  }
+  return { fm, liftOff, maxSwing };
+}
+
+/** Approach from 30 m up and land, then let it roll. */
+function land(ground: GroundProvider, aimDeg: number, kmh: number, throttle: number, seconds = 50) {
+  const fm = new FlightModel(sopwithCamel);
+  fm.ground = ground;
+  fm.reset(new Vector3(0, ground.heightAt(0, 0) + 30, 0), EAST, kmh / 3.6, throttle);
+  const ins = new Instructor();
+  const c = createInputs();
+  const a = (aimDeg * Math.PI) / 180;
+  let touchdownSink = -1;
+  for (let i = 0; i < seconds / DT && !fm.crashReason; i++) {
+    const sink = -fm.velocity.y;
+    c.throttle = fm.onGround ? 0 : throttle;
+    ins.update(fm, fm.onGround ? new Vector3(1, 0, 0) : new Vector3(Math.cos(a), Math.sin(a), 0), c, DT);
+    fm.step(DT, c);
+    if (touchdownSink < 0 && fm.onGround) touchdownSink = sink;
+  }
+  return { fm, touchdownSink };
+}
+
+describe('on the ground', () => {
+  it('parks nose-up on its wheels and tail skid, and stays put at idle', () => {
+    const fm = onRunway();
+    expect(fm.restPitch * (180 / Math.PI)).toBeGreaterThan(10);
+    expect(fm.restPitch * (180 / Math.PI)).toBeLessThan(16);
+    expect(fm.pitchAngle()).toBeCloseTo(fm.restPitch, 3);
+    const start = fm.position.clone();
+    const c = createInputs();
+    for (let i = 0; i < 5 / DT; i++) fm.step(DT, c);
+    expect(fm.onGround).toBe(true);
+    expect(fm.crashReason).toBeNull();
+    expect(fm.position.distanceTo(start)).toBeLessThan(0.05);
+  });
+
+  it('takes off like a Camel: short run, ~55-65 mph, the torque swing is caught', () => {
+    const { fm, liftOff, maxSwing } = takeOff(30);
+    expect(fm.crashReason).toBeNull();
+    expect(liftOff).not.toBeNull();
+    expect(liftOff!.distance).toBeLessThan(250); // well inside the 900 m strip
+    expect(liftOff!.kmh).toBeGreaterThan(80);
+    expect(liftOff!.kmh).toBeLessThan(110);
+    expect(maxSwing).toBeGreaterThan(0.03); // you feel the rotary pull left...
+    expect(maxSwing).toBeLessThan(0.2); // ...but stay on the strip
+    expect(fm.position.y - GROUND).toBeGreaterThan(80); // climbing away
+  });
+
+  it('raises the tail during the take-off run when aiming at the horizon', () => {
+    const fm = onRunway();
+    const ins = new Instructor();
+    const c = createInputs();
+    let minPitch = 1;
+    for (let i = 0; i < 10 / DT; i++) {
+      c.throttle = 1;
+      ins.update(fm, new Vector3(1, 0, 0), c, DT);
+      fm.step(DT, c);
+      if (fm.onGround) minPitch = Math.min(minPitch, fm.pitchAngle());
+    }
+    expect(minPitch).toBeLessThan(fm.restPitch * 0.5);
+  });
+
+  it('lands with a little power and rolls to a stop', () => {
+    const { fm, touchdownSink } = land(flat, -3, 100, 0.3);
+    expect(fm.crashReason).toBeNull();
+    expect(touchdownSink).toBeLessThan(sopwithCamel.gear!.maxSinkRate);
+    expect(fm.onGround).toBe(true);
+    expect(fm.airspeed).toBeLessThan(0.5);
+  });
+
+  it('lands power-off from a steeper glide', () => {
+    const { fm } = land(flat, -5, 110, 0);
+    expect(fm.crashReason).toBeNull();
+    expect(fm.onGround).toBe(true);
+  });
+
+  it('a dive into the ground is a crash, not a landing', () => {
+    expect(land(flat, -15, 140, 0.3).fm.crashReason).not.toBeNull();
+  });
+
+  it('touching down on the sea ditches', () => {
+    expect(land(sea, -3, 100, 0.3).fm.crashReason).toBe('water');
+  });
+
+  it('a wingtip in the ground is a crash', () => {
+    const fm = new FlightModel(sopwithCamel);
+    fm.ground = flat;
+    fm.reset(new Vector3(0, GROUND + 2.2, 0), EAST, 30, 0.5);
+    fm.orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -0.7)); // 40° right bank
+    fm.velocity.set(30, -1, 0);
+    const c = createInputs();
+    for (let i = 0; i < 1 / DT && !fm.crashReason; i++) fm.step(DT, c);
+    expect(fm.crashReason).toBe('strike');
+  });
+
+  it('aircraft without landing gear crash on any ground contact', () => {
+    const fm = new FlightModel(prototypeFighter);
+    fm.ground = flat;
+    fm.reset(new Vector3(0, GROUND + 5, 0), EAST, 60, 0);
+    fm.velocity.y = -3;
+    const c = createInputs();
+    for (let i = 0; i < 3 / DT && !fm.crashReason; i++) fm.step(DT, c);
+    expect(fm.crashReason).toBe('terrain');
+  });
+});
+
+describe('home airfield', () => {
+  const terrain = new Terrain(7, 32000, 220, [
+    { x: HOME_FIELD.x, z: HOME_FIELD.z, heading: HOME_FIELD.heading, halfLength: HOME_FIELD.length / 2, halfWidth: HOME_FIELD.width / 2, blend: 350 },
+  ]);
+  const elevation = terrain.flatElevations[0];
+
+  it('is level, on dry land, along its whole length', () => {
+    expect(elevation).toBeGreaterThan(20);
+    for (let d = -HOME_FIELD.length / 2; d <= HOME_FIELD.length / 2; d += 50) {
+      for (const across of [-HOME_FIELD.width / 2, 0, HOME_FIELD.width / 2]) {
+        const p = fieldPoint(HOME_FIELD, d, across);
+        expect(Math.abs(terrain.heightAt(p.x, p.z) - elevation)).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  it('has a clear climb-out: nothing within 2 km past the end rises above a 6% climb', () => {
+    for (let d = 100; d <= 2000; d += 50) {
+      const p = fieldPoint(HOME_FIELD, HOME_FIELD.length / 2 + d);
+      expect(terrain.heightAt(p.x, p.z) - elevation).toBeLessThan(d * 0.06 + 40);
+    }
+  });
+});

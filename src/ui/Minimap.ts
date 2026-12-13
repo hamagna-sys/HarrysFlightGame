@@ -36,6 +36,8 @@ export class Minimap {
   private zoomIndex = 1;
   /** Units for the scale bar. */
   units: UnitSet = UNIT_SETS.imperial;
+  /** Landing strips to mark on the map. */
+  airfields: readonly { x: number; z: number; heading: number; length: number; width: number }[] = [];
 
   constructor(
     root: HTMLElement,
@@ -96,6 +98,18 @@ export class Minimap {
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
     ctx.lineWidth = 1.5 / scale;
     ctx.strokeRect(-half, -half, this.terrain.size, this.terrain.size);
+
+    // Airfields: a pale strip, never thinner than a few pixels.
+    ctx.fillStyle = '#e9f5c8';
+    for (const f of this.airfields) {
+      ctx.save();
+      ctx.translate(f.x, f.z);
+      ctx.rotate(f.heading);
+      const w = Math.max(f.width, 4 / scale);
+      const l = Math.max(f.length, 10 / scale);
+      ctx.fillRect(-w / 2, -l / 2, w, l);
+      ctx.restore();
+    }
 
     // Player overlays in canvas pixels (clamped to the frame if the player is off the map view).
     const margin = 10;

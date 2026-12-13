@@ -53,6 +53,22 @@ export const sopwithCamel: AircraftSpec = {
     recoveryRate: 0.15,
   },
 
+  gear: {
+    mainWheel: [0.78, -1.48, -0.95],
+    tail: [0, -0.55, 3.05], // sits ~13° nose-up on the ground
+    rollingFriction: 0.05, // grass
+    tailFriction: 0.08, // the skid ploughs the grass and does the braking (the Camel had no brakes)
+    tailUpSpeed: 16,
+    maxSinkRate: 3.5,
+    strikePoints: [
+      [4.265, 1.12, 0.1], [-4.265, 1.12, 0.1], // upper wingtips
+      [4.1, -0.1, 0.5], [-4.1, -0.1, 0.5], // lower wingtips
+      [0, -1.28, -2.08], // propeller tip, pointing down
+      [0, 0.85, 3.4], // top of the rudder
+      [0, 1.16, 0], // top of the upper wing
+    ],
+  },
+
   cruiseSpeed: 45, // ~160 km/h
 
   maxPitchRate: 1.4,

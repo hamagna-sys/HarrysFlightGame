@@ -231,7 +231,9 @@ export function createSopwithCamel(): Group {
     add(exterior, cover, s * 0.78, -1.15, -0.95);
   }
   exterior.add(bar(new Vector3(-0.8, -1.15, -0.95), new Vector3(0.8, -1.15, -0.95), 0.03, steel));
-  exterior.add(bar(new Vector3(0, 0.02, 2.95), new Vector3(0, -0.26, 3.1), 0.02, wood)); // tail skid
+  // Tail skid: its tip must match the spec's gear.tail point (0, -0.55, 3.05).
+  exterior.add(bar(new Vector3(0, -0.05, 2.8), new Vector3(0, -0.53, 3.05), 0.025, wood));
+  exterior.add(bar(new Vector3(0, -0.05, 3.1), new Vector3(0, -0.4, 2.98), 0.015, steel));
 
   // --- Pilot (outside view only) ---
   const pilot = new Group();

@@ -2,6 +2,20 @@ import { BufferAttribute, Color, Mesh, MeshStandardMaterial, PlaneGeometry, Vect
 import { smoothstep } from '../flight/math';
 import { fbm, valueNoise } from './noise';
 
+/** An area levelled flat, e.g. for an airfield. Heading is clockwise from north (-Z). */
+export interface FlatArea {
+  x: number;
+  z: number;
+  heading: number;
+  halfLength: number;
+  halfWidth: number;
+  /** Width of the blend back into natural terrain around the flat area, metres. */
+  blend: number;
+}
+
+/** Flat zones extend this far past the requested area so the coarse terrain grid is level under it. */
+const FLAT_PADDING = 160;
+
 /** Low-poly, flat-shaded island terrain built from a height grid. */
 export class Terrain {
   readonly size: number;
@@ -11,15 +25,32 @@ export class Terrain {
   private readonly cell: number;
   private readonly half: number;
 
+  /** Level height of each flat area, in the order given. */
+  readonly flatElevations: number[];
+
   constructor(
     private readonly seed = 7,
     size = 32000,
     segments = 220,
+    private readonly flats: FlatArea[] = [],
   ) {
+    this.half = size / 2;
+    // Each flat area sits at the average natural height under it.
+    this.flatElevations = flats.map((f) => {
+      let sum = 0;
+      let n = 0;
+      for (let a = -f.halfLength; a <= f.halfLength; a += 50) {
+        for (let b = -f.halfWidth; b <= f.halfWidth; b += 25) {
+          const p = flatToWorld(f, a, b);
+          sum += this.natural(p.x, p.z);
+          n++;
+        }
+      }
+      return sum / n;
+    });
     this.size = size;
     this.segments = segments;
     this.cell = size / segments;
-    this.half = size / 2;
     const n = segments + 1;
     this.heights = new Float32Array(n * n);
 
@@ -49,8 +80,26 @@ export class Terrain {
     this.mesh.receiveShadow = true;
   }
 
-  /** Analytic terrain shape. */
+  /** Terrain shape including levelled areas. */
   sample(x: number, z: number): number {
+    let h = this.natural(x, z);
+    this.flats.forEach((f, i) => {
+      const dx = x - f.x;
+      const dz = z - f.z;
+      const along = dx * Math.sin(f.heading) - dz * Math.cos(f.heading);
+      const across = dx * Math.cos(f.heading) + dz * Math.sin(f.heading);
+      const outside = Math.hypot(
+        Math.max(0, Math.abs(along) - f.halfLength - FLAT_PADDING),
+        Math.max(0, Math.abs(across) - f.halfWidth - FLAT_PADDING),
+      );
+      const w = 1 - smoothstep(0, f.blend, outside);
+      h += (this.flatElevations[i] - h) * w;
+    });
+    return h;
+  }
+
+  /** Analytic terrain shape before any levelling. */
+  private natural(x: number, z: number): number {
     const nx = x / 5500;
     const nz = z / 5500;
     const base = fbm(nx, nz, 5, this.seed);
@@ -122,4 +171,10 @@ export class Terrain {
     }
     geometry.setAttribute('color', new BufferAttribute(colors, 3));
   }
+}
+
+function flatToWorld(f: FlatArea, along: number, across: number): { x: number; z: number } {
+  const dx = Math.sin(f.heading);
+  const dz = -Math.cos(f.heading);
+  return { x: f.x + dx * along - dz * across, z: f.z + dz * along + dx * across };
 }

@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import type { AircraftSpec } from '../aircraft/types';
 import { clamp } from './math';
 
@@ -56,7 +56,30 @@ export function liftCoefficient(alpha: number, clAlpha: number, stallAlpha: numb
   return Math.sign(alpha) * clMax * falloff * highAlphaFade;
 }
 
+/** What the aircraft can land on. */
+export interface GroundProvider {
+  /** Height of the surface (terrain or sea) at (x, z). */
+  heightAt(x: number, z: number): number;
+  isWater(x: number, z: number): boolean;
+}
+
+/** Why the aircraft was destroyed on contact with the ground. */
+export type CrashReason = 'terrain' | 'water' | 'hard-landing' | 'strike';
+
+/** Steepest ground (rise per metre) the gear can stand on. */
+const MAX_GROUND_SLOPE = 0.2;
+/** The fuselage hits the ground if the centre of gravity gets this low. */
+const BODY_CLEARANCE = 0.6;
+/** On the ground the nose can be pushed down to this pitch (tail fully up), rad. */
+const TAIL_UP_PITCH = 0;
+/** How fast the tail rises or settles, rad/s. */
+const TAIL_RATE = 0.45;
+/** Fraction of the propeller's swing felt on the ground (the wheels and skid resist some of it). */
+const GROUND_SWING = 0.5;
+
 const _qInv = new Quaternion();
+const _euler = new Euler();
+const _p = new Vector3();
 const _dq = new Quaternion();
 const _vLocal = new Vector3();
 const _vDir = new Vector3();
@@ -119,7 +142,55 @@ export class FlightModel {
   private time = 0;
   private failureRollDir = -1;
 
-  constructor(readonly spec: AircraftSpec) {}
+  /** Terrain to roll on. Without one the aircraft is always airborne (used by tests). */
+  ground: GroundProvider | null = null;
+  /** Wheels on the ground. */
+  onGround = false;
+  /** Set when the aircraft is destroyed by hitting the ground. */
+  crashReason: CrashReason | null = null;
+  /** Nose-up pitch when resting on main wheels and tail (rad); 0 without gear. */
+  readonly restPitch: number;
+
+  constructor(readonly spec: AircraftSpec) {
+    const g = spec.gear;
+    this.restPitch = g ? Math.atan2(g.tail[1] - g.mainWheel[1], g.tail[2] - g.mainWheel[2]) : 0;
+  }
+
+  /** Height of the centre of gravity above level ground when sitting on the main wheels at `pitch`. */
+  gearHeight(pitch: number): number {
+    const [, y, z] = this.spec.gear!.mainWheel;
+    return -(y * Math.cos(pitch) - z * Math.sin(pitch));
+  }
+
+  /**
+   * Park the aircraft on the ground, engine idling, resting on its wheels and tail.
+   * Needs `ground` and a spec with gear.
+   */
+  placeOnGround(x: number, z: number, heading: number): void {
+    this.reset(_p.set(x, 0, z), heading, 0, 0);
+    this.setAttitude(heading, this.restPitch, 0);
+    this.position.y = this.ground!.heightAt(x, z) + this.gearHeight(this.restPitch);
+    this.onGround = true;
+  }
+
+  private setAttitude(heading: number, pitch: number, bank: number): void {
+    this.orientation.setFromEuler(_euler.set(pitch, -heading, -bank, 'YXZ'));
+  }
+
+  /** Airspeed (m/s) at which the wings lift the weight in the tail-down attitude: the slowest lift-off. */
+  liftOffSpeed(): number {
+    const s = this.spec;
+    const cl = liftCoefficient(this.restPitch, s.clAlpha, s.stallAlpha);
+    return Math.sqrt((2 * s.mass * GRAVITY) / (airDensity(this.position.y) * s.wingArea * Math.max(cl, 0.1)));
+  }
+
+  /** Bank angle in radians, + = right wing down. */
+  bankAngle(): number {
+    const f = this.forward(_fwd);
+    const r = this.right(_right);
+    const cosPitch = Math.max(1e-6, Math.sqrt(1 - f.y * f.y));
+    return Math.asin(clamp(-r.y / cosPitch, -1, 1));
+  }
 
   /**
    * @param heading radians, clockwise from -Z ("north").
@@ -147,6 +218,8 @@ export class FlightModel {
     this.buffet = 0;
     this.structuralFailure = false;
     this.time = 0;
+    this.onGround = false;
+    this.crashReason = null;
   }
 
   /** Track overstress beyond Vne; may fail the structure. */
@@ -332,6 +405,15 @@ export class FlightModel {
     this.position.addScaledVector(this.velocity, dt);
 
     // --- Rotation ---
+    if (this.onGround && s.gear) this.groundRotate(dt, input, speed);
+    else this.flightRotate(dt, input, speed, stallSeverity, broken);
+
+    if (this.ground) this.groundContact(dt);
+  }
+
+  /** Airborne rotation: commanded rates, weathervaning and propeller effects. */
+  private flightRotate(dt: number, input: ControlInputs, speed: number, stallSeverity: number, broken: boolean): void {
+    const s = this.spec;
     const eff = this.controlEffectiveness(speed);
     const alphaHold = this.alphaHoldRate();
     // Limit pitch rate so the turn never exceeds the g limit
@@ -377,5 +459,113 @@ export class FlightModel {
       _dq.setFromAxisAngle(_omega.normalize(), angle);
       this.orientation.multiply(_dq).normalize();
     }
+  }
+
+  /**
+   * On the wheels: rudder steering (helped by the propeller slipstream), the tail rises when the
+   * elevator has enough airflow and the stick is pushed, and settles back when it isn't.
+   * Wings stay level. Lift-off happens by itself once the wings carry the weight.
+   */
+  private groundRotate(dt: number, input: ControlInputs, speed: number): void {
+    const s = this.spec;
+    const g = s.gear!;
+    const heading = this.heading();
+    let pitch = this.pitchAngle();
+    let bank = this.bankAngle();
+
+    const elevator = clamp((speed / g.tailUpSpeed) ** 2, 0, 1);
+    const push = clamp(-input.pitch, 0, 1);
+    const targetPitch = this.restPitch - (this.restPitch - TAIL_UP_PITCH) * push * elevator;
+    const pitchRate = clamp((targetPitch - pitch) * 4, -TAIL_RATE, TAIL_RATE);
+    pitch += pitchRate * dt;
+    bank *= 1 - Math.min(1, dt * 8);
+
+    // Rudder bites from the slipstream even when slow; nothing turns when standing still.
+    this.noseRate = pitchRate;
+    const prop = this.computePropEffect();
+    const rudder = s.maxYawRate * clamp(this.controlEffectiveness(speed) + 0.35 * this.throttle, 0.2, 1);
+    const rolling = clamp(speed / 4, 0, 1);
+    const targetYaw = (clamp(input.yaw, -1, 1) * rudder + prop.yaw * GROUND_SWING) * rolling;
+    const yawRate = this.rates.yaw + (targetYaw - this.rates.yaw) * Math.min(1, s.controlResponse * dt);
+    this.yawRateTotal = yawRate;
+
+    this.rates.pitch = pitchRate;
+    this.rates.yaw = yawRate;
+    this.rates.roll = 0;
+    this.setAttitude(heading + yawRate * dt, pitch, bank);
+  }
+
+  /** World height of a model-space point on the airframe. */
+  private pointHeight(p: readonly number[]): number {
+    return _p.set(p[0], p[1], p[2]).applyQuaternion(this.orientation).y + this.position.y;
+  }
+
+  /** Touch-down, rolling and crash detection against the ground. */
+  private groundContact(dt: number): void {
+    const ground = this.ground!;
+    const { x, z } = this.position;
+    const h = ground.heightAt(x, z);
+    const g = this.spec.gear;
+
+    if (!g) {
+      if (this.position.y - h < BODY_CLEARANCE * 2) this.crash(ground.isWater(x, z) ? 'water' : 'terrain');
+      return;
+    }
+    for (const sp of g.strikePoints) {
+      if (this.pointHeight(sp) < h) return this.crash(ground.isWater(x, z) ? 'water' : 'strike');
+    }
+    if (this.position.y - h < BODY_CLEARANCE) return this.crash(ground.isWater(x, z) ? 'water' : 'terrain');
+
+    const [wx, wy, wz] = g.mainWheel;
+    const lowest = Math.min(
+      this.pointHeight([wx, wy, wz]),
+      this.pointHeight([-wx, wy, wz]),
+      this.pointHeight(g.tail),
+    );
+    // Airborne, or the wings are lifting it off (on the ground the vertical speed is reset to 0 each step,
+    // so any upward speed means lift and thrust now carry more than the weight).
+    if (lowest > h + 0.01 || this.velocity.y > 0) {
+      this.onGround = false;
+      return;
+    }
+
+    // --- Wheels touching ---
+    if (ground.isWater(x, z)) return this.crash('water');
+    const slope = Math.hypot(ground.heightAt(x + 4, z) - ground.heightAt(x - 4, z), ground.heightAt(x, z + 4) - ground.heightAt(x, z - 4)) / 8;
+    if (slope > MAX_GROUND_SLOPE) return this.crash('terrain');
+    if (!this.onGround) {
+      if (-this.velocity.y > g.maxSinkRate) return this.crash('hard-landing');
+      if (this.pitchAngle() < TAIL_UP_PITCH - 0.08) return this.crash('strike'); // nosed in
+    }
+    this.onGround = true;
+    this.gLoad = 1; // the ground carries what the wings don't
+
+    // Sit on the wheels (tail no lower than the skid allows).
+    const heading = this.heading();
+    const pitch = clamp(this.pitchAngle(), TAIL_UP_PITCH - 0.02, this.restPitch);
+    const bank = this.bankAngle();
+    this.setAttitude(heading, pitch, bank);
+    this.position.y = h + this.gearHeight(pitch);
+
+    // The ground takes the weight the wings don't: that sets the friction.
+    const normal = Math.max(0, -this.velocity.y) * this.spec.mass / dt;
+    this.velocity.y = 0;
+    const fx = Math.sin(heading);
+    const fz = -Math.cos(heading);
+    let along = this.velocity.x * fx + this.velocity.z * fz;
+    let side = this.velocity.x * -fz + this.velocity.z * fx;
+    side *= Math.exp(-12 * dt); // wheels don't skid sideways
+    const tailDown = this.restPitch > 0 ? clamp(pitch / this.restPitch, 0, 1) : 0;
+    const mu = g.rollingFriction + g.tailFriction * tailDown;
+    const slow = (mu * normal * dt) / this.spec.mass;
+    along = Math.sign(along) * Math.max(0, Math.abs(along) - slow);
+    this.velocity.x = fx * along - fz * side;
+    this.velocity.z = fz * along + fx * side;
+  }
+
+  private crash(reason: CrashReason): void {
+    if (this.crashReason) return;
+    this.crashReason = reason;
+    this.velocity.set(0, 0, 0);
   }
 }

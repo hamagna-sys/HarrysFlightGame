@@ -8,17 +8,22 @@ import {
   Scene,
   Vector3,
 } from 'three';
+import type { GroundProvider } from '../flight/FlightModel';
+import { type Airfield, createAirfield, HOME_FIELD } from './Airfield';
 import { createClouds } from './Clouds';
 import { Sky, SKY_COLORS } from './Sky';
 import { Terrain } from './Terrain';
 
 export const WATER_LEVEL = 0;
 
-export class World {
+export class World implements GroundProvider {
   readonly terrain: Terrain;
   readonly sky: Sky;
   readonly sun: DirectionalLight;
   readonly sunDirection = new Vector3(-0.45, 0.75, -0.5).normalize();
+  readonly airfields: readonly Airfield[] = [HOME_FIELD];
+  /** Ground height of each airfield, same order as `airfields`. */
+  readonly airfieldElevations: readonly number[];
 
   constructor(scene: Scene) {
     scene.fog = new Fog(SKY_COLORS.horizon, 3000, 26000);
@@ -40,8 +45,15 @@ export class World {
     this.sun.shadow.normalBias = 0.05;
     scene.add(this.sun, this.sun.target);
 
-    this.terrain = new Terrain();
+    this.terrain = new Terrain(
+      7,
+      32000,
+      220,
+      this.airfields.map((f) => ({ x: f.x, z: f.z, heading: f.heading, halfLength: f.length / 2, halfWidth: f.width / 2, blend: 350 })),
+    );
     scene.add(this.terrain.mesh);
+    this.airfieldElevations = this.terrain.flatElevations;
+    this.airfields.forEach((f, i) => scene.add(createAirfield(f, this.airfieldElevations[i])));
 
     const water = new Mesh(
       new PlaneGeometry(400000, 400000).rotateX(-Math.PI / 2),
@@ -63,6 +75,14 @@ export class World {
   /** Height of whatever is underneath (terrain or the sea surface). */
   groundHeight(x: number, z: number): number {
     return Math.max(this.terrain.heightAt(x, z), WATER_LEVEL);
+  }
+
+  heightAt(x: number, z: number): number {
+    return this.groundHeight(x, z);
+  }
+
+  isWater(x: number, z: number): boolean {
+    return this.terrain.heightAt(x, z) < WATER_LEVEL;
   }
 
   /** Keep the sky centred on the camera and the shadow box on the player. */

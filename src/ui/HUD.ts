@@ -24,6 +24,10 @@ export interface HudState {
   stallWarning: boolean;
   pullUp: boolean;
   crashed: boolean;
+  /** Why the aircraft crashed (null if it didn't, or broke up in the air). */
+  crashReason: 'terrain' | 'water' | 'hard-landing' | 'strike' | null;
+  /** Gentle instruction shown while on the ground, e.g. how to take off. */
+  hint: string | null;
   view: string;
   overrides: string[];
   aim: ScreenPoint;
@@ -54,6 +58,7 @@ export class HUD {
   private readonly warning: HTMLElement;
   private readonly crash: HTMLElement;
   private readonly crashTitle: HTMLElement;
+  private readonly hint: HTMLElement;
 
   constructor(root: HTMLElement) {
     root.innerHTML = `
@@ -75,6 +80,7 @@ export class HUD {
         <div><span class="label">VIEW</span><span data-k="view">CHASE</span></div>
       </div>
       <div class="hud-warning" data-k="warning"></div>
+      <div class="hud-hint" data-k="hint"></div>
       <div class="hud-crash" data-k="crash"><span data-k="crashTitle">CRASHED</span><small>Press R or Enter to respawn</small></div>
     `;
     const q = (k: string) => root.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
@@ -99,6 +105,7 @@ export class HUD {
     this.warning = q('warning');
     this.crash = q('crash');
     this.crashTitle = q('crashTitle');
+    this.hint = q('hint');
   }
 
   setUnits(system: UnitSystem): void {
@@ -151,7 +158,11 @@ export class HUD {
     const overspeedDanger = !!o && o.ratio >= 1;
     this.warning.classList.toggle('danger', s.pullUp || s.stallWarning || overspeedDanger || s.structuralFailure);
     this.crash.style.display = s.crashed ? 'flex' : 'none';
-    this.crashTitle.textContent = s.structuralFailure ? 'WINGS FAILED' : 'CRASHED';
+    this.crashTitle.textContent = s.structuralFailure
+      ? 'WINGS FAILED'
+      : { terrain: 'CRASHED', water: 'DITCHED', 'hard-landing': 'HARD LANDING', strike: 'GROUND STRIKE' }[s.crashReason ?? 'terrain'];
+    this.hint.textContent = s.hint ?? '';
+    this.hint.style.display = s.hint ? 'block' : 'none';
   }
 }
 

@@ -54,7 +54,10 @@ export interface AircraftSpec {
   /** Never-exceed speed and what happens beyond it. Leave out for an indestructible airframe. */
   overspeed?: OverspeedSpec;
 
-  /** Typical cruise airspeed in m/s: where the aircraft spawns. */
+  /** Landing gear: how the aircraft sits and rolls on the ground. Leave out and any ground contact is a crash. */
+  gear?: GearSpec;
+
+  /** Typical cruise airspeed in m/s (used when spawning in the air). */
   cruiseSpeed: number;
 
   // --- Handling (arcade layer) ---
@@ -150,4 +153,29 @@ export interface OverspeedSpec {
   damageTime: number;
   /** Stress shed per second once back below Vne (stress runs 0..1). */
   recoveryRate: number;
+}
+
+/**
+ * Landing gear for a taildragger: two main wheels ahead of the centre of gravity and a
+ * tail skid (or tail wheel). Points are in model space (metres, nose -Z, up +Y, right +X).
+ * The aircraft rests on the ground nose-up, at the angle where both touch ("three-point").
+ */
+export interface GearSpec {
+  /** Ground contact point of the right main wheel (the left one is mirrored). */
+  mainWheel: [number, number, number];
+  /** Ground contact point of the tail skid or tail wheel. */
+  tail: [number, number, number];
+  /** Rolling resistance of the main wheels (grass ~0.05, tarmac ~0.02). */
+  rollingFriction: number;
+  /**
+   * Extra friction while the tail is down, as a fraction of the weight on the wheels: a skid digs into
+   * the grass and acts as a brake (skid friction x the share of weight the tail carries, ~0.05-0.1).
+   */
+  tailFriction: number;
+  /** Airspeed (m/s) at which the elevator has enough authority to lift the tail fully. */
+  tailUpSpeed: number;
+  /** Highest sink rate (m/s) the gear survives on touchdown. */
+  maxSinkRate: number;
+  /** Points that must never touch the ground: wingtips, propeller tip, fin top. */
+  strikePoints: [number, number, number][];
 }
