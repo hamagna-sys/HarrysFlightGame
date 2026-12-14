@@ -24,7 +24,7 @@ export const se5a: AircraftSpec = {
 
   clAlpha: 4.35,
   stallAlpha: 0.27,
-  cd0: 0.036,
+  cd0: 0.034,
   inducedDragK: 0.105,
   sideForceCoef: 1.0,
   idleDrag: 0.016,

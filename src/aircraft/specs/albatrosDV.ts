@@ -22,9 +22,9 @@ export const albatrosDV: AircraftSpec = {
   mass: 937,
   wingArea: 21.2,
 
-  clAlpha: 4.2,
-  stallAlpha: 0.27,
-  cd0: 0.044,
+  clAlpha: 4.4,
+  stallAlpha: 0.29,
+  cd0: 0.048,
   inducedDragK: 0.11,
   sideForceCoef: 1.0,
   idleDrag: 0.015,

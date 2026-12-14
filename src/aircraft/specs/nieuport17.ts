@@ -22,10 +22,10 @@ export const nieuport17: AircraftSpec = {
   mass: 560,
   wingArea: 14.75,
 
-  clAlpha: 4.35,
-  stallAlpha: 0.27,
-  cd0: 0.044,
-  inducedDragK: 0.085,
+  clAlpha: 4.55,
+  stallAlpha: 0.3,
+  cd0: 0.052,
+  inducedDragK: 0.075,
   sideForceCoef: 1.0,
   idleDrag: 0.015,
 
@@ -71,11 +71,11 @@ export const nieuport17: AircraftSpec = {
   cruiseSpeed: 42, // ~150 km/h
   guns: { rpm: 450, muzzleVelocity: 745, ammo: 350, damage: 10, dispersion: 0.0028 },
 
-  maxPitchRate: 1.5,
+  maxPitchRate: 1.55,
   maxRollRate: 1.65,
-  maxYawRate: 0.85,
+  maxYawRate: 0.9,
   controlResponse: 6.0,
-  controlRefSpeed: 35,
+  controlRefSpeed: 34,
   controlLockSpeed: 68,
   pitchStability: 1.7,
   yawStability: 1.8,
