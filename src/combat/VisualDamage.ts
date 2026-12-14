@@ -1,4 +1,17 @@
-import { Box3, BoxGeometry, CircleGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
+import {
+  Box3,
+  BoxGeometry,
+  CircleGeometry,
+  Group,
+  Matrix3,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  Quaternion,
+  Raycaster,
+  Vector3,
+} from 'three';
 import type { AircraftModel, HitZone, SurfaceKind } from '../aircraft/model/contract';
 import type { HitBox } from './HitBoxes';
 
@@ -36,6 +49,15 @@ const _worldPos = new Vector3();
 const _worldQ = new Quaternion();
 const _box = new Box3();
 const _size = new Vector3();
+const _raycaster = new Raycaster();
+const _rayOrigin = new Vector3();
+const _rayDir = new Vector3();
+const _invExt = new Matrix4();
+const _extNormalMat = new Matrix3();
+const _hitNormal = new Vector3();
+const _hitPoint = new Vector3();
+const _zAxis = new Vector3(0, 0, 1);
+const _spinQ = new Quaternion();
 
 export interface DetachedPart {
   mesh: Object3D;
@@ -46,7 +68,7 @@ export interface DetachedPart {
 
 /**
  * Visible battle damage attached directly to an aircraft's 3D exterior:
- * - bullet holes & torn/scorched fabric patches where rounds hit
+ * - bullet holes & torn/scorched fabric patches raycast flush onto the actual airframe mesh
  * - engine oil/soot streaks when the engine takes heavy damage
  * - shot-off control surfaces (ailerons, rudder, elevators) hidden on the plane
  *   and returned as detached parts so the debris system can tumble them away
@@ -63,7 +85,11 @@ export class VisualDamage {
     this.model.exterior.add(this.group);
   }
 
-  /** Place a bullet hole / scorch patch on the airframe near the hit point. */
+  /**
+   * Place a bullet hole / scorch patch flush on the actual exterior mesh surface near the hit point.
+   * Uses a local raycast against `model.exterior` so holes follow dihedral, taper, and multi-wing
+   * geometry and never float in empty space.
+   */
   addBulletHole(
     worldPoint: Vector3,
     zone: HitZone,
@@ -76,41 +102,123 @@ export class VisualDamage {
     _invQ.copy(aircraftQuat).invert();
     _local.copy(worldPoint).sub(aircraftPos).applyQuaternion(_invQ);
 
-    // Clamp onto the hit zone's surface so the patch sits on the airframe rather than in empty space.
     const hb = hitBoxes.find((b) => b.zone === zone);
+    const surface = this.findSurfacePoint(_local, zone, hb, rng);
+    if (!surface) return; // Don't spawn a floating hole if no real exterior mesh was hit.
+
     const hole = new Group();
-    const r = 0.055 + rng() * 0.05;
+    const r = 0.048 + rng() * 0.042;
     const rim = new Mesh(new CircleGeometry(r * 1.45, 7), holeRimMat);
     const core = new Mesh(new CircleGeometry(r, 6), holeCoreMat);
-    core.position.z = 0.003;
+    core.position.z = 0.0025;
     hole.add(rim, core);
 
-    if (zone === 'wing_L' || zone === 'wing_R') {
-      // Lay flat on top or underside of the wing.
-      if (hb) {
-        _local.x = Math.max(hb.box.min.x + 0.15, Math.min(hb.box.max.x - 0.15, _local.x));
-        _local.z = Math.max(hb.box.min.z + 0.15, Math.min(hb.box.max.z - 0.15, _local.z));
-        // Place near upper wing height if hit is upper half, else lower wing.
-        const midY = (hb.box.min.y + hb.box.max.y) * 0.5;
-        _local.y = _local.y >= midY ? hb.box.max.y - 0.18 : hb.box.min.y + 0.18;
-      }
-      hole.rotation.x = _local.y >= 0 ? -Math.PI / 2 : Math.PI / 2;
-      hole.rotation.z = rng() * Math.PI * 2;
-    } else {
-      // Side of fuselage / engine / tail.
-      const side = _local.x >= 0 ? 1 : -1;
-      if (hb) {
-        _local.y = Math.max(hb.box.min.y + 0.1, Math.min(hb.box.max.y - 0.1, _local.y));
-        _local.z = Math.max(hb.box.min.z + 0.1, Math.min(hb.box.max.z - 0.1, _local.z));
-        _local.x = side * Math.min(Math.abs(hb.box.max.x), 0.36);
-      }
-      hole.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
-      hole.rotation.z = rng() * Math.PI * 2;
-    }
+    // Offset 6 mm along the surface normal so the patch sits flush without z-fighting.
+    hole.position.copy(surface.point).addScaledVector(surface.normal, 0.006);
+    hole.quaternion.setFromUnitVectors(_zAxis, surface.normal);
+    _spinQ.setFromAxisAngle(_zAxis, rng() * Math.PI * 2);
+    hole.quaternion.multiply(_spinQ);
 
-    hole.position.copy(_local);
     this.group.add(hole);
     this.holeCount++;
+  }
+
+  /** Raycast onto `model.exterior` (excluding existing damage patches) to find an exact surface point & normal. */
+  private findSurfacePoint(
+    localHint: Vector3,
+    zone: HitZone,
+    hb: HitBox | undefined,
+    rng: () => number,
+  ): { point: Vector3; normal: Vector3 } | null {
+    const ext = this.model.exterior;
+    ext.updateWorldMatrix(true, true);
+    _invExt.copy(ext.matrixWorld).invert();
+
+    // Collect solid skin meshes (skip our own visual_damage group and thin rigging wires / struts).
+    const targets: Object3D[] = [];
+    ext.traverse((obj) => {
+      if (obj === this.group) return;
+      if (obj instanceof Mesh && obj.visible && !this.isInsideDamageGroup(obj)) {
+        const geo = obj.geometry;
+        if (!geo.boundingBox) geo.computeBoundingBox();
+        if (geo.boundingBox) {
+          geo.boundingBox.getSize(_size);
+          // Require at least two axes >= 0.14 m so thin wires/struts don't catch wing bullet holes.
+          const wideAxes = (_size.x >= 0.14 ? 1 : 0) + (_size.y >= 0.14 ? 1 : 0) + (_size.z >= 0.14 ? 1 : 0);
+          if (wideAxes < 2) return;
+        }
+        targets.push(obj);
+      }
+    });
+    if (targets.length === 0) return null;
+
+    const tryRay = (ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number) => {
+      _rayOrigin.set(ox, oy, oz).applyMatrix4(ext.matrixWorld);
+      _rayDir.set(dx, dy, dz).transformDirection(ext.matrixWorld).normalize();
+      _raycaster.set(_rayOrigin, _rayDir);
+      _raycaster.near = 0;
+      _raycaster.far = maxDist;
+      const hits = _raycaster.intersectObjects(targets, false);
+      const h = hits[0];
+      if (!h?.face) return null;
+      _hitPoint.copy(h.point).applyMatrix4(_invExt);
+      // Convert hit face normal from hit mesh local -> world -> exterior local.
+      _extNormalMat.getNormalMatrix(h.object.matrixWorld);
+      _hitNormal.copy(h.face.normal).applyMatrix3(_extNormalMat).normalize();
+      _hitNormal.transformDirection(_invExt).normalize();
+      // Ensure normal faces back toward the incoming ray.
+      if (_hitNormal.x * dx + _hitNormal.y * dy + _hitNormal.z * dz > 0) _hitNormal.negate();
+      return { point: _hitPoint.clone(), normal: _hitNormal.clone() };
+    };
+
+    if (zone === 'wing_L' || zone === 'wing_R') {
+      const cx = hb ? (hb.box.min.x + hb.box.max.x) * 0.5 : localHint.x;
+      const cz = hb ? (hb.box.min.z + hb.box.max.z) * 0.5 : localHint.z;
+      const topY = (hb ? hb.box.max.y : localHint.y) + 0.8;
+      const botY = (hb ? hb.box.min.y : localHint.y) - 0.8;
+      const midY = hb ? (hb.box.min.y + hb.box.max.y) * 0.5 : 0;
+      const spanY = Math.max(2.5, topY - botY);
+      const preferTop = localHint.y >= midY;
+
+      // Try clamped hit point first, then pull progressively toward wing centre so tapered tips still land on skin.
+      const baseX = hb ? Math.max(hb.box.min.x + 0.15, Math.min(hb.box.max.x - 0.15, localHint.x)) : localHint.x;
+      const baseZ = hb ? Math.max(hb.box.min.z + 0.15, Math.min(hb.box.max.z - 0.15, localHint.z)) : localHint.z;
+      for (const blend of [0, 0.35, 0.7]) {
+        const rx = baseX + (cx - baseX) * blend + (blend > 0 ? (rng() - 0.5) * 0.35 : 0);
+        const rz = baseZ + (cz - baseZ) * blend + (blend > 0 ? (rng() - 0.5) * 0.25 : 0);
+        const first = preferTop ? tryRay(rx, topY, rz, 0, -1, 0, spanY) : tryRay(rx, botY, rz, 0, 1, 0, spanY);
+        if (first) return first;
+        const second = preferTop ? tryRay(rx, botY, rz, 0, 1, 0, spanY) : tryRay(rx, topY, rz, 0, -1, 0, spanY);
+        if (second) return second;
+      }
+      return null;
+    }
+
+    // Fuselage / engine / tail: cast inward from the hit side, falling back to top-down.
+    const side = localHint.x >= 0 ? 1 : -1;
+    const cy = hb ? (hb.box.min.y + hb.box.max.y) * 0.5 : localHint.y;
+    const cz = hb ? (hb.box.min.z + hb.box.max.z) * 0.5 : localHint.z;
+    const baseY = hb ? Math.max(hb.box.min.y + 0.08, Math.min(hb.box.max.y - 0.08, localHint.y)) : localHint.y;
+    const baseZ = hb ? Math.max(hb.box.min.z + 0.08, Math.min(hb.box.max.z - 0.08, localHint.z)) : localHint.z;
+    const outX = side * ((hb ? Math.max(Math.abs(hb.box.max.x), Math.abs(hb.box.min.x)) : 0.6) + 0.8);
+
+    for (const blend of [0, 0.45]) {
+      const ry = baseY + (cy - baseY) * blend;
+      const rz = baseZ + (cz - baseZ) * blend;
+      const hit = tryRay(outX, ry, rz, -side, 0, 0, Math.abs(outX) + 0.5);
+      if (hit) return hit;
+    }
+    const topY = (hb ? hb.box.max.y : localHint.y) + 0.8;
+    return tryRay(0, topY, baseZ, 0, -1, 0, 2.5);
+  }
+
+  private isInsideDamageGroup(obj: Object3D): boolean {
+    let cur: Object3D | null = obj;
+    while (cur) {
+      if (cur === this.group) return true;
+      cur = cur.parent;
+    }
+    return false;
   }
 
   /** Add dark oil/soot streaks down the fuselage sides once the engine is badly damaged. */
