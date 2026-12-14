@@ -56,3 +56,40 @@
   contract (shared with shot-off parts in combat) and a simple rigid-body step for the debris.
 - **Visible battle damage (next after performance damage):** bullet holes stuck where rounds hit, then
   parts that get shot off (ailerons, wingtips, rudder) as tumbling debris.
+
+## WW1 planes to add
+Variety of planes is a big theme of the game. The plan: Gemini drafts each plane in the Model Lab, Harry sends the
+Lab download, and Claude tidies it up and adds it as a built-in plane (flyable and as an enemy).
+Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I.
+
+### Next batch (in this order)
+1. **Fokker D.VII** (Germany, 1918): the best fighter of the war; rival for the Camel and SPAD.
+2. **Royal Aircraft Factory SE5a** (Britain, 1917): stable, fast all-rounder; Vickers on the nose plus a Lewis on the top wing.
+3. **Albatros D.V** (Germany, 1917): shark-like plywood body, famously colourful paint schemes.
+4. **Nieuport 17** (France, 1916): sesquiplane (small lower wing), Lewis gun on the top wing.
+
+### Single-seat fighters (fit the game as it is)
+- **Britain:** Sopwith Pup (1916, gentle, one gun) · Sopwith Triplane (1917) · Sopwith Snipe (1918, the Camel's
+  successor) · Sopwith Dolphin (1918, wings staggered backwards, the pilot's head pokes through the top wing) ·
+  Airco DH.5 (1917, backward-staggered wings) · Bristol M.1C (1917, monoplane) · Martinsyde F.4 Buzzard (1918, very fast)
+  · Sopwith Salamander (1918, armoured ground-attack Snipe)
+- **Germany:** Albatros D.III (1917) · Fokker E.III Eindecker (1915, first synchronised gun) · Pfalz D.III (1917) ·
+  Pfalz D.XII (1918) · Fokker D.VIII (1918, parasol monoplane) · Siemens-Schuckert D.III (1918, huge four-blade
+  prop, superb climb) · Roland D.VI (1918, clinker-built like a boat) · Junkers D.I (1918, first all-metal fighter,
+  corrugated skin) · Halberstadt D.II (1916)
+- **France:** Nieuport 11 "Bébé" (1916) · Nieuport 28 (1918, flown by the first American squadrons) · SPAD VII (1916)
+  · Morane-Saulnier N (1915, deflector plates on the propeller) · Morane-Saulnier AI (1917, parasol) · Hanriot HD.1
+  (1917, Belgian and Italian favourite)
+- **Italy:** Ansaldo A.1 Balilla (1918) · Ansaldo SVA (1918, fast long-range, flew over Vienna)
+- **Austria-Hungary:** Phönix D.I (1917) · Aviatik D.I "Berg" (1917) · Hansa-Brandenburg D.I "Star-strutter" (1916,
+  struts in a star shape)
+- **Russia:** Sikorsky S-16 (1916)
+
+### Need new features first
+- **Pushers** (propeller behind the pilot; check the model contract and prop wash): Airco DH.2 (1916), FE.2b (1916, two-seat).
+- **Two-seaters with a rear gunner** (needs an AI or player-switchable gunner): Bristol F.2b Fighter, Sopwith 1½ Strutter,
+  Halberstadt CL.II, Hannover CL.III (biplane tail), LFG Roland C.II "Walfisch", RE.8, Salmson 2A2, Breguet 14, Junkers J.I (armoured).
+- **Seaplanes and flying boats** (need water take-off and landing): Hansa-Brandenburg W.12 / W.29, Macchi M.5 (flying-boat fighter),
+  Felixstowe F.2A.
+- **Bombers** (multiple engines and gunners; also great targets): Gotha G.V, Handley Page O/400, Zeppelin-Staaken R.VI,
+  Caproni Ca.3, Sikorsky Ilya Muromets.
