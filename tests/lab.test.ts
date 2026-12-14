@@ -128,3 +128,22 @@ describe('Gemini prompt', () => {
     expect(prompt.length).toBeGreaterThan(3000);
   });
 });
+
+describe('answers pasted without ``` fences', () => {
+  const full = parseAnswer(GEMINI_ANSWER);
+  const json = JSON.stringify(full.data, null, 2);
+  const cases: [string, string][] = [
+    ['bare code, then bare data', `${full.code}\n${json}\n`],
+    ['bare data, then bare code', `${json}\n\n${full.code}`],
+    ['fenced code, then bare data', '```typescript\n' + full.code + '```\n\n' + json],
+  ];
+  for (const [label, text] of cases) {
+    it(`reads ${label}`, () => {
+      const p = parseAnswer(text);
+      expect(p.problems).toEqual([]);
+      expect(p.data).toEqual(full.data);
+      expect(p.code).not.toContain('"wingspan_m"');
+      expect(() => compileModel(p.code!)()).not.toThrow();
+    });
+  }
+});

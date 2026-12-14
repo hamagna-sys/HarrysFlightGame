@@ -56,10 +56,18 @@ export function parseAnswer(text: string): ParsedAnswer {
   const fence = /```([\w+-]*)[^\n]*\n([\s\S]*?)(?:```|$(?![\s\S]))/g;
   for (let m; (m = fence.exec(text)); ) blocks.push({ lang: m[1].toLowerCase(), body: m[2] });
 
+  // A data block pasted without its ``` fence (Gemini's copy buttons leave the fences off).
+  const outside = text.replace(/```[\s\S]*?(?:```|$(?![\s\S]))/g, (m) => ' '.repeat(m.length));
+  const bare = findBareJson(outside);
+
   const looksLikeCode = (s: string) => /createAircraftModel|THREE\./.test(s);
   const codeBlocks = blocks.filter((b) => b.lang !== 'json' && looksLikeCode(b.body));
   let code: string | null = codeBlocks.sort((a, b) => b.body.length - a.body.length)[0]?.body ?? null;
-  if (!code && blocks.length === 0 && looksLikeCode(text)) code = text; // pasted the bare code
+  if (!code && blocks.length === 0) {
+    // Pasted the bare code, maybe with the bare data block before or after it.
+    const rest = bare ? text.slice(0, bare.start) + text.slice(bare.end) : text;
+    if (looksLikeCode(rest)) code = rest;
+  }
   if (!code) problems.push('No model code found. Paste the whole answer, including the ```typescript block.');
 
   let data: GeminiData | null = null;
@@ -70,10 +78,51 @@ export function parseAnswer(text: string): ParsedAnswer {
     } catch (e) {
       problems.push(`The data block isn't valid JSON (${(e as Error).message}); the flight model will use estimates.`);
     }
+  } else if (bare) {
+    data = bare.data;
   } else {
     problems.push('No data block (```json) found; the flight model will use estimates from the base plane.');
   }
   return { code, data, problems };
+}
+
+const DATA_KEYS = ['wingspan_m', 'loadedMass_kg', 'topSpeed_kmh', 'enginePowerPerEngine_kW', 'engineType', 'armament'];
+
+/**
+ * Find the aircraft data object in text that has no ``` fences: a line starting with { that opens
+ * a balanced JSON object with some of the data block's keys. Returns where it is, so it can be cut
+ * out of the code.
+ */
+function findBareJson(text: string): { data: GeminiData; start: number; end: number } | null {
+  const starts = /^[ \t]*\{[ \t]*\r?\n?[ \t]*"/gm;
+  for (let m; (m = starts.exec(text)); ) {
+    const start = text.indexOf('{', m.index);
+    const end = matchingBrace(text, start);
+    if (end < 0) continue;
+    try {
+      const obj = JSON.parse(relaxJson(text.slice(start, end)));
+      if (obj && typeof obj === 'object' && DATA_KEYS.filter((k) => k in obj).length >= 2) return { data: obj as GeminiData, start, end };
+    } catch {
+      // Not JSON: keep looking.
+    }
+  }
+  return null;
+}
+
+/** Index just past the } that closes the { at `open`, skipping strings; -1 if it never closes. */
+function matchingBrace(text: string, open: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return i + 1;
+  }
+  return -1;
 }
 
 /** Accept the small JSON mistakes chatbots make: comments and trailing commas. */
