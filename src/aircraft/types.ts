@@ -7,6 +7,8 @@
  */
 export type AircraftEra = 'WW1' | 'Interwar' | 'WW2' | 'Cold War' | 'Modern';
 export type AircraftPlaneType = 'Fighter' | 'Attack' | 'Bomber' | 'Recon' | 'Seaplane';
+export type AircraftTier = 1 | 2 | 3 | 4;
+export type NicheGrade = 'S' | 'A' | 'B' | 'C';
 
 export interface AircraftSpec {
   id: string;
@@ -20,6 +22,12 @@ export interface AircraftSpec {
   era?: AircraftEra;
   /** Aircraft role (Fighter, Attack, Bomber, Recon, Seaplane), used for sorting. */
   planeType?: AircraftPlaneType;
+  /** Head-to-head Combat Tier within its era (1 = earliest/lightest .. 4 = top late-era). */
+  tier?: AircraftTier;
+  /** How strong the aircraft was in its own niche & period (S = benchmark, A = strong, B = solid, C = outclassed). */
+  nicheGrade?: NicheGrade;
+  /** Short tactical niche label, e.g. "Turn Fighter", "Energy Fighter", "Boom & Zoom". */
+  niche?: string;
 
   // --- Mass & wing ---
   /** Loaded mass in kg. */

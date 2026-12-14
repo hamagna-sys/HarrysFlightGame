@@ -19,6 +19,9 @@ export const fokkerDVIII: AircraftSpec = {
   description: 'German 1918 "Flying Razor" parasol monoplane with a 110 hp rotary. Clean, fast, climbs hard and rolls crisply.',
   year: 1918,
   era: 'WW1',
+  tier: 4,
+  nicheGrade: 'A',
+  niche: 'Parasol Interceptor',
   planeType: 'Fighter',
 
   mass: 605,

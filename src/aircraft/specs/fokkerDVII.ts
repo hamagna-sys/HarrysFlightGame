@@ -23,6 +23,9 @@ export const fokkerDVII: AircraftSpec = {
   description: 'German biplane fighter with a 180 hp Mercedes. Steady, easy to fly and turns well both ways; it hangs on its propeller where others drop a wing.',
   year: 1918,
   era: 'WW1',
+  tier: 4,
+  nicheGrade: 'S',
+  niche: 'All-Rounder',
   planeType: 'Fighter',
 
   mass: 906,

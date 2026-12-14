@@ -20,6 +20,9 @@ export const albatrosDV: AircraftSpec = {
   description: 'German biplane fighter with a 180 hp Mercedes and shark-like plywood body. Steady and sleek, but watch your speed in a steep dive.',
   year: 1917,
   era: 'WW1',
+  tier: 2,
+  nicheGrade: 'B',
+  niche: 'Line Fighter',
   planeType: 'Fighter',
 
   mass: 937,

@@ -20,6 +20,9 @@ export const nieuport17: AircraftSpec = {
   description: 'French 1916 sesquiplane with a 110 hp Le Rhône rotary. Featherweight, nimble and quick to climb, with milder rotary quirks than the Camel.',
   year: 1916,
   era: 'WW1',
+  tier: 1,
+  nicheGrade: 'S',
+  niche: 'Agile Scout',
   planeType: 'Fighter',
 
   mass: 560,

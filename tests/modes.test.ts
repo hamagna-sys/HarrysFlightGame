@@ -88,4 +88,25 @@ describe('game modes', () => {
     gt.step(0.5, player, effects);
     expect(aa.cooldown).toBe(prevCooldown);
   });
+
+  it('assigns valid Combat Tiers and Niche Grades to all built-in aircraft and sorts by Tier cleanly', async () => {
+    const { allAircraft } = await import('../src/aircraft/specs');
+    const { groupAircraft, matchupSummary, nicheGradeOf, tierOf } = await import('../src/ui/planePicker');
+    const planes = allAircraft();
+    for (const p of planes) {
+      expect([1, 2, 3, 4]).toContain(tierOf(p));
+      expect(['S', 'A', 'B', 'C']).toContain(nicheGradeOf(p));
+      expect(p.niche?.length).toBeGreaterThan(2);
+    }
+    const grouped = groupAircraft(planes, 'tier');
+    expect(grouped.map((g) => g.heading)).toEqual(['Tier I', 'Tier II', 'Tier III', 'Tier IV']);
+
+    const e3 = planes.find((p) => p.id === 'fokker-eiii')!;
+    const camel = planes.find((p) => p.id === 'sopwith-camel')!;
+    const spad = planes.find((p) => p.id === 'spad-xiii')!;
+    const d7 = planes.find((p) => p.id === 'fokker-dvii')!;
+    expect(matchupSummary(camel, spad).tone).toBe('fair');
+    expect(matchupSummary(e3, d7).tone).toBe('hard');
+    expect(matchupSummary(d7, e3).tone).toBe('easy');
+  });
 });

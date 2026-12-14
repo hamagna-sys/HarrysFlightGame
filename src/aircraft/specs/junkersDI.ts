@@ -20,6 +20,9 @@ export const junkersDI: AircraftSpec = {
   description: 'German 1918 all-metal low-wing monoplane with a 185 hp BMW inline. Clean, blisteringly fast and super strong in a dive.',
   year: 1918,
   era: 'WW1',
+  tier: 4,
+  nicheGrade: 'B',
+  niche: 'All-Metal Boom & Zoom',
   planeType: 'Fighter',
 
   mass: 834,

@@ -20,6 +20,9 @@ export const se5a: AircraftSpec = {
   description: 'British biplane fighter with a 200 hp Hispano-Suiza V8. Fast, rock-steady gun platform and strong diver; Vickers plus a Lewis on the top wing.',
   year: 1917,
   era: 'WW1',
+  tier: 3,
+  nicheGrade: 'S',
+  niche: 'Energy Fighter',
   planeType: 'Fighter',
 
   mass: 886,

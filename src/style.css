@@ -996,3 +996,107 @@ body {
   color: rgba(225, 242, 232, 0.78);
 }
 
+/* ---------- Aircraft Combat Tier, Niche Grade & Matchup badges ---------- */
+.tier-chip {
+  border-color: rgba(190, 225, 255, 0.35);
+  background: rgba(140, 195, 255, 0.12);
+}
+.grade-chip {
+  font-weight: 600;
+}
+.grade-letter {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-weight: 800;
+  font-size: 11px;
+}
+.grade-s {
+  border-color: rgba(255, 210, 92, 0.55);
+  background: rgba(255, 200, 70, 0.14);
+}
+.grade-s .grade-letter {
+  background: #ffd154;
+  color: #1a1404;
+}
+.grade-a {
+  border-color: rgba(148, 240, 174, 0.5);
+  background: rgba(148, 240, 174, 0.12);
+}
+.grade-a .grade-letter {
+  background: #9af0ae;
+  color: #0b1f12;
+}
+.grade-b {
+  border-color: rgba(140, 205, 255, 0.45);
+  background: rgba(140, 205, 255, 0.12);
+}
+.grade-b .grade-letter {
+  background: #8ccdff;
+  color: #0b1826;
+}
+.grade-c {
+  border-color: rgba(185, 196, 210, 0.35);
+  background: rgba(185, 196, 210, 0.1);
+}
+.grade-c .grade-letter {
+  background: #9aa7b8;
+  color: #11161d;
+}
+
+.btn-tier {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.4;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.11);
+  color: rgba(220, 238, 255, 0.78);
+  vertical-align: 1px;
+}
+button.selected .btn-tier {
+  background: rgba(200, 255, 208, 0.24);
+  color: #e6ffeb;
+}
+
+.matchup-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-left: 8px;
+}
+.matchup-fair {
+  background: rgba(148, 240, 174, 0.16);
+  color: #b4f7c5;
+  border: 1px solid rgba(148, 240, 174, 0.42);
+}
+.matchup-hard {
+  background: rgba(255, 110, 90, 0.16);
+  color: #ffaaa0;
+  border: 1px solid rgba(255, 110, 90, 0.45);
+}
+.matchup-easy {
+  background: rgba(140, 205, 255, 0.16);
+  color: #b8e0ff;
+  border: 1px solid rgba(140, 205, 255, 0.42);
+}
+
+.match-tier-btn {
+  margin-left: 6px;
+  font: inherit;
+  font-size: 11px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 210, 92, 0.55);
+  background: rgba(255, 200, 70, 0.14);
+  color: #ffe8a6;
+  cursor: pointer;
+}
+.match-tier-btn:hover {
+  background: rgba(255, 200, 70, 0.26);
+}
+
+
