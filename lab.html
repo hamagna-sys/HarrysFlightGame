@@ -9,6 +9,7 @@
     <header class="lab-top">
       <h1>Model Lab</h1>
       <span class="lab-tag">Check aircraft models made with Gemini, then fly them</span>
+      <button id="list-toggle" type="button" class="list-toggle">Planes to build <span id="list-count"></span></button>
       <a class="lab-back" href="./">Back to the game</a>
     </header>
     <main class="lab-main">
@@ -45,6 +46,22 @@
           <button type="button" id="t-controls">Move controls</button>
           <button type="button" id="t-prop">Spin propeller</button>
           <button type="button" id="t-hits">Damage zones</button>
+        </div>
+        <div id="plane-list" class="plane-list" hidden>
+          <div class="pl-head">
+            <h2>Planes to build</h2>
+            <span class="pl-filters">
+              <button type="button" data-filter="all" class="on">All</button>
+              <button type="button" data-filter="to-build">To build</button>
+              <button type="button" data-filter="done">Built</button>
+            </span>
+            <button type="button" id="list-close" class="pl-close" title="Close">✕</button>
+          </div>
+          <p id="pl-summary" class="pl-summary"></p>
+          <p class="hint pl-key"><span class="pl-dot in-game"></span> In the game <span class="pl-dot mine"></span> Made in
+            your Lab: download it for Claude <span class="pl-dot to-build"></span> To build: press Start
+            <span class="pl-dot needs-feature"></span> Needs a new game feature first</p>
+          <div id="pl-body" class="pl-body"></div>
         </div>
         <p class="legend">Drag to turn · scroll to zoom · red arrow = the nose · grid squares = 1 m · the figure is 1.8 m tall</p>
       </section>

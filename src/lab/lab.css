@@ -134,3 +134,49 @@ button.on { background: var(--accent); color: #0b1a24; border-color: var(--accen
 .my-planes li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .my-planes button { padding: 2px 8px; font-size: 12px; }
 button.small { font-size: 12px; padding: 4px 10px; margin-top: 8px; }
+
+.lab-top { align-items: center; }
+.list-toggle { margin-left: auto; }
+.list-toggle + .lab-back { margin-left: 0; }
+#list-count { color: var(--muted); font-size: 12px; margin-left: 4px; }
+
+.plane-list {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  padding: 10px 16px 0;
+}
+.plane-list[hidden] { display: none; }
+.pl-head { display: flex; align-items: center; gap: 12px; }
+.pl-summary { margin: 6px 0 0; color: var(--text); }
+.pl-head h2 { margin: 0; font-size: 17px; }
+.pl-filters { display: flex; gap: 4px; margin-left: auto; }
+.pl-filters button, .pl-close { padding: 3px 10px; font-size: 12px; }
+.pl-key { margin: 6px 0 4px; }
+.pl-body { flex: 1; overflow-y: auto; padding-bottom: 16px; }
+.pl-body h3 { font-size: 13px; color: #fff; margin: 14px 0 4px; }
+.pl-body h3 .muted { font-weight: normal; font-size: 12px; }
+.pl-row {
+  display: grid;
+  grid-template-columns: 16px minmax(150px, 1.3fr) 120px 44px 2fr 92px;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.pl-row:hover { background: #172530; }
+.pl-row .pl-name { font-weight: 600; }
+.pl-row .pl-note { color: var(--muted); font-size: 12px; }
+.pl-row .pl-country, .pl-row .pl-year { color: var(--muted); font-size: 12px; }
+.pl-row button { padding: 2px 8px; font-size: 12px; }
+.pl-row .pl-state { font-size: 11px; color: var(--muted); text-align: center; }
+.pl-row.needs-feature .pl-name { color: var(--muted); font-weight: normal; }
+.pl-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 3px 0 8px; vertical-align: -1px; }
+.pl-row .pl-dot { margin: 0; }
+.pl-dot.in-game { background: var(--pass); }
+.pl-dot.mine { background: var(--accent); }
+.pl-dot.to-build { border: 2px solid var(--muted); }
+.pl-dot.needs-feature { background: #4a5864; }

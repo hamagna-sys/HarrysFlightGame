@@ -33,6 +33,7 @@ import { createInputs } from '../flight/FlightModel';
 import { checkModel } from './checks';
 import { type CustomPlane, deleteCustomPlane, loadCustomPlanes, saveCustomPlane } from './customPlanes';
 import { compileModel, extractPrompt, type GeminiData, parseAnswer, slugify } from './geminiImport';
+import { GROUPS, type PlaneStatus, planeStatuses } from './planeList';
 import { autoBase, BASE_PLANES, buildSpec, climbRateOf, stallSpeedOf, topSpeedOf } from './specFromData';
 
 /**
@@ -60,7 +61,16 @@ const ui = {
   save: $<HTMLButtonElement>('save'),
   download: $<HTMLButtonElement>('download'),
   viewport: $<HTMLElement>('viewport'),
+  listToggle: $<HTMLButtonElement>('list-toggle'),
+  listCount: $<HTMLElement>('list-count'),
+  list: $<HTMLElement>('plane-list'),
+  listClose: $<HTMLButtonElement>('list-close'),
+  listSummary: $<HTMLElement>('pl-summary'),
+  listBody: $<HTMLElement>('pl-body'),
 };
+
+/** Which planes the "Planes to build" list shows. */
+let listFilter: 'all' | 'to-build' | 'done' = 'all';
 
 // ---------------------------------------------------------------- 3D view
 
@@ -319,6 +329,7 @@ function saveCurrent(): CustomPlane | null {
 // ---------------------------------------------------------------- My planes & built-ins
 
 function renderMyPlanes() {
+  renderPlaneList();
   const list = loadCustomPlanes();
   if (list.length === 0) {
     ui.myPlanes.innerHTML = '<li class="muted">None yet.</li>';
@@ -456,10 +467,98 @@ for (const [id, key] of [['t-controls', 'controls'], ['t-prop', 'prop'], ['t-hit
   });
 }
 
+ui.listToggle.addEventListener('click', () => showPlaneList(ui.list.hidden !== false));
+ui.listClose.addEventListener('click', () => showPlaneList(false));
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-filter]')) {
+  b.addEventListener('click', () => {
+    listFilter = b.dataset.filter as typeof listFilter;
+    for (const o of document.querySelectorAll('[data-filter]')) o.classList.toggle('on', o === b);
+    renderPlaneList();
+  });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !ui.list.hidden) showPlaneList(false);
+});
+
 renderMyPlanes();
 showBuiltin('sopwith-camel');
 setStatus('Showing the Sopwith Camel. Paste a Gemini answer and press "Build it" (or Ctrl+Enter).');
 if (new URLSearchParams(location.search).has('test')) (window as unknown as { __lab: unknown }).__lab = { build, showBuiltin };
+
+// ---------------------------------------------------------------- Planes to build
+
+function showPlaneList(open: boolean) {
+  ui.list.hidden = !open;
+  ui.listToggle.classList.toggle('on', open);
+}
+
+/** The roadmap's list of planes, each marked: in the game, made in this Lab, to build, or needs a feature. */
+function renderPlaneList() {
+  const rows = planeStatuses(loadCustomPlanes().map((p) => p.name));
+  const count = (st: PlaneStatus) => rows.filter((r) => r.status === st).length;
+  const done = count('in-game') + count('mine');
+  ui.listCount.textContent = `${done}/${rows.length}`;
+  ui.listSummary.textContent =
+    `${count('in-game')} in the game · ${count('mine')} made in your Lab · ${count('to-build')} to build · ` +
+    `${count('needs-feature')} need a new feature`;
+
+  const shown = rows.filter((r) =>
+    listFilter === 'all' ? true : listFilter === 'done' ? r.status === 'in-game' || r.status === 'mine' : r.status === 'to-build');
+  const parts: HTMLElement[] = [];
+  for (const g of GROUPS) {
+    const inGroup = shown.filter((r) => r.plane.group === g.id);
+    if (!inGroup.length) continue;
+    const h = document.createElement('h3');
+    h.textContent = g.title;
+    if (g.feature) {
+      const sub = document.createElement('span');
+      sub.className = 'muted';
+      sub.textContent = ` · needs ${g.feature} in the game first`;
+      h.append(sub);
+    }
+    parts.push(h);
+    for (const { plane, status, saved } of inGroup) {
+      const row = document.createElement('div');
+      row.className = `pl-row ${status}`;
+      const cell = (cls: string, text = '') => {
+        const el = document.createElement('span');
+        el.className = cls;
+        el.textContent = text;
+        return el;
+      };
+      const dot = cell(`pl-dot ${status}`);
+      dot.title = { 'in-game': 'In the game', mine: 'Made in your Lab', 'to-build': 'To build', 'needs-feature': 'Needs a new feature' }[status];
+      const name = cell('pl-name', plane.name);
+      const note = cell('pl-note', plane.note + (status === 'mine' ? ` · in your Lab as "${saved.join('", "')}"` : ''));
+      let action: HTMLElement;
+      if (status === 'in-game') {
+        const modelId = [...AIRCRAFT, prototypeFighter].find((a) => a.id === plane.builtIn)?.modelId;
+        action = modelId ? button('Look', () => { showPlaneList(false); showBuiltin(modelId); }) : cell('pl-state', 'in the game');
+      } else if (status === 'mine') {
+        const p = loadCustomPlanes().find((c) => c.name === saved[0]);
+        action = p ? button('Open', () => { showPlaneList(false); openSaved(p); }) : cell('pl-state');
+      } else if (status === 'to-build') {
+        action = button('Start', () => startPlane(plane.name));
+      } else {
+        action = cell('pl-state', 'later');
+      }
+      row.append(dot, name, cell('pl-country', plane.country), cell('pl-year', String(plane.year)), note, action);
+      parts.push(row);
+    }
+  }
+  if (!parts.length) parts.push(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Nothing here yet.' }));
+  ui.listBody.replaceChildren(...parts);
+}
+
+/** Start on a plane from the list: put its name in step 1, ready to copy the prompt. */
+function startPlane(name: string) {
+  showPlaneList(false);
+  ui.planeName.value = name;
+  ui.planeName.dispatchEvent(new Event('input'));
+  ui.copyPrompt.focus();
+  ui.copyStatus.innerHTML = `Ready for the <b></b>. Press "Copy the prompt for Gemini".`;
+  ui.copyStatus.querySelector('b')!.textContent = name;
+}
 
 // ---------------------------------------------------------------- Helpers
 

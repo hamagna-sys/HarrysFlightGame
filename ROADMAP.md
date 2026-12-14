@@ -76,6 +76,8 @@
 Variety of planes is a big theme of the game. The plan: Gemini drafts each plane in the Model Lab, Harry sends the
 Lab download, and Claude tidies it up and adds it as a built-in plane (flyable and as an enemy).
 Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I.
+The Model Lab's "Planes to build" list shows this list with each plane's status: keep `src/lab/planeList.ts` in step
+with it (and set `builtIn` there when a plane joins the game).
 
 ### Next batch (in this order)
 1. **Fokker D.VII** (Germany, 1918): the best fighter of the war; rival for the Camel and SPAD.
