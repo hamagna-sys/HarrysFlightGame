@@ -57,8 +57,13 @@
   snap, the undercarriage collapses, the prop shatters on a nose-over, the tail breaks away), the wreck
   slides/cartwheels along the ground, then smoke and fire. Needs breakable named parts in the model
   contract (shared with shot-off parts in combat) and a simple rigid-body step for the debris.
-- **Visible battle damage (next after performance damage):** bullet holes stuck where rounds hit, then
-  parts that get shot off (ailerons, wingtips, rudder) as tumbling debris.
+- **Visible battle damage (Harry wants this; next after performance damage):** show visual damage right on
+  the plane when it gets hit — bullet holes and torn/scorched fabric stuck where rounds land, oil/smoke streaks
+  on damaged engines, and parts that get shot off (ailerons, wingtips, rudder) as tumbling debris.
+- **Plane paints & procedural textures (combine both methods):** offer multiple selectable historical paint
+  schemes per plane on the start screen (saved per plane, with enemies automatically picking a distinct scheme)
+  **combined with** procedural `CanvasTexture` finishes (German lozenge camouflage, ribbed doped linen,
+  varnished wood grain, streaky Fokker brush paint, weathered metal).
 - **Feature: pusher planes** (for the Airco DH.2, FE.2b): the propeller sits behind the pilot. Check the model
   contract and the propeller/engine code handle a prop aft of the CG, put prop wash on the tail only, give the
   pilot a clear forward view, and let nose guns fire without a synchroniser.
