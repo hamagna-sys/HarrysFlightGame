@@ -25,10 +25,24 @@ Pick a map on the start screen (remembered between visits, or force one with `?m
 
 Maps live in `src/world/maps.ts`.
 
+## Planes
+
+Pick your plane, and on the Flat map the enemy's, on the start screen (remembered between visits, or
+force them with `?plane=` / `?enemy=` and `sopwith-camel`, `spad-xiii` or `fokker-dr1`):
+
+| Plane | Top speed | Best climb | Stalls at | What it's like |
+| --- | --- | --- | --- | --- |
+| **Sopwith Camel** (UK) | 185 km/h | ~7 m/s | 76 km/h | Twitchy rotary: whips round to the right, slower to the left, snap-spins if you're careless. |
+| **SPAD XIII** (France) | 217 km/h | ~9 m/s | 89 km/h | Fast, tough and heavy. Dive, shoot, climb away; it turns wider and lands fast. Mild torque. |
+| **Fokker Dr.I** (Germany) | 179 km/h | ~7.5 m/s | 75 km/h | The triplane: slowest of the three, but the best turner overall (only the Camel's right-hand turn is quicker), a gentle stall and a strong climb. |
+
+You start in the Camel against a SPAD. Enemies always wear their own colours: a dark blue-grey SPAD,
+a red Camel with black-and-white markings, a red Fokker.
+
 ## Fighting
 
-On the Flat map an enemy Camel (red, with black-and-white markings) comes at you head-on. Fire your twin
-Vickers with the left mouse button (or Space). The HUD shows:
+On the Flat map an enemy fighter (a SPAD unless you pick another) comes at you head-on. Fire your twin
+guns with the left mouse button (or Space). The HUD shows:
 
 - a red box around the enemy with its distance, or an arrow at the screen edge pointing to it;
 - a red diamond where to put your circle to hit it (aiming ahead for its speed and bullet drop);
@@ -66,7 +80,8 @@ On the Island map you start parked on a grass strip, engine idling, tail on the 
 
 1. **Throttle up** with Shift. The rotary's torque swings the nose left; the instructor holds it with rudder.
 2. **Keep the aim on the horizon**: the tail comes up as speed builds.
-3. **Raise the aim** above the horizon once you're fast enough (~55 mph) and the Camel lifts off.
+3. **Raise the aim** above the horizon once you're fast enough and it lifts off: ~55 mph in the Camel
+   or the Dr.I, ~62 mph in the heavier SPAD.
 
 To land, approach slowly with a little power (or a steeper glide at idle), aiming just short of the
 strip. The instructor flares in the last few metres. Touch down too hard (sink faster than the gear's
@@ -109,12 +124,15 @@ Key bindings live in `src/core/bindings.ts`.
 - `src/combat/`: guns and rounds (`Guns.ts`, `Bullets.ts`), damage zones (`HitBoxes.ts`, `Damage.ts`), the enemy's
   brain (`EnemyPilot.ts`, which flies through the same instructor you do), smoke and fire (`Effects.ts`) and
   `Battle.ts`, which runs the fight.
-- `src/aircraft/specs/`: one data file per aircraft. Copy one to add a new plane. You fly the
-  Sopwith Camel (`sopwithCamel.ts`); `prototypeFighter.ts` is a test aircraft with WEP and airbrakes.
+- `src/aircraft/specs/`: one data file per aircraft. Copy one to add a new plane, then list it in
+  `index.ts` (which also sets the default player and enemy). Flyable: `sopwithCamel.ts`, `spadXIII.ts`,
+  `fokkerDr1.ts`; `prototypeFighter.ts` is a test aircraft with WEP and airbrakes. Enemy colours are in
+  `src/aircraft/livery.ts`.
 - `src/aircraft/model/`: the **model contract** (named parts every 3D model must have), the validator, and the
   animator that moves propellers and control surfaces. See `docs/MODEL_CONTRACT.md`.
-- `src/aircraft/models/`: the 3D models: `sopwithCamel.ts`, and `placeholderFighter.ts`, the simplest
-  reference example of the contract. `parts.ts` has shared building blocks (lofted fuselages, wings, roundels).
+- `src/aircraft/models/`: the 3D models: `sopwithCamel.ts`, `spadXIII.ts`, `fokkerDr1.ts`, and
+  `placeholderFighter.ts`, the simplest reference example of the contract. `parts.ts` and `biplaneParts.ts`
+  have shared building blocks (lofted fuselages, wings, camouflage, roundels and crosses, cockpits).
   To have Gemini make one, use `docs/GEMINI_MODEL_PROMPT.md`.
 - `src/world/`: terrain, sky, clouds, water.
 - `src/ui/HUD.ts`: HUD overlay.

@@ -1,6 +1,6 @@
 import { type Scene, Vector3 } from 'three';
 import type { AircraftSpec } from '../aircraft/types';
-import { applyLivery, ENEMY_LIVERY } from '../aircraft/livery';
+import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import type { GroundProvider } from '../flight/FlightModel';
 import { BulletSystem } from './Bullets';
 import { Combatant } from './Combatant';
@@ -75,7 +75,7 @@ export class Battle {
   /** A new enemy ahead of the player (bearing in radians off the player's heading), coming at them. */
   spawnEnemy(bearing = (Math.random() - 0.5) * 2): Combatant {
     const c = new Combatant(this.enemySpec, 'enemy');
-    applyLivery(c.aircraft.model.root, ENEMY_LIVERY);
+    applyLivery(c.aircraft.model.root, ENEMY_LIVERIES[this.enemySpec.modelId] ?? {});
     const pfm = this.player.fm;
     pfm.forward(_fwd);
     const heading = Math.atan2(_fwd.x, -_fwd.z) + bearing;

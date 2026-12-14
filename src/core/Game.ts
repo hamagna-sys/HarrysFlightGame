@@ -3,7 +3,8 @@ import { fieldPoint } from '../world/Airfield';
 import { bindControlSettings } from '../ui/controlSettings';
 import { loadUnitSystem, saveUnitSystem, UNIT_SETS, type UnitSystem } from '../ui/units';
 import { Aircraft } from '../aircraft/Aircraft';
-import { DEFAULT_AIRCRAFT } from '../aircraft/specs';
+import { DEFAULT_AIRCRAFT, DEFAULT_ENEMY } from '../aircraft/specs';
+import type { AircraftSpec } from '../aircraft/types';
 import { CameraRig } from '../camera/CameraRig';
 import { Instructor } from '../flight/Instructor';
 import { HUD, type ScreenPoint } from '../ui/HUD';
@@ -36,6 +37,9 @@ export interface GameOptions {
   autoplay?: boolean;
   /** The map to fly on (defaults to the first one). */
   map?: MapDef;
+  /** The plane you fly, and the one you fight. */
+  aircraft?: AircraftSpec;
+  enemy?: AircraftSpec;
 }
 
 export class Game {
@@ -84,12 +88,13 @@ export class Game {
     overlay.addEventListener('click', () => this.input.requestLock());
 
     this.world = new World(this.scene, options.map ?? MAPS[0]);
-    this.player = new Aircraft(DEFAULT_AIRCRAFT);
+    const spec = options.aircraft ?? DEFAULT_AIRCRAFT;
+    this.player = new Aircraft(spec);
     this.player.fm.ground = this.world;
-    this.throttle = new ThrottleLever(!!DEFAULT_AIRCRAFT.wep, THROTTLE_RATE);
+    this.throttle = new ThrottleLever(!!spec.wep, THROTTLE_RATE);
     this.scene.add(this.player.model.root);
-    this.fighter = new Combatant(DEFAULT_AIRCRAFT, 'player', this.player);
-    this.battle = new Battle(this.scene, this.world, this.fighter, DEFAULT_AIRCRAFT, this.world.map.enemies, {
+    this.fighter = new Combatant(spec, 'player', this.player);
+    this.battle = new Battle(this.scene, this.world, this.fighter, options.enemy ?? DEFAULT_ENEMY, this.world.map.enemies, {
       onPlayerHit: () => (this.hitMarker = 1),
       onPlayerDamaged: () => (this.hurt = Math.min(1, this.hurt + 0.35)),
       onKill: () => (this.message = { text: 'ENEMY SHOT DOWN', time: 3 }),

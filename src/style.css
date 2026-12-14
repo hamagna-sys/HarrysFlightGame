@@ -267,6 +267,25 @@ body {
   background: #9fd8ff;
   border-color: #9fd8ff;
 }
+.pick-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.pick-row.enemy-row {
+  margin-bottom: 18px;
+}
+.pick-row.hidden {
+  display: none;
+}
+.pick-label {
+  width: 80px;
+  text-align: right;
+  color: #9fb6c9;
+  font-size: 13px;
+}
 .map-blurb {
   margin: 8px 0 14px;
   color: #9fb6c9;

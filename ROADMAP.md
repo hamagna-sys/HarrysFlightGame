@@ -20,6 +20,9 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Two more planes, the SPAD XIII and the Fokker Dr.I triplane, each with its own model, flight
+  figures from the real aircraft, and enemy colours. Pick your plane and your enemy on the start screen
+  (the default enemy is now a SPAD).
 - Camel quirks: quicker turns to the right than the left, and a snap spin in slow, hard right turns
   (SPIN warning on the HUD; cutting the throttle helps it unwind). The AI pilots get them too.
 - Camel model checked against a side-view drawing: wings and cockpit moved forward over the cowling

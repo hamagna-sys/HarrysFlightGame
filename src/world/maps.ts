@@ -34,7 +34,7 @@ export const MAPS: readonly MapDef[] = [
   {
     id: 'flat',
     name: 'Flat',
-    blurb: 'Open, level farmland and an enemy Camel. You start in the air at 1,000 ft, doing 100 mph.',
+    blurb: 'Open, level farmland and an enemy fighter. You start in the air at 1,000 ft, doing 100 mph.',
     terrain: 'flat',
     airfields: [],
     spawn: { kind: 'air', x: 0, z: 4000, altitude: 1000 * FT, speed: 100 * MPH, heading: 0 },

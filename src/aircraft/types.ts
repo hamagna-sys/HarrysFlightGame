@@ -8,6 +8,8 @@
 export interface AircraftSpec {
   id: string;
   name: string;
+  /** Short name for buttons, e.g. "Camel". Defaults to name. */
+  shortName?: string;
   description: string;
 
   // --- Mass & wing ---

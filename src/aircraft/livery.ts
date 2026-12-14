@@ -3,12 +3,32 @@ import { BufferAttribute, Color, Material, Mesh, MeshStandardMaterial, Object3D 
 /** Colour swaps, old hex -> new hex (sRGB). */
 export type Livery = Record<number, number>;
 
-/** Enemy colours for the Camel: dark red dope, pale blue undersides, black-and-white markings. */
-export const ENEMY_LIVERY: Livery = {
-  0x57553a: 0x6e1d18, // khaki-green -> dark red
-  0xd8ccaa: 0xa9bccb, // linen -> pale blue
-  0x1f3784: 0x141414, // roundel blue -> black
-  0xb3242a: 0x141414, // roundel red -> black
+/**
+ * Enemy colours, by model id, so an enemy never looks like your own plane even when it's
+ * the same type. Keys must match the model's colours exactly.
+ */
+export const ENEMY_LIVERIES: Record<string, Livery> = {
+  // Camel: dark red dope, pale blue undersides, black-and-white markings.
+  'sopwith-camel': {
+    0x57553a: 0x6e1d18, // khaki-green -> dark red
+    0xd8ccaa: 0xa9bccb, // linen -> pale blue
+    0x1f3784: 0x141414, // roundel blue -> black
+    0xb3242a: 0x141414, // roundel red -> black
+  },
+  // SPAD: dark grey-blue camouflage, black-and-white cocardes.
+  'spad-xiii': {
+    0x6f6440: 0x34404f, // brown -> slate
+    0x4f5733: 0x262f3a, // green -> dark slate
+    0xcfc4a2: 0x9aa4ab, // buff underside -> grey
+    0x1f3a8a: 0x141414, // cocarde blue -> black
+    0xb42a2a: 0x141414, // cocarde red -> black
+  },
+  // Fokker Dr.I: the famous all-red triplane look.
+  'fokker-dr1': {
+    0x5e6236: 0x9e1b17, // streaky olive -> red
+    0x4b4f2b: 0x86140f, // darker olive streaks -> darker red
+    0x9cb5c4: 0x9e1b17, // pale blue underside -> red
+  },
 };
 
 const _a = new Color();
