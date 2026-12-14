@@ -32,7 +32,7 @@ import type { AircraftSpec } from '../aircraft/types';
 import { createInputs } from '../flight/FlightModel';
 import { checkModel } from './checks';
 import { type CustomPlane, deleteCustomPlane, loadCustomPlanes, saveCustomPlane } from './customPlanes';
-import { compileModel, type GeminiData, parseAnswer, slugify } from './geminiImport';
+import { compileModel, extractPrompt, type GeminiData, parseAnswer, slugify } from './geminiImport';
 import { autoBase, BASE_PLANES, buildSpec, climbRateOf, stallSpeedOf, topSpeedOf } from './specFromData';
 
 /**
@@ -382,8 +382,7 @@ for (const b of BASE_PLANES) {
 
 /** The prompt text from docs/GEMINI_MODEL_PROMPT.md (the ```text block), for the chosen plane. */
 function promptFor(plane: string): string {
-  const m = /```text\n([\s\S]*?)```/.exec(promptDoc);
-  return (m ? m[1] : promptDoc).replaceAll('<AIRCRAFT>', plane || 'the aircraft I name next');
+  return extractPrompt(promptDoc).replaceAll('<AIRCRAFT>', plane || 'the aircraft I name next');
 }
 
 async function copyPrompt() {

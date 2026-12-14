@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import promptDoc from '../docs/GEMINI_MODEL_PROMPT.md?raw';
 import { bindAircraftModel } from '../src/aircraft/model/bindModel';
 import { MODELS } from '../src/aircraft/models';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
 import { spadXIII } from '../src/aircraft/specs/spadXIII';
-import { compileModel, parseAnswer, slugify } from '../src/lab/geminiImport';
+import { compileModel, extractPrompt, parseAnswer, slugify } from '../src/lab/geminiImport';
 import { buildSpec, climbRateOf, measure, shortName, stallSpeedOf, topSpeedOf } from '../src/lab/specFromData';
 import { GEMINI_ANSWER } from './fixtures/geminiAnswer';
 
@@ -114,5 +115,15 @@ describe('building a flight spec from the data', () => {
     expect(s.mass).toBeGreaterThan(0);
     expect(Number.isFinite(s.cd0)).toBe(true);
     expect(n.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Gemini prompt', () => {
+  it('copies the whole prompt, not just the part before the first code fence', () => {
+    const prompt = extractPrompt(promptDoc);
+    expect(prompt).toContain('```typescript');
+    expect(prompt).toContain('"sources"');
+    expect(prompt.trimEnd().endsWith('}')).toBe(true);
+    expect(prompt.length).toBeGreaterThan(3000);
   });
 });

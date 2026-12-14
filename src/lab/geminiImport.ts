@@ -149,3 +149,12 @@ export function slugify(name: string): string {
       .slice(0, 40) || 'plane'
   );
 }
+
+/**
+ * The prompt inside the ```text block of docs/GEMINI_MODEL_PROMPT.md. The prompt itself
+ * mentions ```typescript and ```json, so the block ends only at a fence on a line of its own.
+ */
+export function extractPrompt(doc: string): string {
+  const m = /^```text\r?\n([\s\S]*?)^```[ \t]*$/m.exec(doc);
+  return m ? m[1].trimEnd() + '\n' : doc;
+}
