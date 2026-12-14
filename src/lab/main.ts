@@ -482,7 +482,9 @@ ui.download.addEventListener('click', () => {
   if (!current || !currentSpec) return;
   const text =
     `# ${currentSpec.name}: a Model Lab plane for Harry's Flight Game\n\n` +
-    `## Gemini's answer\n\n${current.answer.includes('```') ? current.answer : '```typescript\n' + current.code + '\n```'}\n\n` +
+    // Always both blocks, even when the answer was pasted without its ``` fences.
+    `## Gemini's answer\n\n\`\`\`typescript\n${current.code.trim()}\n\`\`\`\n\n` +
+    (current.data ? `## Gemini's data\n\n\`\`\`json\n${JSON.stringify(current.data, null, 2)}\n\`\`\`\n\n` : '') +
     `## Flight model worked out by the Model Lab\n\n\`\`\`json\n${JSON.stringify(currentSpec, null, 2)}\n\`\`\`\n`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
