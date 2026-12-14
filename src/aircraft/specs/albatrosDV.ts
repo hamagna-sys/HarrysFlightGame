@@ -18,6 +18,9 @@ export const albatrosDV: AircraftSpec = {
   name: 'Albatros D.V',
   shortName: 'Albatros D.V',
   description: 'German biplane fighter with a 180 hp Mercedes and shark-like plywood body. Steady and sleek, but watch your speed in a steep dive.',
+  year: 1917,
+  era: 'WW1',
+  planeType: 'Biplane',
 
   mass: 937,
   wingArea: 21.2,

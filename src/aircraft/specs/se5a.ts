@@ -18,6 +18,9 @@ export const se5a: AircraftSpec = {
   name: 'Royal Aircraft Factory SE5a',
   shortName: 'SE5a',
   description: 'British biplane fighter with a 200 hp Hispano-Suiza V8. Fast, rock-steady gun platform and strong diver; Vickers plus a Lewis on the top wing.',
+  year: 1917,
+  era: 'WW1',
+  planeType: 'Biplane',
 
   mass: 886,
   wingArea: 22.67,

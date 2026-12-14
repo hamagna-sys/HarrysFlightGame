@@ -315,11 +315,67 @@ body {
   color: #b4c8d8;
 }
 
+.plane-sort {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+}
+.sort-label {
+  font-size: 11px;
+  color: #7e9db3;
+  margin-right: 4px;
+}
+.overlay-card .plane-sort button {
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #9bb8cc;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.overlay-card .plane-sort button:hover {
+  color: #e2eff8;
+  background: rgba(255, 255, 255, 0.11);
+}
+.overlay-card .plane-sort button.active {
+  color: #091722;
+  background: #c8ffd0;
+  border-color: #c8ffd0;
+}
+
 .maps {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
   cursor: default;
+}
+.maps.grouped {
+  flex-direction: column;
+  gap: 6px;
+}
+.plane-group {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  align-items: baseline;
+  gap: 8px;
+}
+.plane-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #84a5bc;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+.plane-group-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .overlay-card .maps button {
   padding: 7px 13px;

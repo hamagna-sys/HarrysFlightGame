@@ -19,6 +19,9 @@ export const fokkerDr1: AircraftSpec = {
   name: 'Fokker Dr.I',
   shortName: 'Fokker Dr.I',
   description: 'German triplane with a 110 hp rotary. Slow, but climbs and turns like nothing else.',
+  year: 1917,
+  era: 'WW1',
+  planeType: 'Triplane',
 
   mass: 586,
   wingArea: 18.7,

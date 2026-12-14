@@ -1,5 +1,90 @@
 import { allAircraft, isCustomAircraft, type PlaneRole, planeParam, savePlane } from '../aircraft/specs';
-import type { AircraftSpec } from '../aircraft/types';
+import type { AircraftEra, AircraftPlaneType, AircraftSpec } from '../aircraft/types';
+
+export type PlaneSortMode = 'default' | 'era' | 'type';
+
+const SORT_KEY = 'hfg.planeSort';
+const ERA_ORDER: AircraftEra[] = ['WW1', 'Interwar', 'WW2', 'Cold War', 'Modern'];
+const TYPE_ORDER: AircraftPlaneType[] = ['Monoplane', 'Sesquiplane', 'Biplane', 'Triplane', 'Two-seater', 'Seaplane', 'Bomber'];
+
+function loadSortMode(): PlaneSortMode {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    if (v === 'era' || v === 'type' || v === 'default') return v;
+  } catch {
+    // Storage unavailable.
+  }
+  return 'default';
+}
+
+function saveSortMode(mode: PlaneSortMode): void {
+  try {
+    localStorage.setItem(SORT_KEY, mode);
+  } catch {
+    // Storage unavailable.
+  }
+}
+
+function eraOf(spec: AircraftSpec): AircraftEra {
+  if (spec.era) return spec.era;
+  if (!spec.year) return 'WW1';
+  if (spec.year <= 1918) return 'WW1';
+  if (spec.year <= 1938) return 'Interwar';
+  if (spec.year <= 1945) return 'WW2';
+  if (spec.year <= 1991) return 'Cold War';
+  return 'Modern';
+}
+
+function typeOf(spec: AircraftSpec): AircraftPlaneType {
+  return spec.planeType ?? 'Biplane';
+}
+
+/** Group and sort aircraft according to the chosen sort mode. */
+export function groupAircraft(list: readonly AircraftSpec[], mode: PlaneSortMode): { heading?: string; planes: AircraftSpec[] }[] {
+  if (mode === 'default') return [{ planes: [...list] }];
+
+  if (mode === 'era') {
+    const eras = new Set(list.map(eraOf));
+    const singleEra = eras.size === 1;
+    const sorted = [...list].sort((a, b) => {
+      const ea = ERA_ORDER.indexOf(eraOf(a));
+      const eb = ERA_ORDER.indexOf(eraOf(b));
+      if (ea !== eb) return ea - eb;
+      const ya = a.year ?? 9999;
+      const yb = b.year ?? 9999;
+      if (ya !== yb) return ya - yb;
+      return (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name);
+    });
+    const groups = new Map<string, AircraftSpec[]>();
+    for (const spec of sorted) {
+      const e = eraOf(spec);
+      const key = singleEra && spec.year ? `${e} · ${spec.year}` : e;
+      const bucket = groups.get(key) ?? [];
+      bucket.push(spec);
+      groups.set(key, bucket);
+    }
+    return [...groups.entries()].map(([heading, planes]) => ({ heading, planes }));
+  }
+
+  // mode === 'type'
+  const sorted = [...list].sort((a, b) => {
+    const ta = TYPE_ORDER.indexOf(typeOf(a));
+    const tb = TYPE_ORDER.indexOf(typeOf(b));
+    if (ta !== tb) return ta - tb;
+    const ya = a.year ?? 9999;
+    const yb = b.year ?? 9999;
+    if (ya !== yb) return ya - yb;
+    return (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name);
+  });
+  const groups = new Map<string, AircraftSpec[]>();
+  for (const spec of sorted) {
+    const key = typeOf(spec);
+    const bucket = groups.get(key) ?? [];
+    bucket.push(spec);
+    groups.set(key, bucket);
+  }
+  return [...groups.entries()].map(([heading, planes]) => ({ heading, planes }));
+}
 
 /**
  * Plane buttons on the start screen: one row for the plane you fly, one for the enemy
@@ -11,10 +96,49 @@ export function bindPlanePicker(overlay: HTMLElement, player: AircraftSpec, enem
   const blurb = overlay.querySelector<HTMLElement>('.plane-blurb');
   if (blurb) blurb.textContent = player.description;
   renderStats(overlay.querySelector<HTMLElement>('.plane-stats'), player, hasEnemies ? enemy : null);
-  row(overlay.querySelector<HTMLElement>('.planes'), 'player', player);
+
+  const playerRoot = overlay.querySelector<HTMLElement>('.planes');
+  const enemyRoot = overlay.querySelector<HTMLElement>('.enemies');
   const enemyRow = overlay.querySelector<HTMLElement>('.enemy-row');
   enemyRow?.classList.toggle('hidden', !hasEnemies);
-  row(overlay.querySelector<HTMLElement>('.enemies'), 'enemy', enemy);
+  playerRoot?.addEventListener('click', (e) => e.stopPropagation());
+  enemyRoot?.addEventListener('click', (e) => e.stopPropagation());
+
+  let mode = loadSortMode();
+  const renderAll = () => {
+    renderRow(playerRoot, 'player', player, mode);
+    renderRow(enemyRoot, 'enemy', enemy, mode);
+  };
+  renderAll();
+
+  const sortRoot = overlay.querySelector<HTMLElement>('.plane-sort');
+  if (sortRoot) {
+    const label = document.createElement('span');
+    label.className = 'sort-label';
+    label.textContent = 'Sort';
+    sortRoot.appendChild(label);
+    const options: [PlaneSortMode, string][] = [
+      ['default', 'Default'],
+      ['era', 'Era'],
+      ['type', 'Type'],
+    ];
+    const buttons: HTMLButtonElement[] = [];
+    for (const [m, text] of options) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.classList.toggle('active', m === mode);
+      b.addEventListener('click', () => {
+        if (mode === m) return;
+        mode = m;
+        saveSortMode(mode);
+        buttons.forEach((btn, idx) => btn.classList.toggle('active', options[idx][0] === mode));
+        renderAll();
+      });
+      buttons.push(b);
+      sortRoot.appendChild(b);
+    }
+  }
 }
 
 interface PlaneMetrics {
@@ -98,6 +222,8 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
   const meta = document.createElement('div');
   meta.className = 'stat-meta';
   const tags: [string, string][] = [];
+  if (spec.year) tags.push([eraOf(spec), String(spec.year)]);
+  if (spec.planeType) tags.push(['Type', spec.planeType]);
   if (Number.isFinite(m.hp) && m.hp > 0) tags.push(['Engine', `${m.hp} hp ${m.engineKind}`]);
   if (Number.isFinite(m.mass) && m.mass > 0) tags.push(['Weight', `${Math.round(m.mass)} kg`]);
   if (Number.isFinite(m.stallKmh) && m.stallKmh > 0) tags.push(['Stall', `${Math.round(m.stallKmh)} km/h`]);
@@ -182,23 +308,44 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
   root.replaceChildren(meta, bars);
 }
 
-function row(root: HTMLElement | null, role: PlaneRole, current: AircraftSpec): void {
+function renderRow(root: HTMLElement | null, role: PlaneRole, current: AircraftSpec, mode: PlaneSortMode): void {
   if (!root) return;
-  root.addEventListener('click', (e) => e.stopPropagation()); // don't start flying
-  for (const spec of allAircraft()) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = spec.shortName ?? spec.name;
-    b.title = spec.description;
-    if (isCustomAircraft(spec)) b.classList.add('custom'); // made in the Model Lab
-    b.classList.toggle('selected', spec.id === current.id);
-    b.addEventListener('click', () => {
-      if (spec.id === current.id) return;
-      savePlane(role, spec.id);
-      const url = new URL(window.location.href);
-      url.searchParams.delete(planeParam(role));
-      window.location.href = url.toString();
-    });
-    root.appendChild(b);
+  const groups = groupAircraft(allAircraft(), mode);
+  root.classList.toggle('grouped', mode !== 'default');
+  const nodes: HTMLElement[] = [];
+
+  for (const g of groups) {
+    const makeBtn = (spec: AircraftSpec) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = spec.shortName ?? spec.name;
+      b.title = spec.description;
+      if (isCustomAircraft(spec)) b.classList.add('custom');
+      b.classList.toggle('selected', spec.id === current.id);
+      b.addEventListener('click', () => {
+        if (spec.id === current.id) return;
+        savePlane(role, spec.id);
+        const url = new URL(window.location.href);
+        url.searchParams.delete(planeParam(role));
+        window.location.href = url.toString();
+      });
+      return b;
+    };
+
+    if (!g.heading) {
+      for (const spec of g.planes) nodes.push(makeBtn(spec));
+    } else {
+      const wrap = document.createElement('div');
+      wrap.className = 'plane-group';
+      const head = document.createElement('span');
+      head.className = 'plane-group-label';
+      head.textContent = g.heading;
+      const list = document.createElement('div');
+      list.className = 'plane-group-list';
+      for (const spec of g.planes) list.appendChild(makeBtn(spec));
+      wrap.append(head, list);
+      nodes.push(wrap);
+    }
   }
+  root.replaceChildren(...nodes);
 }

@@ -17,6 +17,9 @@ export const fokkerDVIII: AircraftSpec = {
   name: 'Fokker D.VIII',
   shortName: 'Fokker D.VIII',
   description: 'German 1918 "Flying Razor" parasol monoplane with a 110 hp rotary. Clean, fast, climbs hard and rolls crisply.',
+  year: 1918,
+  era: 'WW1',
+  planeType: 'Monoplane',
 
   mass: 605,
   wingArea: 10.7,

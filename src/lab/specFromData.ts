@@ -101,6 +101,15 @@ export function buildSpec(opts: {
     name: opts.name,
     shortName: shortName(opts.name),
     description: describePlane(data, base.id),
+    year: data.year,
+    era: data.year
+      ? data.year <= 1918 ? 'WW1' : data.year <= 1938 ? 'Interwar' : data.year <= 1945 ? 'WW2' : data.year <= 1991 ? 'Cold War' : 'Modern'
+      : base.era,
+    planeType: /bomber/i.test(data.role ?? '')
+      ? 'Bomber'
+      : /seaplane|float|flying boat/i.test(data.role ?? '')
+        ? 'Seaplane'
+        : data.wings === 1 ? 'Monoplane' : data.wings === 3 ? 'Triplane' : data.wings === 2 ? 'Biplane' : base.planeType,
     modelId: `custom:${opts.id}`,
     mass,
     wingArea,

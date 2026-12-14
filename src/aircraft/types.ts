@@ -5,12 +5,28 @@
  * To add a new aircraft, copy a file in ./specs, change the numbers,
  * and register it in ./specs/index.ts.
  */
+export type AircraftEra = 'WW1' | 'Interwar' | 'WW2' | 'Cold War' | 'Modern';
+export type AircraftPlaneType =
+  | 'Monoplane'
+  | 'Sesquiplane'
+  | 'Biplane'
+  | 'Triplane'
+  | 'Two-seater'
+  | 'Seaplane'
+  | 'Bomber';
+
 export interface AircraftSpec {
   id: string;
   name: string;
   /** Short name for buttons, e.g. "Camel". Defaults to name. */
   shortName?: string;
   description: string;
+  /** Service entry year (e.g. 1917), used for Era / Year sorting on the start screen. */
+  year?: number;
+  /** Historical era; inferred from `year` if omitted. */
+  era?: AircraftEra;
+  /** Airframe type (Monoplane, Biplane, Triplane, Sesquiplane, etc.), used for sorting. */
+  planeType?: AircraftPlaneType;
 
   // --- Mass & wing ---
   /** Loaded mass in kg. */

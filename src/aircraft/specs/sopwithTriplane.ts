@@ -17,6 +17,9 @@ export const sopwithTriplane: AircraftSpec = {
   name: 'Sopwith Triplane',
   shortName: 'Sopwith Triplane',
   description: 'British triplane with a 130 hp Clerget rotary and one Vickers gun. Faster than the Dr.I, climbs like a rocket, and a joy to turn.',
+  year: 1917,
+  era: 'WW1',
+  planeType: 'Triplane',
 
   mass: 642,
   wingArea: 21.46,
