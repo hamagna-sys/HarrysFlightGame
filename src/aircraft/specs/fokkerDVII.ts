@@ -20,7 +20,7 @@ export const fokkerDVII: AircraftSpec = {
   id: 'fokker-dvii',
   name: 'Fokker D.VII',
   shortName: 'Fokker D.VII',
-  description: 'German biplane with a 180 hp Mercedes. Easy to fly, and it keeps flying where others stall.',
+  description: 'German biplane fighter with a 180 hp Mercedes. Steady, easy to fly and turns well both ways; it hangs on its propeller where others drop a wing.',
 
   mass: 906,
   wingArea: 20.5,

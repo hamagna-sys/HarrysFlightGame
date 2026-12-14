@@ -5,7 +5,7 @@ import { MODELS } from '../src/aircraft/models';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
 import { spadXIII } from '../src/aircraft/specs/spadXIII';
 import { compileModel, extractPrompt, parseAnswer, slugify } from '../src/lab/geminiImport';
-import { buildSpec, climbRateOf, measure, shortName, stallSpeedOf, topSpeedOf } from '../src/lab/specFromData';
+import { buildSpec, climbRateOf, describePlane, measure, shortName, stallSpeedOf, topSpeedOf } from '../src/lab/specFromData';
 import { GEMINI_ANSWER } from './fixtures/geminiAnswer';
 
 describe('reading a Gemini answer', () => {
@@ -70,6 +70,13 @@ describe('building a flight spec from the data', () => {
   const answer = parseAnswer(GEMINI_ANSWER);
   const { model } = bindAircraftModel(compileModel(answer.code!)());
   const { spec, notes } = buildSpec({ data: answer.data, model, id: 'custom-se5a', name: 'S.E.5a', calibrate: true });
+
+  it('describes what the plane is like, not where it was made', () => {
+    expect(spec.description).not.toMatch(/Lab/);
+    expect(spec.description).toMatch(/^British biplane fighter/);
+    expect(spec.description).toMatch(/hp/);
+    expect(spec.description).toMatch(/km\/h top speed/);
+  });
 
   it('uses the real figures', () => {
     expect(spec.mass).toBe(880);
@@ -146,4 +153,30 @@ describe('answers pasted without ``` fences', () => {
       expect(() => compileModel(p.code!)()).not.toThrow();
     });
   }
+});
+
+describe('plane descriptions', () => {
+  const dvii = {
+    country: 'Germany', year: 1918, role: 'Fighter', wings: 2, engines: 1, engineType: 'Inline',
+    enginePowerPerEngine_kW: 134, topSpeed_kmh: 200, climbRate_ms: 3.9, stallSpeed_kmh: 85,
+  };
+
+  it('says what it is and how it flies', () => {
+    expect(describePlane(dvii, 'spad-xiii')).toBe(
+      'German biplane fighter (1918) with a 180 hp inline engine. Steady and slow to climb: 200 km/h top speed, 3.9 m/s climb.',
+    );
+    expect(describePlane({ ...dvii, engineType: 'Rotary', wings: 3, topSpeed_kmh: 165, stallSpeed_kmh: 70 }, 'fokker-dr1')).toMatch(
+      /^German triplane fighter \(1918\) with a 180 hp rotary engine\. Nimble, slow, slow to climb and gentle at low speed/,
+    );
+  });
+
+  it('keeps engine codes in capitals', () => {
+    expect(describePlane({ ...dvii, engineType: 'Inline v8' }, 'spad-xiii')).toMatch(/180 hp inline V8 engine/);
+    expect(describePlane({ ...dvii, engineType: 'BMW inline' }, 'spad-xiii')).toMatch(/180 hp BMW inline engine/);
+  });
+
+  it('copes with missing figures', () => {
+    expect(describePlane({}, 'prototype-fighter')).toBe('Plane.');
+    expect(describePlane({ country: 'Ruritania', topSpeed_kmh: 190 }, 'x')).toBe('Plane from Ruritania. 190 km/h top speed.');
+  });
 });

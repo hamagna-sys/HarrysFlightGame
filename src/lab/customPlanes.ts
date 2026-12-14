@@ -2,6 +2,7 @@ import { registerCustomAircraft } from '../aircraft/specs';
 import { MODELS } from '../aircraft/models';
 import type { AircraftSpec } from '../aircraft/types';
 import { compileModel, type GeminiData } from './geminiImport';
+import { autoBase, describePlane } from './specFromData';
 
 /**
  * Planes made in the Model Lab, saved in this browser (localStorage), so the game can fly them.
@@ -55,10 +56,17 @@ export function registerCustomPlanes(): string[] {
   for (const plane of loadCustomPlanes()) {
     try {
       MODELS[plane.spec.modelId] = compileModel(plane.code);
-      registerCustomAircraft(plane.spec);
+      registerCustomAircraft(withDescription(plane));
     } catch (e) {
       problems.push(`${plane.name}: ${(e as Error).message}`);
     }
   }
   return problems;
+}
+
+/** Planes saved before descriptions described the plane said only "Made in the Model Lab.": describe them now. */
+function withDescription(plane: CustomPlane): AircraftSpec {
+  if (!plane.data || !/Made in the Model Lab\.$/.test(plane.spec.description)) return plane.spec;
+  const baseId = plane.base === 'auto' ? autoBase(plane.data).id : plane.base;
+  return { ...plane.spec, description: describePlane(plane.data, baseId) };
 }

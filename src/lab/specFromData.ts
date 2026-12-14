@@ -100,7 +100,7 @@ export function buildSpec(opts: {
     id: opts.id,
     name: opts.name,
     shortName: shortName(opts.name),
-    description: describe(data, opts.name),
+    description: describePlane(data, base.id),
     modelId: `custom:${opts.id}`,
     mass,
     wingArea,
@@ -159,9 +159,71 @@ export function shortName(name: string): string {
   return words.join(' ');
 }
 
-function describe(data: GeminiData, name: string): string {
-  const bits = [data.country, data.year ? String(data.year) : '', data.role].filter(Boolean).join(', ');
-  return `${name}${bits ? ` (${bits})` : ''}. Made in the Model Lab.`;
+const NATIONALITY: Record<string, string> = {
+  germany: 'German', 'united kingdom': 'British', uk: 'British', britain: 'British', 'great britain': 'British',
+  england: 'British', france: 'French', italy: 'Italian', 'united states': 'American', usa: 'American',
+  austria: 'Austrian', 'austria-hungary': 'Austro-Hungarian', russia: 'Russian', belgium: 'Belgian',
+  netherlands: 'Dutch', japan: 'Japanese', 'soviet union': 'Soviet', ussr: 'Soviet',
+};
+
+/** How each base plane's handling feels, for the description. */
+const FEEL: Record<string, string> = {
+  'sopwith-camel': 'twitchy, with strong engine torque',
+  'spad-xiii': 'steady',
+  'fokker-dr1': 'nimble',
+};
+
+/**
+ * A short description of what the plane is like, for the start screen: what it is, then how it flies,
+ * from the real figures ("German biplane fighter (1918) with a 180 hp inline engine. Steady and quick...").
+ */
+export function describePlane(data: GeminiData, baseId: string): string {
+  const country = (data.country ?? '').trim();
+  const nationality = NATIONALITY[country.toLowerCase()] ?? '';
+  const wings = ({ 1: 'monoplane', 2: 'biplane', 3: 'triplane' } as Record<number, string>)[data.wings ?? 0] ?? '';
+  const role = (data.role ?? '').trim().toLowerCase().split(/[,;/(]/)[0].trim();
+  let what = [nationality, wings, role].filter(Boolean).join(' ') || 'Plane';
+  what = what[0].toUpperCase() + what.slice(1);
+  if (!nationality && country) what += ` from ${country}`;
+  if (data.year) what += ` (${data.year})`;
+  const engines = positive(data.engines) ? data.engines : 1;
+  // Lower-case ordinary words ("Inline" -> "inline") but keep codes like V8 or BMW.
+  const engineType = (data.engineType ?? '')
+    .trim()
+    .split(/\s+/)
+    .map((w) => (/\d/.test(w) ? w.toUpperCase() : /^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase()))
+    .join(' ');
+  if (positive(data.jetThrustPerEngine_kN)) what += ` with ${engines > 1 ? `${engines} jets` : 'a jet engine'}`;
+  else if (positive(data.enginePowerPerEngine_kW)) {
+    const hp = Math.round((data.enginePowerPerEngine_kW * 1.341) / 5) * 5;
+    const engine = engineType && !/engine/i.test(engineType) ? `${engineType} engine` : engineType || 'engine';
+    what += engines > 1 ? ` with ${engines} ${hp} hp ${engine}s` : ` with a ${hp} hp ${engine}`;
+  }
+
+  // How it flies, compared with the other WW1 fighters in the game.
+  const top = data.topSpeed_kmh ?? 0;
+  const climb = data.climbRate_ms ?? 0;
+  const stall = data.stallSpeed_kmh ?? 0;
+  const traits: string[] = [];
+  if (FEEL[baseId]) traits.push(FEEL[baseId]);
+  if (top > 0 && top < 300) {
+    if (top >= 210) traits.push('fast');
+    else if (top <= 175) traits.push('slow');
+  }
+  if (climb >= 8) traits.push('climbs hard');
+  else if (climb > 0 && climb <= 4.5) traits.push('slow to climb');
+  if (stall > 0 && stall <= 75) traits.push('gentle at low speed');
+  else if (stall >= 95) traits.push('lands fast');
+  const figures = [top > 0 ? `${Math.round(top)} km/h top speed` : '', climb > 0 ? `${climb.toFixed(1).replace(/\.0$/, '')} m/s climb` : '']
+    .filter(Boolean)
+    .join(', ');
+  let how = '';
+  if (traits.length) {
+    const list = traits.length > 1 ? `${traits.slice(0, -1).join(', ')} and ${traits[traits.length - 1]}` : traits[0];
+    how = list[0].toUpperCase() + list.slice(1);
+    if (figures) how += `: ${figures}`;
+  } else if (figures) how = figures[0].toUpperCase() + figures.slice(1);
+  return `${what}.${how ? ` ${how}.` : ''}`;
 }
 
 /** One gun spec for all the guns, weighted by how many of each there are. */
