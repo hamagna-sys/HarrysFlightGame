@@ -103,16 +103,16 @@ export class World implements GroundProvider {
     if (this.map.terrain === 'somme') return SOMME_GERMAN_BALLOON_SITES;
     if (this.map.terrain === 'flat') {
       return [
-        { x: -1600, z: 600, agl: 360, name: 'West Balloon' },
+        { x: -1600, z: 400, agl: 360, name: 'West Balloon' },
         { x: 0, z: -200, agl: 400, name: 'Centre Balloon' },
-        { x: 1600, z: 500, agl: 380, name: 'East Balloon' },
+        { x: 1600, z: 400, agl: 380, name: 'East Balloon' },
       ];
     }
-    // Island: 3 dry sites across the hills away from the home strip.
+    // Island: 3 dry sites spaced ~2.2 km apart across the central valley & ridges.
     return [
-      { x: -1800, z: -1500, agl: 360, name: 'West Ridge Balloon' },
-      { x: 1200, z: -2200, agl: 390, name: 'North Valley Balloon' },
-      { x: 2400, z: 600, agl: 370, name: 'East Ridge Balloon' },
+      { x: -1600, z: -900, agl: 360, name: 'West Ridge Balloon' },
+      { x: 300, z: -1500, agl: 390, name: 'North Valley Balloon' },
+      { x: 1800, z: -200, agl: 370, name: 'East Ridge Balloon' },
     ];
   }
 

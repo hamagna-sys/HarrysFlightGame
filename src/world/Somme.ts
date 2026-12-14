@@ -324,11 +324,11 @@ function offsetPolyline(poly: readonly [number, number][], offset: number, zigAm
   return out;
 }
 
-/** The 3 German Drachen observation balloon sites behind the Spring 1916 Somme front. */
+/** The 3 German Drachen observation balloon sites behind the central Spring 1916 Somme front. */
 export const SOMME_GERMAN_BALLOON_SITES = [
-  { x: pt(50.078, 2.735)[0], z: pt(50.078, 2.735)[1], agl: 410, name: 'Miraumont Balloon' },
-  { x: pt(50.032, 2.775)[0], z: pt(50.032, 2.775)[1], agl: 430, name: 'High Wood Balloon' },
-  { x: pt(49.985, 2.860)[0], z: pt(49.985, 2.860)[1], agl: 395, name: 'Combles Balloon' },
+  { x: pt(50.056, 2.732)[0], z: pt(50.056, 2.732)[1], agl: 410, name: 'Thiepval Balloon' },
+  { x: pt(50.030, 2.752)[0], z: pt(50.030, 2.752)[1], agl: 430, name: 'Pozières Balloon' },
+  { x: pt(50.008, 2.775)[0], z: pt(50.008, 2.775)[1], agl: 395, name: 'Montauban Balloon' },
 ] as const;
 
 /**

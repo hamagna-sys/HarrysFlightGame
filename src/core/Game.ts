@@ -200,6 +200,18 @@ export class Game {
       heading = field.heading;
       this.player.fm.placeOnGround(start.x, start.z, heading);
       this.throttle.set(0);
+    } else if (this.mode.balloons > 0) {
+      // Air start for Balloon Busting: 2.1 km out on the Allied approach, lined up on the balloon line.
+      const sites = this.world.balloonSites();
+      const target = sites[Math.floor(sites.length / 2)] ?? sites[0];
+      // Approach from the west on Somme (Allied side), or from the south on Island/Flat.
+      heading = this.world.map.terrain === 'somme' ? Math.PI / 2 : 0;
+      const approachDist = 2100;
+      const sx = target.x - Math.sin(heading) * approachDist;
+      const sz = target.z + Math.cos(heading) * approachDist;
+      const sy = this.world.heightAt(sx, sz) + 520;
+      this.player.fm.reset(_tmp.set(sx, sy, sz), heading, this.player.spec.cruiseSpeed, AIR_START_THROTTLE);
+      this.throttle.set(AIR_START_THROTTLE);
     } else if (spawn.kind === 'air') {
       // In the air, flying level at cruise power.
       heading = spawn.heading;
