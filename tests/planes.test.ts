@@ -6,6 +6,9 @@ import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
 import { spadXIII } from '../src/aircraft/specs/spadXIII';
 import { fokkerDr1 } from '../src/aircraft/specs/fokkerDr1';
 import { fokkerDVII } from '../src/aircraft/specs/fokkerDVII';
+import { se5a } from '../src/aircraft/specs/se5a';
+import { albatrosDV } from '../src/aircraft/specs/albatrosDV';
+import { nieuport17 } from '../src/aircraft/specs/nieuport17';
 import { ENEMY_LIVERIES } from '../src/aircraft/livery';
 import { bindAircraftModel } from '../src/aircraft/model/bindModel';
 import { MODELS } from '../src/aircraft/models';
@@ -89,7 +92,9 @@ describe('plane line-up', () => {
   it('Camel for you, SPAD for the enemy by default', () => {
     expect(DEFAULT_AIRCRAFT.id).toBe('sopwith-camel');
     expect(DEFAULT_ENEMY.id).toBe('spad-xiii');
-    expect(AIRCRAFT.map((a) => a.id)).toEqual(['sopwith-camel', 'spad-xiii', 'fokker-dr1', 'fokker-dvii']);
+    expect(AIRCRAFT.map((a) => a.id)).toEqual([
+      'sopwith-camel', 'spad-xiii', 'fokker-dr1', 'fokker-dvii', 'se5a', 'albatros-dv', 'nieuport-17',
+    ]);
   });
 
   it('every plane has an enemy livery that actually changes its colours', () => {
@@ -117,6 +122,9 @@ describe.each([
   ['SPAD XIII', spadXIII, { span: 8.25, length: [6.0, 6.5], ailerons: 2 }],
   ['Fokker Dr.I', fokkerDr1, { span: 7.19, length: [5.5, 6.0], ailerons: 2 }],
   ['Fokker D.VII', fokkerDVII, { span: 8.9, length: [6.8, 7.1], ailerons: 2 }],
+  ['SE5a', se5a, { span: 8.11, length: [6.1, 6.6], ailerons: 4 }],
+  ['Albatros D.V', albatrosDV, { span: 9.04, length: [7.0, 7.6], ailerons: 2 }],
+  ['Nieuport 17', nieuport17, { span: 8.16, length: [5.5, 6.1], ailerons: 2 }],
 ] as const)('%s', (_name, spec, dims) => {
   it('has a complete, valid model', () => {
     const { model, report } = bindAircraftModel(MODELS[spec.modelId]());
@@ -217,5 +225,51 @@ describe('Fokker D.VII', () => {
     expect(dvii.maxBank).toBeLessThan(8);
     expect(dvii.nose).toBeGreaterThan(hangOnProp(spadXIII).nose + 8);
     for (const other of [sopwithCamel, spadXIII, fokkerDr1]) expect(dvii.maxBank).toBeLessThan(hangOnProp(other).maxBank);
+  });
+});
+
+describe('SE5a', () => {
+  it('matches the real top speed (~210-225 km/h): fast, right up with the SPAD', () => {
+    const kmh = topSpeed(se5a);
+    expect(kmh).toBeGreaterThan(205);
+    expect(kmh).toBeLessThan(228);
+  });
+  it('stalls slower than the SPAD', () => {
+    expect(stallSpeed(se5a)).toBeLessThan(stallSpeed(spadXIII));
+    expect(stallSpeed(se5a)).toBeGreaterThan(72);
+  });
+  it('climbs strongly (~6.5-9 m/s)', () => {
+    const rate = climbRate(se5a);
+    expect(rate).toBeGreaterThan(6.5);
+    expect(rate).toBeLessThan(9.5);
+  });
+});
+
+describe('Albatros D.V', () => {
+  it('matches the real top speed (~180-196 km/h)', () => {
+    const kmh = topSpeed(albatrosDV);
+    expect(kmh).toBeGreaterThan(178);
+    expect(kmh).toBeLessThan(200);
+  });
+  it('stalls between the Dr.I and the SPAD', () => {
+    expect(stallSpeed(albatrosDV)).toBeGreaterThan(stallSpeed(fokkerDr1));
+    expect(stallSpeed(albatrosDV)).toBeLessThan(stallSpeed(spadXIII) + 4);
+  });
+  it('has a lower dive limit than the SPAD and SE5a', () => {
+    expect(albatrosDV.overspeed!.vne).toBeLessThan(spadXIII.overspeed!.vne);
+    expect(albatrosDV.overspeed!.vne).toBeLessThan(se5a.overspeed!.vne);
+  });
+});
+
+describe('Nieuport 17', () => {
+  it('matches the real 1916 top speed (~168-182 km/h): slower than the Camel and SPAD', () => {
+    const kmh = topSpeed(nieuport17);
+    expect(kmh).toBeGreaterThan(165);
+    expect(kmh).toBeLessThan(185);
+    expect(kmh).toBeLessThan(topSpeed(spadXIII) - 25);
+  });
+  it('stalls gently and turns tighter than the SPAD both ways', () => {
+    expect(stallSpeed(nieuport17)).toBeLessThan(stallSpeed(spadXIII));
+    for (const side of [1, -1]) expect(halfTurn(nieuport17, side).time).toBeLessThan(halfTurn(spadXIII, side).time);
   });
 });

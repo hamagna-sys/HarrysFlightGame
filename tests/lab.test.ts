@@ -188,7 +188,7 @@ describe('pruning superseded Lab planes', () => {
     expect(isBuiltInPlaneName('Fokker D.VII (Gemini)')).toBe(true);
     expect(isBuiltInPlaneName('Fokker D7')).toBe(true);
     expect(isBuiltInPlaneName('Fokker D.VIII')).toBe(false);
-    expect(isBuiltInPlaneName('Albatros D.V')).toBe(false);
+    expect(isBuiltInPlaneName('Sopwith Pup')).toBe(false);
   });
 
   it('drops superseded Lab drafts from localStorage on load', () => {
@@ -204,10 +204,10 @@ describe('pruning superseded Lab planes', () => {
     try {
       store.set('hfg.custom', JSON.stringify([
         { id: 'custom-fokker-d-vii', name: 'Fokker D.VII' },
-        { id: 'custom-albatros-d-v', name: 'Albatros D.V' },
+        { id: 'custom-sopwith-pup', name: 'Sopwith Pup' },
       ]));
       const loaded = loadCustomPlanes();
-      expect(loaded.map((p) => p.name)).toEqual(['Albatros D.V']);
+      expect(loaded.map((p) => p.name)).toEqual(['Sopwith Pup']);
       expect(JSON.parse(store.get('hfg.custom')!)).toHaveLength(1);
     } finally {
       Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prev });

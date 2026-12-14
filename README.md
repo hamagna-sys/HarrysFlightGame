@@ -28,7 +28,7 @@ Maps live in `src/world/maps.ts`.
 ## Planes
 
 Pick your plane, and on the Flat map the enemy's, on the start screen (remembered between visits, or
-force them with `?plane=` / `?enemy=` and `sopwith-camel`, `spad-xiii`, `fokker-dr1` or `fokker-dvii`):
+force them with `?plane=` / `?enemy=` and `sopwith-camel`, `spad-xiii`, `fokker-dr1`, `fokker-dvii`, `se5a`, `albatros-dv` or `nieuport-17`):
 
 | Plane | Top speed | Best climb | Stalls at | What it's like |
 | --- | --- | --- | --- | --- |
@@ -36,9 +36,13 @@ force them with `?plane=` / `?enemy=` and `sopwith-camel`, `spad-xiii`, `fokker-
 | **SPAD XIII** (France) | 217 km/h | ~9 m/s | 89 km/h | Fast, tough and heavy. Dive, shoot, climb away; it turns wider and lands fast. Mild torque. |
 | **Fokker Dr.I** (Germany) | 179 km/h | ~7.5 m/s | 75 km/h | The triplane: the slowest, but the best turner overall (only the Camel's right-hand turn is quicker), a gentle stall and a strong climb. |
 | **Fokker D.VII** (Germany) | 194 km/h | ~7 m/s | 85 km/h | The easy one: steady, turns well both ways, and the gentlest stall of all. It can hang on its propeller with the nose high where the others drop a wing. |
+| **Royal Aircraft Factory SE5a** (UK) | ~218 km/h | ~7.5 m/s | ~80 km/h | Fast, rock-steady all-rounder and strong diver, with a nose Vickers plus an over-wing Lewis gun. |
+| **Albatros D.V** (Germany) | ~187 km/h | ~6 m/s | ~85 km/h | Sleek plywood fuselage and V-struts; steady aim and good speed, but watch your speed in a steep dive. |
+| **Nieuport 17** (France) | ~175 km/h | ~7 m/s | ~76 km/h | Featherweight 1916 sesquiplane with a rotary engine: nimble and quick to climb, tamer than the Camel. |
 
 You start in the Camel against a SPAD. Enemies always wear their own colours: a dark blue-grey SPAD,
-a red Camel with black-and-white markings, a red Fokker triplane, a yellow-and-dark-blue D.VII.
+a red Camel with black-and-white markings, a red Fokker triplane, a yellow-and-dark-blue D.VII,
+a slate-blue SE5a, a Prussian-blue-and-charcoal Albatros D.V, and a crimson Nieuport 17.
 
 ## Model Lab: make your own planes with Gemini
 

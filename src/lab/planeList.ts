@@ -40,10 +40,9 @@ export const PLANNED: PlannedPlane[] = [
   p('fighter', 'SPAD XIII', 'France', 1917, 'Fast, tough diver', ['spadxiii', 'spad13'], 'spad-xiii'),
   p('fighter', 'Fokker Dr.I', 'Germany', 1917, 'The Red Baron\'s triplane: climbs and turns', ['fokkerdri', 'fokkerdr1', 'dreidecker'], 'fokker-dr1'),
   p('fighter', 'Fokker D.VII', 'Germany', 1918, 'The best fighter of the war: easy to fly, gentle stall', ['fokkerdvii', 'fokkerd7'], 'fokker-dvii'),
-
-  p('next', 'Royal Aircraft Factory SE5a', 'Britain', 1917, 'Stable, fast all-rounder; Vickers plus a Lewis on the top wing', ['se5']),
-  p('next', 'Albatros D.V', 'Germany', 1917, 'Shark-like plywood body, colourful paint', ['albatrosdv', 'albatrosd5']),
-  p('next', 'Nieuport 17', 'France', 1916, 'Sesquiplane (small lower wing), Lewis on the top wing', ['nieuport17']),
+  p('fighter', 'Royal Aircraft Factory SE5a', 'Britain', 1917, 'Stable, fast all-rounder; Vickers plus a Lewis on the top wing', ['se5'], 'se5a'),
+  p('fighter', 'Albatros D.V', 'Germany', 1917, 'Shark-like plywood body, colourful paint', ['albatrosdv', 'albatrosd5'], 'albatros-dv'),
+  p('fighter', 'Nieuport 17', 'France', 1916, 'Sesquiplane (small lower wing), Lewis on the top wing', ['nieuport17'], 'nieuport-17'),
 
   p('fighter', 'Sopwith Pup', 'Britain', 1916, 'Gentle and nimble, one gun', ['pup']),
   p('fighter', 'Sopwith Triplane', 'Britain', 1917, 'The British triplane, before the Dr.I', ['sopwithtriplane']),

@@ -1,6 +1,9 @@
 import type { AircraftSpec } from '../types';
+import { albatrosDV } from './albatrosDV';
 import { fokkerDr1 } from './fokkerDr1';
 import { fokkerDVII } from './fokkerDVII';
+import { nieuport17 } from './nieuport17';
+import { se5a } from './se5a';
 import { sopwithCamel } from './sopwithCamel';
 import { spadXIII } from './spadXIII';
 
@@ -8,7 +11,9 @@ import { spadXIII } from './spadXIII';
  * All flyable aircraft, in start-screen order. Add new specs here.
  * (prototypeFighter.ts is kept out of this list: it's the test aircraft for WEP, airbrakes etc.)
  */
-export const AIRCRAFT: readonly AircraftSpec[] = [sopwithCamel, spadXIII, fokkerDr1, fokkerDVII];
+export const AIRCRAFT: readonly AircraftSpec[] = [
+  sopwithCamel, spadXIII, fokkerDr1, fokkerDVII, se5a, albatrosDV, nieuport17,
+];
 
 /** What you fly, and what you fight, until you pick something else. */
 export const DEFAULT_AIRCRAFT = sopwithCamel;

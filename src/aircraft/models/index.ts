@@ -1,7 +1,10 @@
 import type { AircraftModelFactory } from '../model/contract';
-import { createPlaceholderFighter } from './placeholderFighter';
+import { createAlbatrosDV } from './albatrosDV';
 import { createFokkerDr1 } from './fokkerDr1';
 import { createFokkerDVII } from './fokkerDVII';
+import { createNieuport17 } from './nieuport17';
+import { createPlaceholderFighter } from './placeholderFighter';
+import { createSE5a } from './se5a';
 import { createSopwithCamel } from './sopwithCamel';
 import { createSpadXIII } from './spadXIII';
 
@@ -16,4 +19,7 @@ export const MODELS: Record<string, AircraftModelFactory> = {
   'spad-xiii': () => createSpadXIII(),
   'fokker-dr1': () => createFokkerDr1(),
   'fokker-dvii': () => createFokkerDVII(),
+  'se5a': () => createSE5a(),
+  'albatros-dv': () => createAlbatrosDV(),
+  'nieuport-17': () => createNieuport17(),
 };

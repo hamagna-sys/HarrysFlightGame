@@ -29,12 +29,13 @@ describe('planes to build', () => {
   });
 
   it('marks planes made in the Lab, and planes that need a feature', () => {
-    const rows = planeStatuses(['Albatros D.V (Gemini)', 'Sopwith F.1 Camel', 'Fokker D.VII']);
+    const rows = planeStatuses(['Sopwith Pup (Gemini)', 'Sopwith F.1 Camel', 'Fokker D.VII']);
     const st = (n: string) => rows.find((r) => r.plane.name === n)!.status;
-    expect(st('Albatros D.V')).toBe('mine');
+    expect(st('Sopwith Pup')).toBe('mine');
     expect(st('Fokker D.VII')).toBe('in-game'); // built in now, even if also made in the Lab
     expect(st('Sopwith Camel')).toBe('in-game');
-    expect(st('Royal Aircraft Factory SE5a')).toBe('to-build');
+    expect(st('Royal Aircraft Factory SE5a')).toBe('in-game');
+    expect(st('Fokker D.VIII')).toBe('to-build');
     expect(st('Bristol F.2b Fighter')).toBe('needs-feature');
   });
 });

@@ -78,14 +78,9 @@
 ## WW1 planes to add
 Variety of planes is a big theme of the game. The plan: Gemini drafts each plane in the Model Lab, Harry sends the
 Lab download, and Claude tidies it up and adds it as a built-in plane (flyable and as an enemy).
-Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I, Fokker D.VII.
+Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I, Fokker D.VII, Royal Aircraft Factory SE5a, Albatros D.V, Nieuport 17.
 The Model Lab's "Planes to build" list shows this list with each plane's status: keep `src/lab/planeList.ts` in step
 with it (and set `builtIn` there when a plane joins the game).
-
-### Next batch (in this order)
-1. **Royal Aircraft Factory SE5a** (Britain, 1917): stable, fast all-rounder; Vickers on the nose plus a Lewis on the top wing.
-2. **Albatros D.V** (Germany, 1917): shark-like plywood body, famously colourful paint schemes.
-3. **Nieuport 17** (France, 1916): sesquiplane (small lower wing), Lewis gun on the top wing.
 
 ### Single-seat fighters (fit the game as it is)
 Most unusual-looking, good tests for Gemini: Junkers D.I and Sopwith Dolphin.

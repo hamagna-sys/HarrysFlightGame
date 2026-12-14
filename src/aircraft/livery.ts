@@ -34,6 +34,26 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0xa82020: 0xd1a21f, // red -> yellow
     0xe8e4d8: 0x24304a, // white -> dark blue
   },
+  // SE5a: dark slate-blue enemy scheme with black markings.
+  'se5a': {
+    0x534c34: 0x2d3b4e, // PC10 olive -> slate blue
+    0xd8cca8: 0x9aa4ab, // linen underside -> grey
+    0x1b3a7a: 0x141414, // roundel blue -> black
+    0xa82424: 0x141414, // roundel red -> black
+  },
+  // Albatros D.V: Prussian blue & charcoal Jasta enemy scheme.
+  'albatros-dv': {
+    0x9e1f1f: 0x1e2c48, // crimson spinner & tail -> Prussian dark blue
+    0x435434: 0x2a2a2e, // dark green wings -> charcoal
+    0x6b5362: 0x9e7a24, // mauve wings -> ochre gold
+  },
+  // Nieuport 17: crimson-red enemy sesquiplane with black markings.
+  'nieuport-17': {
+    0xcfd3d6: 0x8c2320, // silver -> crimson
+    0xbfc5ca: 0x751d1a, // silver underside -> dark red
+    0x1f3a8a: 0x141414, // cocarde blue -> black
+    0xb42a2a: 0x141414, // cocarde red -> black
+  },
 };
 
 const _a = new Color();
