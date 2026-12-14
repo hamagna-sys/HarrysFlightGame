@@ -1,4 +1,4 @@
-import { AIRCRAFT, type PlaneRole, planeParam, savePlane } from '../aircraft/specs';
+import { allAircraft, isCustomAircraft, type PlaneRole, planeParam, savePlane } from '../aircraft/specs';
 import type { AircraftSpec } from '../aircraft/types';
 
 /**
@@ -19,11 +19,12 @@ export function bindPlanePicker(overlay: HTMLElement, player: AircraftSpec, enem
 function row(root: HTMLElement | null, role: PlaneRole, current: AircraftSpec): void {
   if (!root) return;
   root.addEventListener('click', (e) => e.stopPropagation()); // don't start flying
-  for (const spec of AIRCRAFT) {
+  for (const spec of allAircraft()) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = spec.shortName ?? spec.name;
     b.title = spec.description;
+    if (isCustomAircraft(spec)) b.classList.add('custom'); // made in the Model Lab
     b.classList.toggle('selected', spec.id === current.id);
     b.addEventListener('click', () => {
       if (spec.id === current.id) return;

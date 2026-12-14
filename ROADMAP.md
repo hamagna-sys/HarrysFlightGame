@@ -20,6 +20,9 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Model Lab (`lab.html`): paste a Gemini answer, see and check the model, get a flight model worked out
+  from the real figures (test-flown to match top speed and climb), and fly it. New Gemini prompt that
+  covers every era (biplanes, open cockpits) and gives the Lab a code block plus a data block.
 - Two more planes, the SPAD XIII and the Fokker Dr.I triplane, each with its own model, flight
   figures from the real aircraft, and enemy colours. Pick your plane and your enemy on the start screen
   (the default enemy is now a SPAD).
@@ -46,11 +49,6 @@
   taildragger ground handling (tail-up run, torque swing, skid braking), landing flare, crash rules.
 
 ## Later / TODO
-- **Model review app (do later):** build a separate app/artifact that lets Harry
-  review the aircraft models Claude makes (orbit, zoom, see control surfaces
-  move, compare against specs) *before* they are pushed into the game.
-  It should reuse `bindAircraftModel()` to show the validator's errors/warnings,
-  and toggle exterior/cockpit/hit-zone views.
 - **Crash damage on the plane (Harry wants this, with physics):** when you crash, show it happen to the
   airframe instead of just a "CRASHED" screen. Parts break off and tumble with physics (wings fold or
   snap, the undercarriage collapses, the prop shatters on a nose-over, the tail breaks away), the wreck

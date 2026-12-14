@@ -1,73 +1,88 @@
 # Prompt for generating aircraft models with Gemini
 
-Copy everything inside the box below into Gemini. Replace `<AIRCRAFT>` with the aircraft you want
-(for example "a twin-engine 1940s heavy fighter" or a specific real aircraft).
-Then paste Gemini's answer back to Claude, which checks it against the contract and adds it to the game.
+The easy way: open the **Model Lab** (`lab.html`, linked from the game's start screen). Type the plane's name,
+press **Copy the prompt for Gemini**, paste it into Gemini, then paste Gemini's whole answer back into the Lab.
+The Lab builds the model, checks it, works out a flight model from the data, and lets you fly it.
+
+By hand: copy everything inside the box below into Gemini and replace `<AIRCRAFT>` with the aircraft you want
+(for example "the Fokker D.VII" or "a Supermarine Spitfire Mk IX").
 
 ---
 
 ```text
 Write a low-poly 3D model of <AIRCRAFT> for a Three.js browser game, as ONE TypeScript file.
+Then give me the aircraft's real-world data as JSON.
 
-OUTPUT FORMAT
-- A single TypeScript file. The only import is: import * as THREE from 'three';
-- It exports exactly one function: export function createAircraftModel(): THREE.Group
-- The function builds the model synchronously and returns the root Group.
-- Do NOT create a Scene, renderer, camera, lights, controls or animation loop.
-- Do NOT load any files or URLs. Use material colours; if you need a texture, draw it with CanvasTexture.
+ANSWER FORMAT (important: a program reads your answer)
+- Exactly two code blocks: first a ```typescript block with the whole model, then a ```json block with the data.
+- No other code blocks. Don't split the code over several blocks.
+
+THE CODE
+- The only import is: import * as THREE from 'three';
+- Export exactly one function: export function createAircraftModel(): THREE.Group
+- It builds the model synchronously and returns the root Group.
+- Do NOT create a Scene, renderer, camera, lights, controls or animation loop. Do NOT load files or URLs:
+  use material colours, or draw textures with CanvasTexture.
 
 COORDINATES AND SIZE
-- The nose points along -Z. The top of the aircraft is +Y. The right wing is +X.
+- The nose points along -Z. The top is +Y. The right wing is +X.
 - 1 unit = 1 metre. Use the real aircraft's length, wingspan and height.
-- The origin (0,0,0) is near the centre of gravity: on the centre line, about 1/4 of the way back along the wing.
+- The origin (0,0,0) is the centre of gravity: on the centre line, about 1/4 of the way back along the
+  (upper) wing's chord.
+- Model the plane sitting on its landing gear, wheels down and extended: the bottoms of the wheels (and the
+  tail wheel or tail skid) must be the lowest points of the model, at the right height and position.
 
 STYLE
-- Low-poly and stylised but recognisable: correct proportions, wing shape, tail shape, canopy and engine layout.
-- Use MeshStandardMaterial with flatShading: true. Under 40,000 triangles.
-- Realistic paint scheme colours for the aircraft; markings can be simple shapes.
-- Transparent materials only for canopy glass and propeller discs.
+- Low-poly but recognisable: correct proportions, wing planform and position, tail shape, engine and cowling,
+  canopy or open cockpit, landing gear. Under 40,000 triangles.
+- MeshStandardMaterial with flatShading: true. The real paint scheme; markings (roundels, crosses, stripes)
+  as flat shapes 5 mm above the surface so they don't flicker.
+- Biplanes and triplanes: every wing, the interplane and cabane struts, and the bracing wires (thin cylinders).
+- Transparent materials only for canopy glass and the propeller disc.
 
 NAMED PARTS (set object.name exactly; the game finds parts by name)
-Required:
-- "eye": an empty THREE.Object3D at the pilot's eye position (inside the canopy).
+- "eye": an empty THREE.Object3D at the pilot's eye position. Required.
+- "exterior": a Group with everything visible from outside.
+- "cockpit": a SEPARATE Group, NOT inside "exterior": the interior seen from "eye" (instrument panel with
+  dials, gunsight, windscreen frame, cockpit side walls and floor, so the ground can't be seen through the
+  fuselage).
+- "canopy": only if it has one: a Group inside "exterior" with the canopy glass and frame.
 
-Groups:
-- "exterior": a Group containing everything visible from outside.
-- "cockpit": a SEPARATE Group (not inside "exterior") with the cockpit interior as seen from "eye":
-  instrument panel with dials, gunsight, windscreen and canopy frame bars, cockpit side walls/sills and a
-  floor, so that the ground can't be seen through the fuselage from the eye position.
-- "canopy": a Group inside "exterior" holding the canopy glass and outer frame (hidden in cockpit view).
+MOVING PARTS: each is a PIVOT Group placed exactly on its hinge line or axle, with the visible mesh as a child
+offset behind it. For example:
+    const aileron = new THREE.Group(); aileron.name = 'aileron_R';
+    aileron.position.set(3.1, 1.2, 0.45);            // a point on the hinge line
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.05, 0.35), paint);
+    flap.position.z = 0.175;                          // the surface hangs BEHIND the hinge (+Z)
+    aileron.add(flap);
+- "propeller" ("propeller_1", "propeller_2", ... for several engines): pivot at the hub with the spinner,
+  blades and a faint transparent disc. It spins about its local Z axis. Set userData.spin = 1 if it turns
+  clockwise seen from the cockpit, -1 if anticlockwise. In a rotary engine the cylinders spin too: put them
+  inside the propeller group. Jets have no propeller.
+- "aileron_L", "aileron_R": if several wings have ailerons, "aileron_L_1", "aileron_L_2", and so on.
+  Rotating about local X by a positive angle must move the trailing edge DOWN.
+- "elevator" (one piece) or "elevator_L" and "elevator_R": like ailerons.
+- "rudder": pivot on the hinge; rotating about local Y by a positive angle moves the trailing edge towards +X.
+  For a twin tail: "rudder_1", "rudder_2".
+- Swept hinge lines: rotate the pivot so its local X axis runs along the hinge.
+- Optional: "flap_L", "flap_R" (like ailerons); "gear" (a Group with retractable landing gear, extended);
+  "airbrake_1", "airbrake_2", ... (pivots on their hinges, modelled closed, userData.openAngle = opening angle in
+  radians about local X).
 
-Moving parts (each one is a PIVOT Group, positioned exactly on its hinge or axle, with the visible mesh
-as a child offset from the pivot):
-- "propeller" (or "propeller_1", "propeller_2", ... for multi-engine): pivot at the hub; spinner, blades and
-  a faint transparent disc inside it. It spins around its local Z axis. Set userData.spin = 1 if it turns
-  clockwise as seen from the cockpit, -1 if anticlockwise (use the real engine's direction).
-  Jets have no propellers.
-- "aileron_L", "aileron_R": pivot on the hinge line; the surface mesh extends backwards (+Z) from it.
-  Rotating the pivot about its local X axis by a positive angle must move the trailing edge DOWN.
-- "elevator" (one piece) or "elevator_L" and "elevator_R": same as ailerons.
-- "rudder" (or "rudder_1", "rudder_2" for twin tails): pivot on the hinge line; rotating about its local Y
-  axis by a positive angle must move the trailing edge towards +X.
-- If a hinge line is swept, rotate the pivot so its local X axis runs along the hinge.
-- Optional: "flap_L", "flap_R" (like ailerons), "gear" (Group with all landing gear, modelled extended).
-- If the aircraft has airbrakes or dive brakes: "airbrake_1", "airbrake_2", ... one pivot per panel on its
-  hinge, modelled CLOSED. Set userData.openAngle to the angle (radians, about the pivot's local X axis) that
-  opens it fully.
+POINTS (empty THREE.Object3D)
+- "muzzle_<weapon>_<n>" at the tip of every gun barrel: "muzzle_mg_1", "muzzle_mg_2", "muzzle_cannon_1".
+  Use the real armament and positions.
+- "exhaust_1", "exhaust_2", ... at the exhaust outlets.
 
-Points (empty THREE.Object3D):
-- "muzzle_<weapon>_<n>" at the tip of every gun barrel, e.g. "muzzle_mg_1", "muzzle_mg_2", "muzzle_cannon_1".
-  Use the aircraft's real armament and positions.
-- "exhaust_1", "exhaust_2", ... at the engine exhaust outlets.
+DAMAGE ZONES: invisible boxes, material new THREE.MeshBasicMaterial({ visible: false }), named
+"hit_engine", "hit_pilot", "hit_fuel", "hit_wing_L", "hit_wing_R", "hit_tail", "hit_fuselage",
+each roughly covering that part.
 
-Damage zones (invisible box meshes, material: new THREE.MeshBasicMaterial({ visible: false })):
-- "hit_engine", "hit_pilot", "hit_fuel", "hit_wing_L", "hit_wing_R", "hit_tail", "hit_fuselage",
-  each roughly covering that part.
-
-AFTER THE CODE, also give me the aircraft's data as a JSON block, with numbers in SI units:
+THE DATA: this JSON, filled in with real figures in SI units (0 or "none" where it doesn't apply):
 {
   "name": "", "country": "", "year": 0, "role": "",
-  "crew": 0, "engines": 0, "engineType": "",
+  "crew": 0, "engines": 0, "engineType": "inline | radial | rotary | V12 | jet ...",
+  "gearType": "taildragger | tricycle", "wings": 1,
   "length_m": 0, "wingspan_m": 0, "height_m": 0, "wingArea_m2": 0,
   "emptyMass_kg": 0, "loadedMass_kg": 0,
   "enginePowerPerEngine_kW": 0, "jetThrustPerEngine_kN": 0,
@@ -86,6 +101,8 @@ AFTER THE CODE, also give me the aircraft's data as a JSON block, with numbers i
 ## Tips
 
 - One aircraft per conversation works best.
-- If Gemini's answer gets cut off, ask it to "continue the code from where you stopped".
-- Do not worry about small mistakes: Claude runs the validator, fixes orientation, scale and naming
-  problems, and turns the JSON into the game's flight model stats.
+- If Gemini's answer gets cut off, ask it to "continue the code from where you stopped", then paste the
+  joined-up answer.
+- If the Lab's checklist shows problems, you can paste the list back into Gemini and ask it to fix them.
+- Small mistakes are fine: the Lab (or Claude) fixes orientation, scale and naming problems, and turns the
+  JSON into the game's flight model.

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Model Lab · Harry's Flight Game</title>
+  </head>
+  <body class="lab">
+    <header class="lab-top">
+      <h1>Model Lab</h1>
+      <span class="lab-tag">Check aircraft models made with Gemini, then fly them</span>
+      <a class="lab-back" href="./">Back to the game</a>
+    </header>
+    <main class="lab-main">
+      <aside class="lab-panel lab-left">
+        <section>
+          <h2><span class="step">1</span> Ask Gemini</h2>
+          <label class="field">Which plane?
+            <input id="plane-name" type="text" placeholder="e.g. Fokker D.VII" /></label>
+          <button id="copy-prompt" type="button">Copy the prompt for Gemini</button>
+          <p class="hint" id="copy-status">Paste it into Gemini, then copy Gemini's <b>whole</b> answer.</p>
+        </section>
+        <section>
+          <h2><span class="step">2</span> Paste the answer</h2>
+          <textarea id="answer" spellcheck="false" placeholder="Paste Gemini's whole answer here: the code and the data block."></textarea>
+          <button id="build" type="button" class="primary">Build it</button>
+          <div id="status" class="status"></div>
+        </section>
+        <section>
+          <h2>Compare with</h2>
+          <select id="builtin"><option value="">A plane already in the game…</option></select>
+        </section>
+        <section>
+          <h2>My planes</h2>
+          <ul id="my-planes" class="my-planes"></ul>
+        </section>
+      </aside>
+
+      <section class="lab-view">
+        <div id="viewport"></div>
+        <div class="toolbar">
+          <button type="button" data-view="outside" class="on">Outside</button>
+          <button type="button" data-view="cockpit">Cockpit</button>
+          <span class="sep"></span>
+          <button type="button" id="t-controls">Move controls</button>
+          <button type="button" id="t-prop">Spin propeller</button>
+          <button type="button" id="t-hits">Damage zones</button>
+        </div>
+        <p class="legend">Drag to turn · scroll to zoom · red arrow = the nose · grid squares = 1 m · the figure is 1.8 m tall</p>
+      </section>
+
+      <aside class="lab-panel lab-right">
+        <section>
+          <h2><span class="step">3</span> Checklist</h2>
+          <ul id="checks" class="checks"><li class="muted">Build a model to check it.</li></ul>
+          <button id="ask-fix" type="button" class="small" hidden>Copy a fix request for Gemini</button>
+        </section>
+        <section>
+          <h2><span class="step">4</span> Flight model</h2>
+          <label class="field">Name <input id="name" type="text" /></label>
+          <label class="field">Handles like
+            <select id="base"></select></label>
+          <table id="figures" class="figures"></table>
+          <ul id="notes" class="notes"></ul>
+        </section>
+        <section>
+          <h2><span class="step">5</span> Use it</h2>
+          <div class="buttons">
+            <button id="fly" type="button" class="primary" disabled>Fly it</button>
+            <button id="save" type="button" disabled>Save to my planes</button>
+            <button id="download" type="button" disabled>Download for Claude</button>
+          </div>
+          <p class="hint">Saved planes appear in the game's plane picker on this computer. To add one to the game for
+            everyone, download it and give the file to Claude.</p>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="/src/lab/main.ts"></script>
+  </body>
+</html>

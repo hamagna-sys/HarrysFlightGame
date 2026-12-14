@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { bindAircraftModel } from '../src/aircraft/model/bindModel';
+import { MODELS } from '../src/aircraft/models';
+import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
+import { spadXIII } from '../src/aircraft/specs/spadXIII';
+import { compileModel, parseAnswer, slugify } from '../src/lab/geminiImport';
+import { buildSpec, climbRateOf, measure, shortName, stallSpeedOf, topSpeedOf } from '../src/lab/specFromData';
+import { GEMINI_ANSWER } from './fixtures/geminiAnswer';
+
+describe('reading a Gemini answer', () => {
+  it('finds the code and the data, ignoring the chatter', () => {
+    const { code, data, problems } = parseAnswer(GEMINI_ANSWER);
+    expect(problems).toEqual([]);
+    expect(code).toContain('export function createAircraftModel');
+    expect(data?.name).toBe('Royal Aircraft Factory S.E.5a');
+    expect(data?.armament).toHaveLength(2); // despite the trailing comma
+  });
+
+  it('copes with a cut-off answer and with bare code', () => {
+    const cut = GEMINI_ANSWER.slice(0, GEMINI_ANSWER.indexOf('And the data'));
+    expect(parseAnswer(cut).code).toContain('createAircraftModel');
+    const bare = parseAnswer('import * as THREE from "three";\nexport function createAircraftModel() { return new THREE.Group(); }');
+    expect(bare.code).toContain('createAircraftModel');
+  });
+
+  it('explains what is missing', () => {
+    expect(parseAnswer('Sorry, I cannot help with that.').problems.join(' ')).toMatch(/No model code/);
+  });
+
+  it('makes short ids from names', () => {
+    expect(slugify('Royal Aircraft Factory S.E.5a')).toBe('royal-aircraft-factory-s-e-5a');
+    expect(slugify('!!!')).toBe('plane');
+  });
+});
+
+describe('compiling model code', () => {
+  it('runs TypeScript and builds a valid model', () => {
+    const factory = compileModel(parseAnswer(GEMINI_ANSWER).code!);
+    const { model, report } = bindAircraftModel(factory());
+    expect(report.errors).toEqual([]);
+    expect(model.size.wingspan).toBeCloseTo(8.1, 1);
+    expect(model.muzzles).toHaveLength(2);
+  });
+
+  it('gives readable errors', () => {
+    expect(() => compileModel('const x: = ;')).toThrow(/doesn't compile/);
+    expect(() => compileModel("import { x } from 'react';\nexport function createAircraftModel() { return x; }")).toThrow(/Only "three"/);
+    expect(() => compileModel('export const nothing = 1;')).toThrow(/No createAircraftModel/);
+    expect(() => compileModel('export function createAircraftModel() { return 5; }')()).toThrow(/THREE.Group/);
+    expect(() => compileModel('export function createAircraftModel() { throw new Error("oops"); }')()).toThrow(/crashed: oops/);
+  });
+});
+
+describe('measuring a model', () => {
+  it("finds the Camel's wheels and tail skid where its spec has them", () => {
+    const { model } = bindAircraftModel(MODELS['sopwith-camel']());
+    const { gear } = measure(model);
+    const real = sopwithCamel.gear!;
+    expect(gear).not.toBeNull();
+    expect(gear!.mainWheel[1]).toBeCloseTo(real.mainWheel[1], 1);
+    expect(gear!.mainWheel[2]).toBeCloseTo(real.mainWheel[2], 1);
+    expect(Math.abs(gear!.mainWheel[0] - real.mainWheel[0])).toBeLessThan(0.1);
+    expect(gear!.tail[1]).toBeCloseTo(real.tail[1], 1);
+    expect(Math.abs(gear!.tail[2] - real.tail[2])).toBeLessThan(0.2);
+  });
+});
+
+describe('building a flight spec from the data', () => {
+  const answer = parseAnswer(GEMINI_ANSWER);
+  const { model } = bindAircraftModel(compileModel(answer.code!)());
+  const { spec, notes } = buildSpec({ data: answer.data, model, id: 'custom-se5a', name: 'S.E.5a', calibrate: true });
+
+  it('uses the real figures', () => {
+    expect(spec.mass).toBe(880);
+    expect(spec.wingArea).toBe(22.8);
+    expect(spec.enginePower).toBe(150_000);
+    expect(spec.propeller?.rotation).toBe(-1);
+    expect(spec.modelId).toBe('custom:custom-se5a');
+    expect(spec.snapSpin).toBeUndefined();
+    expect(notes.join(' ')).not.toMatch(/landing gear|tricycle/);
+  });
+
+  it('matches the real top speed and stall speed', () => {
+    expect(topSpeedOf(spec) * 3.6).toBeGreaterThan(212);
+    expect(topSpeedOf(spec) * 3.6).toBeLessThan(232);
+    expect(stallSpeedOf(spec) * 3.6).toBeGreaterThan(74);
+    expect(stallSpeedOf(spec) * 3.6).toBeLessThan(86);
+  });
+
+  it('matches the real climb (a little better at sea level)', () => {
+    const climb = climbRateOf(spec);
+    expect(climb).toBeGreaterThan(5.0);
+    expect(climb).toBeLessThan(7.0);
+  });
+
+  it('gives it a short name for the buttons', () => {
+    expect(spec.shortName).toBe('S.E.5a');
+    expect(shortName('Supermarine Spitfire Mk IX')).toBe('Spitfire Mk IX');
+    expect(shortName('Messerschmitt Bf 109 G-6')).toBe('Bf 109 G-6');
+  });
+
+  it('takes its gear from the model', () => {
+    expect(spec.gear?.mainWheel[1]).toBeCloseTo(-1.5, 1);
+    expect(spec.gear?.tail[2]).toBeGreaterThan(3);
+    expect(spec.gear?.strikePoints?.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('borrows the handling of a similar plane', () => {
+    expect(spec.pitchStability).toBe(spadXIII.pitchStability); // WW1 inline engine: SPAD
+  });
+
+  it('copes with no data at all', () => {
+    const { spec: s, notes: n } = buildSpec({ data: null, model, id: 'x', name: 'X' });
+    expect(s.mass).toBeGreaterThan(0);
+    expect(Number.isFinite(s.cd0)).toBe(true);
+    expect(n.length).toBeGreaterThan(0);
+  });
+});

@@ -147,6 +147,15 @@ export class Game {
       const y = this.world.heightAt(spawn.x, spawn.z) + spawn.altitude;
       this.player.fm.reset(_tmp.set(spawn.x, y, spawn.z), heading, spawn.speed, AIR_START_THROTTLE);
       this.throttle.set(AIR_START_THROTTLE);
+    } else if (!this.player.spec.gear) {
+      // No landing gear the game can use (e.g. a nose-wheel plane from the Model Lab): start in the air
+      // over the strip instead.
+      const field = this.world.airfields[0];
+      const start = fieldPoint(field, -field.length / 2);
+      heading = field.heading;
+      const y = this.world.heightAt(start.x, start.z) + 300;
+      this.player.fm.reset(_tmp.set(start.x, y, start.z), heading, this.player.spec.cruiseSpeed, AIR_START_THROTTLE);
+      this.throttle.set(AIR_START_THROTTLE);
     } else {
       // At the beginning of the home strip, engine idling, pointing down the runway.
       const field = this.world.airfields[0];

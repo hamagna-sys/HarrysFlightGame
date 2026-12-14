@@ -275,7 +275,19 @@ body {
   margin-top: 6px;
 }
 .pick-row.enemy-row {
-  margin-bottom: 18px;
+  margin-bottom: 4px;
+}
+.lab-link {
+  margin: 6px 0 14px;
+  font-size: 13px;
+  color: #9fb6c9;
+}
+.lab-link a {
+  color: #9fd8ff;
+}
+.maps button.custom::before {
+  content: '★ ';
+  color: #f2c46d;
 }
 .pick-row.hidden {
   display: none;

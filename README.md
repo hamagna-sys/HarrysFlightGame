@@ -39,6 +39,22 @@ force them with `?plane=` / `?enemy=` and `sopwith-camel`, `spad-xiii` or `fokke
 You start in the Camel against a SPAD. Enemies always wear their own colours: a dark blue-grey SPAD,
 a red Camel with black-and-white markings, a red Fokker.
 
+## Model Lab: make your own planes with Gemini
+
+The **Model Lab** (`lab.html`, linked from the start screen) turns a plane drawn by Gemini into one you can fly:
+
+1. Type the plane's name and press **Copy the prompt for Gemini**. Paste it into Gemini.
+2. Paste Gemini's whole answer into the Lab and press **Build it**.
+3. Look it over: spin it around, check the cockpit view, make the controls move, show the damage zones.
+   The checklist compares it with the real plane and with the model rules (`docs/MODEL_CONTRACT.md`).
+   If something's wrong, **Copy a fix request for Gemini** writes the message for you.
+4. The Lab turns Gemini's data (weight, power, top speed, climb...) into a flight model, test-flies it to
+   match the real top speed and climb, and measures the wheels from the model.
+5. **Fly it**. Saved planes show in the plane picker with a star, on this computer only. To add one to the
+   game for everyone, press **Download for Claude** and give Claude the file.
+
+The prompt lives in `docs/GEMINI_MODEL_PROMPT.md`; the Lab's code is in `src/lab/`.
+
 ## Fighting
 
 On the Flat map an enemy fighter (a SPAD unless you pick another) comes at you head-on. Fire your twin

@@ -13,8 +13,26 @@ export const AIRCRAFT: readonly AircraftSpec[] = [sopwithCamel, spadXIII, fokker
 export const DEFAULT_AIRCRAFT = sopwithCamel;
 export const DEFAULT_ENEMY = spadXIII;
 
+/** Planes made in the Model Lab and saved in this browser, added at start-up (see src/lab/customPlanes.ts). */
+const custom: AircraftSpec[] = [];
+
+export function registerCustomAircraft(spec: AircraftSpec): void {
+  const i = custom.findIndex((a) => a.id === spec.id);
+  if (i >= 0) custom[i] = spec;
+  else custom.push(spec);
+}
+
+/** Built-in planes, then the Model Lab ones. */
+export function allAircraft(): readonly AircraftSpec[] {
+  return [...AIRCRAFT, ...custom];
+}
+
+export function isCustomAircraft(spec: AircraftSpec): boolean {
+  return custom.includes(spec);
+}
+
 export function findAircraft(id: string | null | undefined): AircraftSpec | undefined {
-  return AIRCRAFT.find((a) => a.id === id);
+  return allAircraft().find((a) => a.id === id);
 }
 
 const STORAGE = { player: 'hfg.plane', enemy: 'hfg.enemy' } as const;
