@@ -123,7 +123,7 @@ export class Game {
         onPlayerDamaged: () => (this.hurt = Math.min(1, this.hurt + 0.35)),
         onKill: () => (this.message = { text: 'ENEMY SHOT DOWN', time: 3 }),
         onBalloonDestroyed: () => this.handleBalloonDestroyed(),
-        onAADestroyed: () => (this.message = { text: 'ARCHIE AA SILENCED', time: 2.8 }),
+        onAADestroyed: () => (this.message = { text: 'AA GUN DESTROYED', time: 2.8 }),
       },
       balloonSites,
     );

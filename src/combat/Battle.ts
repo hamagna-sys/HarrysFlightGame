@@ -25,13 +25,13 @@ interface Enemy {
 export interface BattleEvents {
   /** The player's rounds hit something. */
   onPlayerHit?: (target?: Combatant) => void;
-  /** The player was hit (by gunfire or Archie flak). */
+  /** The player was hit (by gunfire or AA flak). */
   onPlayerDamaged?: () => void;
   /** An enemy went down (shot down or flew into the ground). */
   onKill?: () => void;
   /** An enemy observation balloon was destroyed. */
   onBalloonDestroyed?: () => void;
-  /** An enemy Archie AA gun pit was destroyed. */
+  /** An enemy AA gun pit was destroyed. */
   onAADestroyed?: () => void;
 }
 
@@ -177,7 +177,7 @@ export class Battle {
       if (e.combatant.fm.crashReason) this.countKill(e.combatant); // flew into the ground counts too
     }
 
-    // Check remaining player rounds against observation balloons & Archie AA gun pits.
+    // Check remaining player rounds against observation balloons & AA gun pits.
     if (this.groundTargets.balloonsTotal > 0 || this.groundTargets.aaTotal > 0) {
       for (let i = this.bullets.bullets.length - 1; i >= 0; i--) {
         const b = this.bullets.bullets[i];

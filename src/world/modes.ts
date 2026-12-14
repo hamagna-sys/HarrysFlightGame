@@ -42,7 +42,7 @@ export const MODES: readonly GameModeDef[] = [
   {
     id: 'balloon-busting',
     name: 'Balloon Busting',
-    blurb: 'Destroy all 3 enemy observation balloons defended by Archie AA gun pits and patrolling scouts.',
+    blurb: 'Destroy all 3 enemy observation balloons defended by AA gun pits and patrolling scouts.',
     defaultStart: 'air',
     hasEnemies: true,
     defaultEnemies: 2,

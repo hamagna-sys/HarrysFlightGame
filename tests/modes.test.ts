@@ -25,7 +25,7 @@ describe('game modes', () => {
     expect(formatTime(125.4)).toBe('2:05');
   });
 
-  it('spawns destructible observation balloons and Archie AA gun pits that can be destroyed', () => {
+  it('spawns destructible observation balloons and AA gun pits that can be destroyed', () => {
     const gt = new GroundTargetSystem(flatGround);
     const effects = new Effects();
     gt.spawnBalloonSites([
@@ -48,7 +48,7 @@ describe('game modes', () => {
     expect(gt.balloonsDestroyed).toBe(1);
     expect(gt.livingBalloons).toHaveLength(0);
 
-    // Strafe an Archie AA gun pit until it is silenced.
+    // Strafe an AA gun pit until it is silenced.
     const aa = gt.aaGuns[0];
     const aaPrev = aa.position.clone().add(new Vector3(-15, 0, 0));
     const aaCurr = aa.position.clone().add(new Vector3(15, 0, 0));
@@ -63,7 +63,7 @@ describe('game modes', () => {
     expect(gt.livingAAGuns).toHaveLength(1);
   });
 
-  it('living Archie AA guns track and fire flak bursts at an approaching player, and stop once destroyed', () => {
+  it('living AA guns track and fire flak bursts at an approaching player, and stop once destroyed', () => {
     const gt = new GroundTargetSystem(flatGround);
     const effects = new Effects();
     gt.spawnBalloonSites([{ x: 0, z: 0, agl: 300 }]);

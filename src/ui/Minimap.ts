@@ -29,7 +29,7 @@ export interface MinimapState {
   contacts?: { x: number; z: number; heading: number }[];
   /** Enemy observation balloons to mark on the map (amber diamonds). */
   balloons?: { x: number; z: number }[];
-  /** Enemy Archie AA gun pits to mark on the map (small orange dots). */
+  /** Enemy AA gun pits to mark on the map (small orange dots). */
   aaGuns?: { x: number; z: number }[];
 }
 
@@ -211,7 +211,7 @@ export class Minimap {
       this.drawLabels(ctx, px, cx, cz, scale, fullMode);
     }
 
-    // Enemy observation balloons (amber diamonds) & Archie AA gun pits (small orange dots).
+    // Enemy observation balloons (amber diamonds) & AA gun pits (small orange dots).
     const u0 = fullMode ? px / 520 : px / 210;
     for (const g of s.aaGuns ?? []) {
       const gx = px / 2 + (g.x - cx) * scale;

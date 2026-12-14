@@ -39,7 +39,7 @@ export interface ObservationBalloon {
   burnTimer: number;
 }
 
-export interface ArchieAAGun {
+export interface AAGun {
   readonly id: number;
   readonly position: Vector3;
   readonly root: Group;
@@ -81,13 +81,13 @@ function pointToSegmentDistSq(a: Vector3, b: Vector3, c: Vector3, outClosest: Ve
 /**
  * Destructible mission ground/tethered targets:
  * - Enemy observation balloons (hydrogen-filled Drachen/Caquot with tether cable & winch)
- * - Sandbagged WW1 "Archie" AA gun pits defending each balloon (fire leading flak bursts
+ * - Sandbagged AA gun pits defending each balloon (fire leading flak bursts
  *   that damage the player on proximity, and can be strafed and destroyed to silence them)
  */
 export class GroundTargetSystem {
   readonly group = new Group();
   readonly balloons: ObservationBalloon[] = [];
-  readonly aaGuns: ArchieAAGun[] = [];
+  readonly aaGuns: AAGun[] = [];
   private emitClock = 0;
 
   constructor(private readonly ground: GroundProvider) {
@@ -114,7 +114,7 @@ export class GroundTargetSystem {
     return this.balloons.filter((b) => !b.destroyed);
   }
 
-  get livingAAGuns(): ArchieAAGun[] {
+  get livingAAGuns(): AAGun[] {
     return this.aaGuns.filter((g) => !g.destroyed);
   }
 
@@ -124,7 +124,7 @@ export class GroundTargetSystem {
     this.aaGuns.length = 0;
   }
 
-  /** Populate tethered enemy balloons and defending Archie AA gun pits at each site. */
+  /** Populate tethered enemy balloons and defending AA gun pits at each site. */
   spawnBalloonSites(sites: readonly BalloonSite[]): void {
     this.clear();
     const balloonMat = mat(0xc9a964);
@@ -186,7 +186,7 @@ export class GroundTargetSystem {
         burnTimer: 0,
       });
 
-      // Spawn 2 sandbagged Archie AA gun pits defending each balloon site.
+      // Spawn 2 sandbagged AA gun pits defending each balloon site.
       const offsets: [number, number][] = [
         [85, 55],
         [-75, -65],
@@ -216,7 +216,7 @@ export class GroundTargetSystem {
         crate.position.set(2.4, 0.9, -1.6);
         aaRoot.add(crate);
 
-        // Rotating turret + elevated Archie gun barrel.
+        // Rotating turret + elevated AA gun barrel.
         const turret = new Group();
         turret.position.y = 1.6;
         const pedestal = new Mesh(new CylinderGeometry(0.9, 1.2, 1.6, 6), steelMat);
@@ -314,7 +314,7 @@ export class GroundTargetSystem {
       }
     }
 
-    // 2. Update Archie AA gun pits (smoke if destroyed, track & fire flak if alive).
+    // 2. Update AA gun pits (smoke if destroyed, track & fire flak if alive).
     const pPos = player.fm.position;
     const pVel = player.fm.velocity;
     const playerAlive = player.alive && !player.fm.onGround;
@@ -345,7 +345,7 @@ export class GroundTargetSystem {
           effects.emit('fire', g.position);
           effects.emit('smoke', g.position);
 
-          // Lead the player's current trajectory with realistic WW1 Archie gunnery spread.
+          // Lead the player's current trajectory with realistic AA gunnery spread.
           const leadTime = 1.15;
           _burstPos.set(
             pPos.x + pVel.x * leadTime + (Math.random() - 0.5) * 68,
@@ -353,7 +353,7 @@ export class GroundTargetSystem {
             pPos.z + pVel.z * leadTime + (Math.random() - 0.5) * 68,
           );
 
-          // Dark WW1 Archie flak puff cluster (orange flash + lingering black smoke cloud).
+          // Dark AA flak puff cluster (orange flash + lingering black smoke cloud).
           effects.emit('fire', _burstPos);
           for (let k = 0; k < 4; k++) {
             _drift.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 14);
