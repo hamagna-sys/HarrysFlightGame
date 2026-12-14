@@ -2,10 +2,15 @@ import type { AircraftModelFactory } from '../model/contract';
 import { createAlbatrosDV } from './albatrosDV';
 import { createFokkerDr1 } from './fokkerDr1';
 import { createFokkerDVII } from './fokkerDVII';
+import { createFokkerDVIII } from './fokkerDVIII';
+import { createFokkerEIII } from './fokkerEIII';
+import { createJunkersDI } from './junkersDI';
 import { createNieuport17 } from './nieuport17';
 import { createPlaceholderFighter } from './placeholderFighter';
 import { createSE5a } from './se5a';
 import { createSopwithCamel } from './sopwithCamel';
+import { createSopwithDolphin } from './sopwithDolphin';
+import { createSopwithTriplane } from './sopwithTriplane';
 import { createSpadXIII } from './spadXIII';
 
 /**
@@ -22,4 +27,9 @@ export const MODELS: Record<string, AircraftModelFactory> = {
   'se5a': () => createSE5a(),
   'albatros-dv': () => createAlbatrosDV(),
   'nieuport-17': () => createNieuport17(),
+  'fokker-eiii': () => createFokkerEIII(),
+  'sopwith-triplane': () => createSopwithTriplane(),
+  'fokker-dviii': () => createFokkerDVIII(),
+  'junkers-di': () => createJunkersDI(),
+  'sopwith-dolphin': () => createSopwithDolphin(),
 };

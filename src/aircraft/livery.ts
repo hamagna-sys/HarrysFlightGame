@@ -54,6 +54,36 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0x1f3a8a: 0x141414, // cocarde blue -> black
     0xb42a2a: 0x141414, // cocarde red -> black
   },
+  // Fokker E.III Eindecker: dark olive-grey enemy monoplane.
+  'fokker-eiii': {
+    0xdfd3b4: 0x565c4a, // cream linen -> dark olive-grey
+    0xcfc2a2: 0x8d9488, // shaded linen -> muted grey
+  },
+  // Sopwith Triplane: deep crimson enemy triplane with black markings.
+  'sopwith-triplane': {
+    0x565038: 0x7c1d1a, // PC10 olive -> deep crimson
+    0xdad0b0: 0xa0abb5, // linen -> slate grey
+    0x1b3a7a: 0x141414, // roundel blue -> black
+    0xa82424: 0x141414, // roundel red -> black
+  },
+  // Fokker D.VIII: crimson cowling & slate-blue parasol wing enemy scheme.
+  'fokker-dviii': {
+    0xd4a428: 0x9e1b17, // yellow nose & rudder -> crimson
+    0x5b6438: 0x313c4a, // olive parasol wing -> dark slate
+    0x4b5332: 0x262d36, // dark olive tail -> charcoal
+  },
+  // Junkers D.I: dark navy & ochre corrugated metal enemy scheme.
+  'junkers-di': {
+    0x4d5a3b: 0x233144, // green -> dark navy
+    0x6c5664: 0x9c7b28, // mauve -> ochre gold
+  },
+  // Sopwith Dolphin: dark charcoal-blue enemy scheme with black markings.
+  'sopwith-dolphin': {
+    0x514c36: 0x293647, // PC10 olive -> charcoal blue
+    0xd9ceb0: 0x98a2aa, // linen -> grey
+    0x1b3a7a: 0x141414, // roundel blue -> black
+    0xa82424: 0x141414, // roundel red -> black
+  },
 };
 
 const _a = new Color();

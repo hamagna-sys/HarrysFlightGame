@@ -35,7 +35,8 @@ describe('planes to build', () => {
     expect(st('Fokker D.VII')).toBe('in-game'); // built in now, even if also made in the Lab
     expect(st('Sopwith Camel')).toBe('in-game');
     expect(st('Royal Aircraft Factory SE5a')).toBe('in-game');
-    expect(st('Fokker D.VIII')).toBe('to-build');
+    expect(st('Fokker D.VIII')).toBe('in-game');
+    expect(st('Pfalz D.III')).toBe('to-build');
     expect(st('Bristol F.2b Fighter')).toBe('needs-feature');
   });
 });

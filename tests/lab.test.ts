@@ -187,7 +187,8 @@ describe('pruning superseded Lab planes', () => {
     expect(isBuiltInPlaneName('Fokker D.VII')).toBe(true);
     expect(isBuiltInPlaneName('Fokker D.VII (Gemini)')).toBe(true);
     expect(isBuiltInPlaneName('Fokker D7')).toBe(true);
-    expect(isBuiltInPlaneName('Fokker D.VIII')).toBe(false);
+    expect(isBuiltInPlaneName('Fokker D.VIII')).toBe(true);
+    expect(isBuiltInPlaneName('Pfalz D.III')).toBe(false);
     expect(isBuiltInPlaneName('Sopwith Pup')).toBe(false);
   });
 

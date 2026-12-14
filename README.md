@@ -39,6 +39,11 @@ force them with `?plane=` / `?enemy=` and `sopwith-camel`, `spad-xiii`, `fokker-
 | **Royal Aircraft Factory SE5a** (UK) | ~218 km/h | ~7.5 m/s | ~80 km/h | Fast, rock-steady all-rounder and strong diver, with a nose Vickers plus an over-wing Lewis gun. |
 | **Albatros D.V** (Germany) | ~187 km/h | ~6 m/s | ~85 km/h | Sleek plywood fuselage and V-struts; steady aim and good speed, but watch your speed in a steep dive. |
 | **Nieuport 17** (France) | ~175 km/h | ~7 m/s | ~76 km/h | Featherweight 1916 sesquiplane with a rotary engine: nimble and quick to climb, tamer than the Camel. |
+| **Fokker E.III Eindecker** (Germany) | ~140 km/h | ~3.5 m/s | ~68 km/h | Historic 1915 monoplane with one synchronised gun: slow and gentle, fragile in a dive. |
+| **Sopwith Triplane** (UK) | ~187 km/h | ~7.5 m/s | ~74 km/h | British triplane with one Vickers: faster than the Dr.I, climbs hard, light and sweet to turn. |
+| **Fokker D.VIII** (Germany) | ~202 km/h | ~8 m/s | ~84 km/h | "Flying Razor" parasol monoplane: clean, fast, climbs hard and rolls crisply. |
+| **Junkers D.I** (Germany) | ~222 km/h | ~8 m/s | ~90 km/h | All-metal low-wing monoplane with corrugated skin: fastest WW1 fighter and toughest diver. |
+| **Sopwith Dolphin** (UK) | ~209 km/h | ~8 m/s | ~78 km/h | Backward-staggered two-bay biplane with open top-wing cockpit: fast, nimble and climbs well. |
 
 You start in the Camel against a SPAD. Enemies always wear their own colours: a dark blue-grey SPAD,
 a red Camel with black-and-white markings, a red Fokker triplane, a yellow-and-dark-blue D.VII,

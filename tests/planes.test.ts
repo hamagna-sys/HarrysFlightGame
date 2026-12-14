@@ -9,6 +9,11 @@ import { fokkerDVII } from '../src/aircraft/specs/fokkerDVII';
 import { se5a } from '../src/aircraft/specs/se5a';
 import { albatrosDV } from '../src/aircraft/specs/albatrosDV';
 import { nieuport17 } from '../src/aircraft/specs/nieuport17';
+import { fokkerEIII } from '../src/aircraft/specs/fokkerEIII';
+import { sopwithTriplane } from '../src/aircraft/specs/sopwithTriplane';
+import { fokkerDVIII } from '../src/aircraft/specs/fokkerDVIII';
+import { junkersDI } from '../src/aircraft/specs/junkersDI';
+import { sopwithDolphin } from '../src/aircraft/specs/sopwithDolphin';
 import { ENEMY_LIVERIES } from '../src/aircraft/livery';
 import { bindAircraftModel } from '../src/aircraft/model/bindModel';
 import { MODELS } from '../src/aircraft/models';
@@ -94,6 +99,7 @@ describe('plane line-up', () => {
     expect(DEFAULT_ENEMY.id).toBe('spad-xiii');
     expect(AIRCRAFT.map((a) => a.id)).toEqual([
       'sopwith-camel', 'spad-xiii', 'fokker-dr1', 'fokker-dvii', 'se5a', 'albatros-dv', 'nieuport-17',
+      'fokker-eiii', 'sopwith-triplane', 'fokker-dviii', 'junkers-di', 'sopwith-dolphin',
     ]);
   });
 
@@ -119,12 +125,17 @@ describe('plane line-up', () => {
 });
 
 describe.each([
-  ['SPAD XIII', spadXIII, { span: 8.25, length: [6.0, 6.5], ailerons: 2 }],
-  ['Fokker Dr.I', fokkerDr1, { span: 7.19, length: [5.5, 6.0], ailerons: 2 }],
-  ['Fokker D.VII', fokkerDVII, { span: 8.9, length: [6.8, 7.1], ailerons: 2 }],
-  ['SE5a', se5a, { span: 8.11, length: [6.1, 6.6], ailerons: 4 }],
-  ['Albatros D.V', albatrosDV, { span: 9.04, length: [7.0, 7.6], ailerons: 2 }],
-  ['Nieuport 17', nieuport17, { span: 8.16, length: [5.5, 6.1], ailerons: 2 }],
+  ['SPAD XIII', spadXIII, { span: 8.25, length: [6.0, 6.5], ailerons: 2, muzzles: 2 }],
+  ['Fokker Dr.I', fokkerDr1, { span: 7.19, length: [5.5, 6.0], ailerons: 2, muzzles: 2 }],
+  ['Fokker D.VII', fokkerDVII, { span: 8.9, length: [6.8, 7.1], ailerons: 2, muzzles: 2 }],
+  ['SE5a', se5a, { span: 8.11, length: [6.1, 6.6], ailerons: 4, muzzles: 2 }],
+  ['Albatros D.V', albatrosDV, { span: 9.04, length: [7.0, 7.6], ailerons: 2, muzzles: 2 }],
+  ['Nieuport 17', nieuport17, { span: 8.16, length: [5.5, 6.1], ailerons: 2, muzzles: 2 }],
+  ['Fokker E.III', fokkerEIII, { span: 9.52, length: [6.9, 7.5], ailerons: 2, muzzles: 1 }],
+  ['Sopwith Triplane', sopwithTriplane, { span: 8.08, length: [5.4, 6.0], ailerons: 6, muzzles: 1 }],
+  ['Fokker D.VIII', fokkerDVIII, { span: 8.34, length: [5.6, 6.2], ailerons: 2, muzzles: 2 }],
+  ['Junkers D.I', junkersDI, { span: 9.0, length: [6.9, 7.6], ailerons: 2, muzzles: 2 }],
+  ['Sopwith Dolphin', sopwithDolphin, { span: 9.91, length: [6.4, 7.1], ailerons: 4, muzzles: 2 }],
 ] as const)('%s', (_name, spec, dims) => {
   it('has a complete, valid model', () => {
     const { model, report } = bindAircraftModel(MODELS[spec.modelId]());
@@ -134,7 +145,7 @@ describe.each([
     expect(model.size.length).toBeGreaterThan(dims.length[0]);
     expect(model.size.length).toBeLessThan(dims.length[1]);
     expect(model.surfaces.filter((s) => s.kind === 'aileronL' || s.kind === 'aileronR')).toHaveLength(dims.ailerons);
-    expect(model.muzzles).toHaveLength(2);
+    expect(model.muzzles).toHaveLength(dims.muzzles);
     expect(model.hitZones.size).toBe(7);
   });
 
