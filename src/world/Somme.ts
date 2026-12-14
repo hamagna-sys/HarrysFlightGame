@@ -3,6 +3,7 @@ import {
   CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
+  DodecahedronGeometry,
   Group,
   InstancedMesh,
   Matrix4,
@@ -14,90 +15,210 @@ import {
 } from 'three';
 import { smoothstep } from '../flight/math';
 import type { Airfield } from './Airfield';
-import { fbm } from './noise';
+import { sampleSommeDem, SOMME_CENTER_LAT, SOMME_CENTER_LON } from './sommeDem';
 
 /**
- * Somme Sector — Spring 1916 (Picardy, France).
+ * Somme Sector — Spring 1916 (Picardy, France), true 1:1 scale (32 km × 32 km).
  *
- * Geography (32 km × 32 km, north = -Z, east = +X):
- * - West (-X): Allied (British RFC / French) side — Bertangles/Albert grass strip, Albert Basilica.
- * - Centre (x ≈ 0..+1200): The Front Line & No Man's Land curving east around the Fricourt/Mametz salient.
- * - East (+X): German side — Thiepval & Pozières chalk ridges, Delville/High Woods, Bapaume grass strip.
- * - South (z ≈ +3200): The winding Somme River valley flowing east-to-west, joined by the Ancre tributary.
+ * Projection: equirectangular centred at 50.015° N, 2.695° E (north = -Z, east = +X).
+ * Elevation: baked 257×257 real-world DEM (AWS Terrarium SRTM / EU-DEM, 125 m spacing, 0.56 m step).
  */
 
+const M_PER_DEG_LAT = 111230;
+const M_PER_DEG_LON = 111320 * Math.cos((SOMME_CENTER_LAT * Math.PI) / 180);
+
+/** Convert WGS84 (lat, lon) in degrees to world (x, z) in metres (+X east, -Z north). */
+export function sommeLatLonToXZ(lat: number, lon: number): [number, number] {
+  return [(lon - SOMME_CENTER_LON) * M_PER_DEG_LON, -(lat - SOMME_CENTER_LAT) * M_PER_DEG_LAT];
+}
+
+export type MapLabelKind = 'town' | 'wood' | 'ridge' | 'river' | 'airfield' | 'front';
+
+export interface MapLabel {
+  name: string;
+  x: number;
+  z: number;
+  kind: MapLabelKind;
+}
+
+const pt = (lat: number, lon: number): [number, number] => sommeLatLonToXZ(lat, lon);
+
+// Historical Spring 1916 airfields within the 32 km × 32 km sector.
+const [lealX, lealZ] = pt(50.0686, 2.5214);
+const [bapaumeFieldX, bapaumeFieldZ] = pt(50.106, 2.868);
+
 export const SOMME_ALLIED_FIELD: Airfield = {
-  name: 'Bertangles (RFC)',
-  x: -5400,
-  z: 600,
-  heading: Math.PI / 2, // east, towards the front line
+  name: 'Lealvillers (RFC)',
+  x: Math.round(lealX),
+  z: Math.round(lealZ),
+  heading: Math.PI * 0.55, // east-southeast towards Albert / Thiepval
   length: 900,
   width: 120,
 };
 
 export const SOMME_GERMAN_FIELD: Airfield = {
   name: 'Bapaume (German)',
-  x: 5600,
-  z: -1400,
-  heading: -Math.PI / 2, // west, towards the front line
+  x: Math.round(bapaumeFieldX),
+  z: Math.round(bapaumeFieldZ),
+  heading: -Math.PI * 0.65, // southwest towards Pozières / Albert
   length: 900,
   width: 120,
 };
 
-/** Z-coordinate of the meandering Somme River across the southern sector (flows east -> west). */
-export function sommeRiverZ(x: number): number {
-  return 3400 + 680 * Math.sin(x / 2300 + 0.4) + 290 * Math.cos(x / 1050 - 0.6);
-}
+/**
+ * Spring 1916 (pre-1 July) Front Line polyline from north to south:
+ * Gommecourt -> Serre -> Beaumont-Hamel -> Thiepval -> Ovillers -> La Boisselle
+ * -> Fricourt (German salient bulging west!) -> turns east along Mametz -> Montauban
+ * -> Maricourt -> crosses the Somme near Curlu / Frise -> south past Dompierre / Fay.
+ */
+export const SOMME_FRONT_LINE: readonly [number, number][] = [
+  pt(50.155, 2.642), // North of Gommecourt
+  pt(50.141, 2.636), // Gommecourt (west salient)
+  pt(50.123, 2.655), // Hébuterne / Serre
+  pt(50.098, 2.659), // Serre / Hawthorn Ridge
+  pt(50.082, 2.652), // Beaumont-Hamel
+  pt(50.067, 2.662), // Ancre crossing (St-Pierre-Divion)
+  pt(50.054, 2.677), // West of Thiepval
+  pt(50.036, 2.688), // Ovillers
+  pt(50.021, 2.691), // La Boisselle (Lochnagar)
+  pt(50.004, 2.703), // West of Fricourt (German salient bulges west)
+  pt(49.994, 2.708), // South of Fricourt — sharp turn east!
+  pt(49.992, 2.736), // South of Mametz
+  pt(49.991, 2.768), // Carnoy / south of Montauban
+  pt(49.983, 2.790), // Maricourt (British-French junction)
+  pt(49.963, 2.811), // Curlu / Somme River crossing
+  pt(49.946, 2.818), // Frise / Dompierre
+  pt(49.918, 2.814), // Fay / Estrées
+  pt(49.878, 2.812), // South edge (towards Chaulnes)
+];
 
-/** X-coordinate of the Ancre stream flowing NE -> SW through Albert to join the Somme. */
-export function ancreStreamX(z: number): number {
-  return -2100 - (z + 800) * 0.42 + 260 * Math.sin(z / 1300);
+/** Winding Somme River (east -> west across the southern sector: Feuillères -> Curlu -> Bray -> Corbie). */
+export const SOMME_RIVER_PATH: readonly [number, number][] = [
+  pt(49.941, 2.918), // East edge (west of Péronne)
+  pt(49.949, 2.878), // Feuillères / Hem
+  pt(49.956, 2.842), // Frise
+  pt(49.961, 2.815), // Curlu
+  pt(49.951, 2.778), // Suzanne / Cappy
+  pt(49.939, 2.721), // Bray-sur-Somme
+  pt(49.934, 2.681), // Étinehem
+  pt(49.911, 2.646), // Chipilly bend
+  pt(49.917, 2.608), // Cerisy / Sailly-Laurette
+  pt(49.918, 2.573), // Sailly-le-Sec
+  pt(49.922, 2.548), // Vaux-sur-Somme
+  pt(49.908, 2.509), // Corbie (Ancre confluence)
+  pt(49.898, 2.472), // West edge (towards Amiens)
+];
+
+/** Ancre stream flowing NE -> SW from Miraumont through Thiepval and Albert to join the Somme at Corbie. */
+export const ANCRE_RIVER_PATH: readonly [number, number][] = [
+  pt(50.106, 2.734), // Miraumont
+  pt(50.085, 2.708), // Grandcourt
+  pt(50.068, 2.671), // St-Pierre-Divion / Hamel
+  pt(50.044, 2.657), // Aveluy marshes
+  pt(50.004, 2.651), // Albert
+  pt(49.974, 2.633), // Dernancourt
+  pt(49.956, 2.602), // Buire-sur-l'Ancre
+  pt(49.946, 2.578), // Ribemont-sur-Ancre
+  pt(49.932, 2.555), // Méricourt-l'Abbé / Heilly
+  pt(49.914, 2.517), // Bonnay / Corbie
+  pt(49.908, 2.509), // Confluence with Somme
+];
+
+/** Dead-straight D929 Roman road: Albert -> La Boisselle -> Pozières -> Le Sars -> Bapaume. */
+export const ALBERT_BAPAUME_ROAD: readonly [number, number][] = [
+  pt(49.975, 2.575), // SW from Albert towards Amiens
+  pt(50.0044, 2.6481), // Albert
+  pt(50.0206, 2.6956), // La Boisselle
+  pt(50.0400, 2.7244), // Pozières
+  pt(50.0725, 2.7908), // Le Sars
+  pt(50.1036, 2.8511), // Bapaume
+  pt(50.125, 2.892), // NE towards Cambrai
+];
+
+/** Labeled historical locations for the Tactical Map overlay. */
+export const SOMME_LABELS: readonly MapLabel[] = [
+  { name: 'Lealvillers (RFC)', x: SOMME_ALLIED_FIELD.x, z: SOMME_ALLIED_FIELD.z, kind: 'airfield' },
+  { name: 'Bapaume (German)', x: SOMME_GERMAN_FIELD.x, z: SOMME_GERMAN_FIELD.z, kind: 'airfield' },
+  ...([
+    ['Albert', 50.0044, 2.6481, 'town'],
+    ['Bapaume', 50.1036, 2.8511, 'town'],
+    ['Bray-sur-Somme', 49.9403, 2.7181, 'town'],
+    ['Corbie', 49.9089, 2.5078, 'town'],
+    ['Gommecourt', 50.1419, 2.6461, 'town'],
+    ['Beaumont-Hamel', 50.0836, 2.6556, 'town'],
+    ['Thiepval', 50.0542, 2.6889, 'ridge'],
+    ['Pozières', 50.0400, 2.7244, 'ridge'],
+    ['La Boisselle', 50.0206, 2.6956, 'town'],
+    ['Fricourt', 49.9978, 2.7144, 'town'],
+    ['Mametz', 49.9969, 2.7372, 'town'],
+    ['Montauban', 50.0047, 2.7808, 'town'],
+    ['Maricourt', 49.9806, 2.7850, 'town'],
+    ['Combles', 50.0094, 2.8658, 'town'],
+    ['Mametz Wood', 50.0156, 2.7525, 'wood'],
+    ['High Wood', 50.0383, 2.7908, 'wood'],
+    ['Delville Wood', 50.0267, 2.8125, 'wood'],
+    ['Trônes Wood', 50.0086, 2.8178, 'wood'],
+    ['Somme River', 49.935, 2.680, 'river'],
+    ['Ancre', 49.965, 2.620, 'river'],
+  ] as const).map(([name, lat, lon, kind]) => {
+    const [x, z] = pt(lat, lon);
+    return { name, x, z, kind };
+  }),
+];
+
+/** Minimum distance from point (x, z) to a polyline. */
+export function distanceToPolyline(x: number, z: number, poly: readonly [number, number][]): number {
+  let best = Infinity;
+  for (let i = 0; i < poly.length - 1; i++) {
+    const [ax, az] = poly[i];
+    const [bx, bz] = poly[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const l2 = dx * dx + dz * dz;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+    const d = Math.hypot(x - (ax + t * dx), z - (az + t * dz));
+    if (d < best) best = d;
+  }
+  return best;
 }
 
 /**
- * X-coordinate of the Spring 1916 Front Line (No Man's Land centre).
- * Curves east around the Fricourt / Mametz salient (z ≈ 1200) and west near Thiepval (z ≈ -2400).
+ * Signed distance to the Spring 1916 Front Line (< 0 = Allied West/South, > 0 = German East/North).
+ * Magnitude is the true shortest distance to the front-line polyline.
  */
-export function frontLineX(z: number): number {
-  const fricourtSalient = 1050 * Math.exp(-(((z - 1200) / 1450) ** 2));
-  const thiepvalBend = -480 * Math.exp(-(((z + 2400) / 1700) ** 2));
-  const meander = 220 * Math.sin(z / 1600) + 110 * Math.cos(z / 680);
-  return 150 + fricourtSalient + thiepvalBend + meander;
-}
-
-/** Signed east-west offset from the Front Line (< 0 = Allied West, > 0 = German East). */
 export function frontLineOffset(x: number, z: number): number {
-  return x - frontLineX(z);
+  let bestD = Infinity;
+  let bestSign = 1;
+  for (let i = 0; i < SOMME_FRONT_LINE.length - 1; i++) {
+    const [ax, az] = SOMME_FRONT_LINE[i];
+    const [bx, bz] = SOMME_FRONT_LINE[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const l2 = dx * dx + dz * dz;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+    const px = ax + t * dx;
+    const pz = az + t * dz;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < bestD) {
+      bestD = d;
+      // Polyline runs north -> south (+Z); cross product > 0 is to the left (East / German side).
+      const cross = (x - ax) * dz - (z - az) * dx;
+      bestSign = cross >= 0 ? 1 : -1;
+    }
+  }
+  return bestD * bestSign;
 }
 
-/** Rolling Picardy chalk downs with the Somme River valley and Ancre stream carved in. */
+/** True if (x, z) lies inside the Somme River or Ancre channel. */
+export function isSommeWater(x: number, z: number): boolean {
+  return distanceToPolyline(x, z, SOMME_RIVER_PATH) < 72 || distanceToPolyline(x, z, ANCRE_RIVER_PATH) < 34;
+}
+
+/** Real-world Picardy DEM elevation (metres ASL) with soft drop at the outer edge of the 32 km world. */
 export function sommeNaturalHeight(x: number, z: number, half: number): number {
-  // Gentle rolling Picardy chalk hills (roughly 65-145 m).
-  const hills = fbm(x / 4800 + 3.1, z / 4800 - 1.7, 4, 1916);
-  const detail = fbm(x / 1600 - 4.2, z / 1600 + 2.5, 3, 1917);
-  // Subtle Pozières / Thiepval high ground on the German side of the line.
-  const ridgeBoost = 28 * smoothstep(-400, 2600, frontLineOffset(x, z)) * smoothstep(2800, -4000, z);
-  let h = 58 + hills * 78 + (detail - 0.5) * 20 + ridgeBoost;
-
-  // Carve the winding Somme River valley (wide marshy valley with water at y = 0).
-  const dSomme = Math.abs(z - sommeRiverZ(x));
-  const sommeValley = 1 - smoothstep(140, 1100, dSomme);
-  const sommeChannel = 1 - smoothstep(75, 195, dSomme);
-  h = h * (1 - sommeValley * 0.82) + 14 * (sommeValley * 0.82);
-  h = h * (1 - sommeChannel) + -9 * sommeChannel;
-
-  // Carve the Ancre tributary north of the Somme.
-  if (z < sommeRiverZ(x) + 120) {
-    const dAncre = Math.abs(x - ancreStreamX(z));
-    const ancreValley = 1 - smoothstep(70, 520, dAncre);
-    const ancreChannel = 1 - smoothstep(38, 105, dAncre);
-    h = h * (1 - ancreValley * 0.65) + 18 * (ancreValley * 0.65);
-    h = h * (1 - ancreChannel) + -5 * ancreChannel;
-  }
-
-  // Soft drop to sea only at the very edge of the 32 km world.
+  const h = sampleSommeDem(x, z, half);
   const r = Math.max(Math.abs(x), Math.abs(z)) / half;
-  const edgeMask = 1 - smoothstep(0.93, 0.99, r);
+  const edgeMask = 1 - smoothstep(0.95, 0.995, r);
   return h * edgeMask + -120 * (1 - edgeMask);
 }
 
@@ -115,107 +236,165 @@ function mulberry32(seed: number): () => number {
 const mat = (color: number, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}) =>
   new MeshStandardMaterial({ color, flatShading: true, roughness: 0.92, metalness: 0.04, ...extra });
 
-/**
- * Build Spring 1916 Somme landmarks draped onto the terrain:
- * - Zig-zag Allied & German front-line and support trenches with white Picardy chalk parapets
- * - Shell craters across No Man's Land
- * - Instanced Picardy woods (Thiepval, Mametz, Delville, High Wood, and rear copses)
- * - Observation balloons (Allied & German) on tether cables
- * - Albert village & red-brick Basilica with the leaning Golden Virgin
- * - Wooden/stone bridges across the Somme River
- */
-export function createSommeLandmarks(heightAt: (x: number, z: number) => number): Group {
-  const root = new Group();
-  root.name = 'somme-landmarks';
-  const rand = mulberry32(191604);
-
-  // 1. Zig-zag trench lines (front + support on both Allied and German sides).
-  const trenchDark = mat(0x2a241b, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
-  const chalkLip = mat(0xd8d1be, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 });
-  const offsets = [-460, -170, 170, 460]; // Allied support, Allied front, German front, German support
-  const trenchSegs: { x: number; y: number; z: number; len: number; yaw: number; pitch: number }[] = [];
-
-  for (const off of offsets) {
-    const step = 150;
-    let prevX = 0;
-    let prevZ = 0;
-    let hasPrev = false;
-    for (let z = -10500; z <= 10500; z += step) {
-      const zig = ((Math.round(z / step) % 2 === 0 ? 1 : -1) * 34);
-      const x = frontLineX(z) + off + zig;
-      const y = heightAt(x, z);
-      // Skip where the line crosses the Somme River channel.
-      if (y <= 2) {
-        hasPrev = false;
-        continue;
-      }
-      if (hasPrev) {
-        const py = heightAt(prevX, prevZ);
-        const dx = x - prevX;
-        const dy = y - py;
-        const dz = z - prevZ;
-        const horiz = Math.hypot(dx, dz);
-        const len = Math.hypot(horiz, dy);
-        trenchSegs.push({
-          x: (x + prevX) / 2,
-          y: (y + py) / 2 + 0.35,
-          z: (z + prevZ) / 2,
-          len: len + 6,
-          yaw: Math.atan2(dx, dz),
-          pitch: -Math.atan2(dy, horiz),
-        });
-      }
-      prevX = x;
-      prevZ = z;
-      hasPrev = true;
+/** Helper to lay an instanced ribbon along a polyline draped over terrain. */
+function buildDrapedRibbon(
+  poly: readonly [number, number][],
+  heightAt: (x: number, z: number) => number,
+  width: number,
+  thickness: number,
+  yOffset: number,
+  step: number,
+  material: MeshStandardMaterial,
+  skipFn?: (x: number, z: number) => boolean,
+): InstancedMesh {
+  const segs: { x: number; y: number; z: number; len: number; yaw: number; pitch: number }[] = [];
+  for (let i = 0; i < poly.length - 1; i++) {
+    const [ax, az] = poly[i];
+    const [bx, bz] = poly[i + 1];
+    const total = Math.hypot(bx - ax, bz - az);
+    const n = Math.max(1, Math.ceil(total / step));
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n;
+      const t1 = (k + 1) / n;
+      const x0 = ax + (bx - ax) * t0;
+      const z0 = az + (bz - az) * t0;
+      const x1 = ax + (bx - ax) * t1;
+      const z1 = az + (bz - az) * t1;
+      const mx = (x0 + x1) / 2;
+      const mz = (z0 + z1) / 2;
+      if (skipFn && skipFn(mx, mz)) continue;
+      const y0 = heightAt(x0, z0);
+      const y1 = heightAt(x1, z1);
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const dz = z1 - z0;
+      const horiz = Math.hypot(dx, dz);
+      segs.push({
+        x: mx,
+        y: (y0 + y1) / 2 + yOffset,
+        z: mz,
+        len: Math.hypot(horiz, dy) + 6,
+        yaw: Math.atan2(dx, dz),
+        pitch: -Math.atan2(dy, horiz),
+      });
     }
   }
-
+  const mesh = new InstancedMesh(new BoxGeometry(width, thickness, 1), material, Math.max(1, segs.length));
+  mesh.count = segs.length;
   const m4 = new Matrix4();
   const q = new Quaternion();
-  const p = new Vector3();
-  const s = new Vector3();
   const qYaw = new Quaternion();
   const qPitch = new Quaternion();
+  const p = new Vector3();
+  const s = new Vector3();
   const yAxis = new Vector3(0, 1, 0);
   const xAxis = new Vector3(1, 0, 0);
-
-  const chalkMesh = new InstancedMesh(new BoxGeometry(18, 0.7, 1), chalkLip, trenchSegs.length);
-  const darkMesh = new InstancedMesh(new BoxGeometry(7.5, 0.9, 1), trenchDark, trenchSegs.length);
-  trenchSegs.forEach((seg, i) => {
+  segs.forEach((seg, i) => {
     qYaw.setFromAxisAngle(yAxis, seg.yaw);
     qPitch.setFromAxisAngle(xAxis, seg.pitch);
     q.copy(qYaw).multiply(qPitch);
     p.set(seg.x, seg.y, seg.z);
     s.set(1, 1, seg.len);
     m4.compose(p, q, s);
-    chalkMesh.setMatrixAt(i, m4);
-    p.y += 0.2;
-    m4.compose(p, q, s);
-    darkMesh.setMatrixAt(i, m4);
+    mesh.setMatrixAt(i, m4);
   });
-  chalkMesh.instanceMatrix.needsUpdate = true;
-  darkMesh.instanceMatrix.needsUpdate = true;
-  root.add(chalkMesh, darkMesh);
+  mesh.instanceMatrix.needsUpdate = true;
+  return mesh;
+}
 
-  // 2. Shell craters scattered through No Man's Land.
-  const craterCount = 220;
+/** Offset a polyline laterally by `offset` metres (positive = East/German side). */
+function offsetPolyline(poly: readonly [number, number][], offset: number, zigAmp: number, step: number): [number, number][] {
+  const out: [number, number][] = [];
+  let idx = 0;
+  for (let i = 0; i < poly.length - 1; i++) {
+    const [ax, az] = poly[i];
+    const [bx, bz] = poly[i + 1];
+    const segLen = Math.hypot(bx - ax, bz - az);
+    const nx = (bz - az) / segLen; // left normal (+X when heading south)
+    const nz = -(bx - ax) / segLen;
+    const n = Math.max(1, Math.round(segLen / step));
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      const zig = (idx++ % 2 === 0 ? 1 : -1) * zigAmp;
+      out.push([ax + (bx - ax) * t + nx * (offset + zig), az + (bz - az) * t + nz * (offset + zig)]);
+    }
+  }
+  const last = poly[poly.length - 1];
+  out.push([last[0] + offset, last[1]]);
+  return out;
+}
+
+/**
+ * Build Spring 1916 Somme landmarks draped onto the real-world Picardy DEM:
+ * - Real Somme River & Ancre River water ribbons + crossings
+ * - Dead-straight D929 Roman road (Albert -> La Boisselle -> Pozières -> Bapaume)
+ * - Historically placed Spring 1916 zig-zag trenches (with west-bulging Fricourt salient) & chalk parapets
+ * - Modest Spring 1916 shell craters in No Man's Land
+ * - Deciduous Picardy woods (Thiepval, Mametz, Delville, High Wood, Trônes Wood, & rear copses)
+ * - Tethered Allied & German observation balloons
+ * - Albert town & red-brick Basilica with the leaning Golden Virgin
+ */
+export function createSommeLandmarks(heightAt: (x: number, z: number) => number): Group {
+  const root = new Group();
+  root.name = 'somme-landmarks';
+  const rand = mulberry32(191604);
+
+  // 1. Somme River & Ancre tributary draped along their real valleys.
+  const riverMat = new MeshStandardMaterial({
+    color: 0x3b6f84,
+    roughness: 0.35,
+    metalness: 0.12,
+    flatShading: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
+  });
+  root.add(buildDrapedRibbon(SOMME_RIVER_PATH, heightAt, 110, 0.8, 0.5, 220, riverMat));
+  root.add(buildDrapedRibbon(ANCRE_RIVER_PATH, heightAt, 46, 0.7, 0.45, 220, riverMat));
+
+  // 2. D929 Albert -> Bapaume straight Roman road (classic RFC navigation landmark).
+  const roadMat = mat(0x9a9280, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  root.add(buildDrapedRibbon(ALBERT_BAPAUME_ROAD, heightAt, 22, 0.5, 0.4, 240, roadMat));
+
+  // 3. Zig-zag Allied & German front/support trenches with bright Picardy chalk parapets.
+  const trenchDark = mat(0x2a241b, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 });
+  const chalkLip = mat(0xdcd6c4, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5 });
+  const skipWater = (x: number, z: number) => isSommeWater(x, z);
+  for (const off of [-420, -150, 150, 420]) {
+    const line = offsetPolyline(SOMME_FRONT_LINE, off, 28, 160);
+    root.add(buildDrapedRibbon(line, heightAt, 16, 0.6, 0.35, 160, chalkLip, skipWater));
+    root.add(buildDrapedRibbon(line, heightAt, 6.5, 0.8, 0.55, 160, trenchDark, skipWater));
+  }
+
+  // 4. Shell craters along No Man's Land (Spring 1916 — lighter than July/August moonscape).
+  const craterCount = 140;
   const craterRimMesh = new InstancedMesh(new CircleGeometry(1, 7).rotateX(-Math.PI / 2), chalkLip, craterCount);
   const craterPitMesh = new InstancedMesh(new CircleGeometry(1, 7).rotateX(-Math.PI / 2), trenchDark, craterCount);
+  const m4 = new Matrix4();
+  const q = new Quaternion();
+  const p = new Vector3();
+  const s = new Vector3();
+  const yAxis = new Vector3(0, 1, 0);
+
   let placedCraters = 0;
   for (let i = 0; i < craterCount * 2 && placedCraters < craterCount; i++) {
-    const z = (rand() - 0.5) * 19000;
-    const x = frontLineX(z) + (rand() - 0.5) * 820;
+    const segIdx = Math.floor(rand() * (SOMME_FRONT_LINE.length - 1));
+    const t = rand();
+    const [ax, az] = SOMME_FRONT_LINE[segIdx];
+    const [bx, bz] = SOMME_FRONT_LINE[segIdx + 1];
+    const x = ax + (bx - ax) * t + (rand() - 0.5) * 560;
+    const z = az + (bz - az) * t + (rand() - 0.5) * 560;
+    if (isSommeWater(x, z)) continue;
     const y = heightAt(x, z);
-    if (y <= 3) continue;
-    const r = 7 + rand() * 14;
+    if (y <= 5) continue;
+    const r = 6 + rand() * 11;
     q.setFromAxisAngle(yAxis, rand() * Math.PI * 2);
     p.set(x, y + 0.35, z);
     s.set(r, 1, r);
     m4.compose(p, q, s);
     craterRimMesh.setMatrixAt(placedCraters, m4);
     p.y += 0.12;
-    s.set(r * 0.62, 1, r * 0.62);
+    s.set(r * 0.6, 1, r * 0.6);
     m4.compose(p, q, s);
     craterPitMesh.setMatrixAt(placedCraters, m4);
     placedCraters++;
@@ -225,40 +404,42 @@ export function createSommeLandmarks(heightAt: (x: number, z: number) => number)
   craterPitMesh.instanceMatrix.needsUpdate = true;
   root.add(craterRimMesh, craterPitMesh);
 
-  // 3. Instanced Picardy woods (Thiepval Wood, Mametz Wood, Delville Wood, High Wood, & rear copses).
-  const woodCentres: [number, number, number, number][] = [
-    [-600, -2400, 420, 48], // Thiepval Wood
-    [1350, 900, 520, 60], // Mametz Wood
-    [2550, 200, 460, 52], // Delville Wood
-    [2900, -1150, 440, 48], // High Wood
-    [2200, 1750, 380, 40], // Trônes Wood
-    [-3400, -2600, 460, 42], // Allied rear copse NW
-    [-4200, 2200, 420, 36], // Allied river wood
-    [4300, 1400, 460, 42], // German rear wood SE
-    [3800, -3400, 480, 44], // German rear wood NE
+  // 5. Deciduous Picardy woods at their real 1916 coordinates (rounded leafy crowns).
+  const woodSpecs: [number, number, number, number][] = [
+    [...pt(50.055, 2.671), 360, 42], // Thiepval Wood
+    [...pt(50.0156, 2.7525), 540, 68], // Mametz Wood
+    [...pt(50.0267, 2.8125), 480, 58], // Delville Wood
+    [...pt(50.0383, 2.7908), 440, 52], // High Wood (Bois des Fourcaux)
+    [...pt(50.0086, 2.8178), 380, 44], // Trônes Wood
+    [...pt(50.017, 2.773), 340, 38], // Bernafay Wood
+    [...pt(50.068, 2.585), 520, 48], // Allied rear wood (Bouzincourt / Senlis)
+    [...pt(49.965, 2.555), 500, 46], // Allied Ancre valley wood
+    [...pt(50.075, 2.885), 520, 48], // German rear wood (south of Bapaume)
   ];
   const treePositions: { x: number; y: number; z: number; h: number }[] = [];
-  for (const [wx, wz, rad, count] of woodCentres) {
+  for (const [wx, wz, rad, count] of woodSpecs) {
     for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2;
       const d = Math.sqrt(rand()) * rad;
       const x = wx + Math.cos(a) * d;
       const z = wz + Math.sin(a) * d;
+      if (isSommeWater(x, z)) continue;
       const y = heightAt(x, z);
-      if (y <= 4) continue;
-      treePositions.push({ x, y, z, h: 11 + rand() * 9 });
+      if (y <= 5) continue;
+      treePositions.push({ x, y, z, h: 12 + rand() * 8 });
     }
   }
   const trunks = new InstancedMesh(new CylinderGeometry(0.9, 1.3, 1, 5), mat(0x5a432d), treePositions.length);
-  const crowns = new InstancedMesh(new ConeGeometry(5.5, 1, 6), mat(0x3a612d), treePositions.length);
+  const crowns = new InstancedMesh(new DodecahedronGeometry(6.2, 0), mat(0x3e6830), treePositions.length);
   treePositions.forEach((t, i) => {
     q.setFromAxisAngle(yAxis, rand() * Math.PI * 2);
-    p.set(t.x, t.y + t.h * 0.25, t.z);
-    s.set(1, t.h * 0.5, 1);
+    p.set(t.x, t.y + t.h * 0.28, t.z);
+    s.set(1, t.h * 0.56, 1);
     m4.compose(p, q, s);
     trunks.setMatrixAt(i, m4);
     p.set(t.x, t.y + t.h * 0.72, t.z);
-    s.set(0.8 + (t.h - 11) * 0.05, t.h * 0.72, 0.8 + (t.h - 11) * 0.05);
+    const sc = 0.85 + (t.h - 12) * 0.05;
+    s.set(sc * 1.1, sc * 0.88, sc * 1.1);
     m4.compose(p, q, s);
     crowns.setMatrixAt(i, m4);
   });
@@ -266,26 +447,25 @@ export function createSommeLandmarks(heightAt: (x: number, z: number) => number)
   crowns.instanceMatrix.needsUpdate = true;
   root.add(trunks, crowns);
 
-  // 4. Observation balloons (Caquot / Drachen) floating behind both lines on tether cables.
+  // 6. Observation balloons (Allied Caquot / German Drachen) behind both lines.
   const balloons: [number, number, number, number][] = [
-    [-2200, -2800, 390, 0xc8ccd0], // Allied silver-grey
-    [-2100, 400, 420, 0xc8ccd0],
-    [-2500, 2600, 380, 0xc8ccd0],
-    [2600, -2600, 410, 0xc4a86b], // German ochre-buff
-    [2900, 600, 430, 0xc4a86b],
-    [2400, 2900, 390, 0xc4a86b],
+    [...pt(50.070, 2.615), 400, 0xc8ccd0], // Allied NW (behind Beaumont-Hamel)
+    [...pt(50.015, 2.635), 420, 0xc8ccd0], // Allied centre (near Albert)
+    [...pt(49.960, 2.740), 390, 0xc8ccd0], // Allied south (near Bray)
+    [...pt(50.078, 2.735), 410, 0xc4a86b], // German north (Miraumont)
+    [...pt(50.032, 2.775), 430, 0xc4a86b], // German centre (Martinpuich / High Wood)
+    [...pt(49.985, 2.860), 395, 0xc4a86b], // German south (Combles)
   ];
   const cableMat = mat(0x282828);
   for (const [bx, bz, agl, hex] of balloons) {
     const gy = heightAt(bx, bz);
-    if (gy <= 2) continue;
+    if (gy <= 5) continue;
     const bMat = mat(hex);
     const g = new Group();
     g.position.set(bx, gy + agl, bz);
     const body = new Mesh(new SphereGeometry(11, 10, 8), bMat);
     body.scale.set(0.95, 0.95, 2.35);
     g.add(body);
-    // Stabilising tail fins.
     for (let k = 0; k < 3; k++) {
       const fin = new Mesh(new BoxGeometry(1.5, 9, 11), bMat);
       const a = (k * Math.PI * 2) / 3;
@@ -293,37 +473,32 @@ export function createSommeLandmarks(heightAt: (x: number, z: number) => number)
       fin.rotation.z = -a;
       g.add(fin);
     }
-    // Tether cable down to the ground.
     const cable = new Mesh(new CylinderGeometry(0.18, 0.18, agl, 4), cableMat);
     cable.position.set(0, -agl / 2, 0);
     g.add(cable);
     root.add(g);
   }
 
-  // 5. Albert town & the famous red-brick Albert Basilica with its leaning Golden Virgin statue!
-  const albertX = -2550;
-  const albertZ = -700;
+  // 7. Albert town & red-brick Basilica Notre-Dame de Brebières with its leaning Golden Virgin!
+  const [albertX, albertZ] = pt(50.0044, 2.6481);
   const albertY = heightAt(albertX, albertZ);
-  if (albertY > 4) {
+  if (albertY > 5) {
     const town = new Group();
     town.position.set(albertX, albertY, albertZ);
     const brick = mat(0x9b5442);
     const roofMat = mat(0x4b4a4e);
     const stone = mat(0xc7bda9);
-    // Basilica nave + tall 70 m bell tower.
     town.add(new Mesh(new BoxGeometry(22, 18, 48), brick).translateY(9));
     town.add(new Mesh(new BoxGeometry(12, 62, 12), brick).translateY(31).translateZ(-24));
     town.add(new Mesh(new ConeGeometry(9.5, 16, 4).rotateY(Math.PI / 4), roofMat).translateY(68).translateZ(-24));
-    // Leaning Golden Virgin statue atop the damaged spire!
     const virgin = new Mesh(new CylinderGeometry(0.9, 1.3, 8, 6), mat(0xe8bd3c, { metalness: 0.65, roughness: 0.3 }));
     virgin.position.set(2.5, 76, -24);
-    virgin.rotation.z = -1.1; // famous near-horizontal lean!
+    virgin.rotation.z = -1.1; // famous near-horizontal lean since Jan 1915!
     town.add(virgin);
 
-    // Surrounding Picardy brick houses.
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 24; i++) {
       const a = rand() * Math.PI * 2;
-      const d = 45 + rand() * 170;
+      const d = 45 + rand() * 190;
       const hx = Math.cos(a) * d;
       const hz = Math.sin(a) * d;
       const hy = heightAt(albertX + hx, albertZ + hz) - albertY;
@@ -340,12 +515,17 @@ export function createSommeLandmarks(heightAt: (x: number, z: number) => number)
     root.add(town);
   }
 
-  // 6. Bridges spanning the Somme River valley at 3 crossings.
+  // 8. Bridges across the Somme River at Bray-sur-Somme, Curlu, and Corbie.
   const bridgeMat = mat(0x7c6a56);
-  for (const bx of [-3600, -600, 3200]) {
-    const bz = sommeRiverZ(bx);
-    const bridge = new Mesh(new BoxGeometry(14, 3.5, 290), bridgeMat);
-    bridge.position.set(bx, 3.5, bz);
+  for (const [lat, lon] of [
+    [49.939, 2.721], // Bray-sur-Somme
+    [49.961, 2.815], // Curlu
+    [49.908, 2.509], // Corbie
+  ]) {
+    const [bx, bz] = pt(lat, lon);
+    const by = heightAt(bx, bz);
+    const bridge = new Mesh(new BoxGeometry(14, 3.5, 145), bridgeMat);
+    bridge.position.set(bx, by + 2.2, bz);
     root.add(bridge);
   }
 

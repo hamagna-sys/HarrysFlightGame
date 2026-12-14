@@ -115,6 +115,8 @@ export class Game {
     this.hud = new HUD(hudRoot);
     this.minimap = new Minimap(hudRoot, this.world.terrain);
     this.minimap.airfields = this.world.airfields;
+    this.minimap.labels = this.world.map.labels ?? [];
+    this.minimap.mapName = this.world.map.name;
     this.setUnits(loadUnitSystem());
 
     window.addEventListener('resize', () => this.resize());
@@ -198,6 +200,7 @@ export class Game {
     if (input.wasPressed('respawn')) this.respawn();
     if (input.wasPressed('toggleHelp')) document.body.classList.toggle('show-help');
     if (input.wasPressed('minimapZoom')) this.minimap.cycleZoom();
+    if (input.wasPressed('toggleMap')) this.minimap.toggleFullMap();
     if (input.wasPressed('toggleUnits')) this.setUnits(this.units === 'imperial' ? 'metric' : 'imperial');
     if (input.wasPressed('airbrake') && this.player.spec.airbrake) this.airbrakeOn = !this.airbrakeOn;
 

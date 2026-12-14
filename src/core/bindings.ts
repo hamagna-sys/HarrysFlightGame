@@ -18,6 +18,7 @@ export const BINDINGS = {
   respawn: ['Enter', 'KeyR'],
   toggleHelp: ['KeyH'],
   minimapZoom: ['KeyM'],
+  toggleMap: ['KeyN', 'Tab'],
   toggleUnits: ['KeyU'],
   airbrake: ['KeyB'],
   /** Guns (the left mouse button fires too). */

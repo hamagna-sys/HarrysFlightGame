@@ -1,4 +1,11 @@
-import { frontLineOffset } from '../world/Somme';
+import {
+  ALBERT_BAPAUME_ROAD,
+  ANCRE_RIVER_PATH,
+  frontLineOffset,
+  SOMME_FRONT_LINE,
+  SOMME_RIVER_PATH,
+  type MapLabel,
+} from '../world/Somme';
 import { UNIT_SETS, type UnitSet } from './units';
 
 /** Anything the minimap can draw terrain from. */
@@ -31,42 +38,125 @@ const WHOLE_MAP = ZOOM_LEVELS.length - 1;
 const GRID_SPACING = 2000;
 
 /**
- * North-up minimap in the corner of the HUD.
+ * North-up minimap in the corner of the HUD, plus an expandable Tactical Map
+ * overlay (toggled with N or Tab) showing the entire sector with labeled locations.
  * The terrain is pre-rendered once into an offscreen image with hill shading.
  */
 export class Minimap {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly base: HTMLCanvasElement;
+  private readonly fullOverlay: HTMLDivElement;
+  private readonly fullCanvas: HTMLCanvasElement;
+  private readonly fullCtx: CanvasRenderingContext2D;
+  private readonly fullTitle: HTMLSpanElement;
+  private fullOpen = false;
   private zoomIndex = 1;
   /** Units for the scale bar. */
   units: UnitSet = UNIT_SETS.imperial;
   /** Landing strips to mark on the map. */
   airfields: readonly { x: number; z: number; heading: number; length: number; width: number }[] = [];
+  /** Labeled locations shown on the Tactical Map overlay (and nearby on the minimap). */
+  labels: readonly MapLabel[] = [];
+  /** Display title for the Tactical Map header. */
+  mapName = 'Tactical Map';
 
   constructor(
     root: HTMLElement,
     private readonly terrain: MinimapTerrain,
     cssSize = 210,
   ) {
+    const wrap = document.createElement('div');
+    wrap.className = 'minimap-wrap';
+
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'minimap';
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = this.canvas.height = Math.round(cssSize * dpr);
     this.canvas.style.width = this.canvas.style.height = `${cssSize}px`;
-    root.appendChild(this.canvas);
+    wrap.appendChild(this.canvas);
+
+    const hint = document.createElement('div');
+    hint.className = 'minimap-hint';
+    hint.textContent = 'M zoom · N / Tab map';
+    wrap.appendChild(hint);
+    root.appendChild(wrap);
+
     this.ctx = this.canvas.getContext('2d')!;
     this.base = this.renderBase();
+
+    // Expandable full-sector Tactical Map overlay with labeled locations.
+    this.fullOverlay = document.createElement('div');
+    this.fullOverlay.className = 'tactical-map hidden';
+    const frame = document.createElement('div');
+    frame.className = 'tactical-map-frame';
+
+    const header = document.createElement('div');
+    header.className = 'tactical-map-head';
+    this.fullTitle = document.createElement('span');
+    this.fullTitle.className = 'tactical-map-title';
+    const closeHint = document.createElement('span');
+    closeHint.className = 'tactical-map-close';
+    closeHint.textContent = 'N / Tab to close';
+    header.append(this.fullTitle, closeHint);
+
+    this.fullCanvas = document.createElement('canvas');
+    this.fullCanvas.className = 'tactical-map-canvas';
+    const fullPx = Math.round(720 * dpr);
+    this.fullCanvas.width = this.fullCanvas.height = fullPx;
+    this.fullCtx = this.fullCanvas.getContext('2d')!;
+
+    const legend = document.createElement('div');
+    legend.className = 'tactical-map-legend';
+    legend.innerHTML =
+      this.terrain.shape === 'somme'
+        ? '<span><i class="lg-dot lg-you"></i>You</span>' +
+          '<span><i class="lg-dot lg-enemy"></i>Enemy</span>' +
+          '<span><i class="lg-line lg-front"></i>Front Line</span>' +
+          '<span><i class="lg-line lg-road"></i>Roman Road</span>' +
+          '<span><i class="lg-line lg-river"></i>River</span>' +
+          '<span><i class="lg-dot lg-field"></i>Airfield</span>'
+        : '<span><i class="lg-dot lg-you"></i>You</span>' +
+          '<span><i class="lg-dot lg-enemy"></i>Enemy</span>' +
+          '<span><i class="lg-dot lg-field"></i>Airfield</span>';
+
+    frame.append(header, this.fullCanvas, legend);
+    this.fullOverlay.appendChild(frame);
+    root.appendChild(this.fullOverlay);
   }
 
   cycleZoom(): void {
     this.zoomIndex = (this.zoomIndex + 1) % ZOOM_LEVELS.length;
   }
 
+  toggleFullMap(): void {
+    this.fullOpen = !this.fullOpen;
+    this.fullTitle.textContent = this.mapName;
+    this.fullOverlay.classList.toggle('hidden', !this.fullOpen);
+  }
+
+  get isFullMapOpen(): boolean {
+    return this.fullOpen;
+  }
+
   update(s: MinimapState): void {
-    const ctx = this.ctx;
-    const px = this.canvas.width;
     const view = ZOOM_LEVELS[this.zoomIndex];
+    const whole = this.zoomIndex === WHOLE_MAP;
+    this.drawView(this.ctx, this.canvas.width, view, whole ? 0 : s.x, whole ? 0 : s.z, s, false);
+    if (this.fullOpen) {
+      this.drawView(this.fullCtx, this.fullCanvas.width, this.terrain.size * 1.03, 0, 0, s, true);
+    }
+  }
+
+  private drawView(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    view: number,
+    cx: number,
+    cz: number,
+    s: MinimapState,
+    fullMode: boolean,
+  ): void {
     const scale = px / view; // canvas pixels per metre
     const half = this.terrain.size / 2;
 
@@ -75,17 +165,13 @@ export class Minimap {
     ctx.fillRect(0, 0, px, px);
 
     // World -> canvas: north (-Z) is up, east (+X) is right.
-    // Centred on the player, except at the whole-map zoom.
-    const whole = this.zoomIndex === WHOLE_MAP;
-    const cx = whole ? 0 : s.x;
-    const cz = whole ? 0 : s.z;
     ctx.setTransform(scale, 0, 0, scale, px / 2 - cx * scale, px / 2 - cz * scale);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.base, -half, -half, this.terrain.size, this.terrain.size);
 
     // Grid.
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-    ctx.lineWidth = 1 / scale;
+    ctx.strokeStyle = fullMode ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = (fullMode ? 1.2 : 1) / scale;
     ctx.beginPath();
     const minX = Math.floor((cx - view) / GRID_SPACING) * GRID_SPACING;
     const minZ = Math.floor((cz - view) / GRID_SPACING) * GRID_SPACING;
@@ -100,7 +186,7 @@ export class Minimap {
     ctx.stroke();
 
     // Map edge.
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.38)';
     ctx.lineWidth = 1.5 / scale;
     ctx.strokeRect(-half, -half, this.terrain.size, this.terrain.size);
 
@@ -110,14 +196,19 @@ export class Minimap {
       ctx.save();
       ctx.translate(f.x, f.z);
       ctx.rotate(f.heading);
-      const w = Math.max(f.width, 4 / scale);
-      const l = Math.max(f.length, 10 / scale);
+      const w = Math.max(f.width, (fullMode ? 6 : 4) / scale);
+      const l = Math.max(f.length, (fullMode ? 16 : 10) / scale);
       ctx.fillRect(-w / 2, -l / 2, w, l);
       ctx.restore();
     }
 
+    // Location labels (all on Tactical Map; towns/airfields on zoomed corner minimap).
+    if (this.labels.length > 0 && (fullMode || view <= 12000)) {
+      this.drawLabels(ctx, px, cx, cz, scale, fullMode);
+    }
+
     // Enemies: red arrowheads, pinned to the frame edge when out of view.
-    const u0 = px / 210;
+    const u0 = fullMode ? px / 520 : px / 210;
     for (const c of s.contacts ?? []) {
       const m = 8 * u0;
       const ex = Math.min(px - m, Math.max(m, px / 2 + (c.x - cx) * scale));
@@ -125,7 +216,7 @@ export class Minimap {
       ctx.setTransform(1, 0, 0, 1, ex, ey);
       ctx.rotate(c.heading);
       ctx.fillStyle = '#ff5a4a';
-      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
       ctx.lineWidth = 1.2 * u0;
       ctx.beginPath();
       ctx.moveTo(0, -6.5 * u0);
@@ -141,7 +232,7 @@ export class Minimap {
     const playerX = Math.min(px - margin, Math.max(margin, px / 2 + (s.x - cx) * scale));
     const playerY = Math.min(px - margin, Math.max(margin, px / 2 + (s.z - cz) * scale));
     ctx.setTransform(1, 0, 0, 1, playerX, playerY);
-    const u = px / 210; // keep symbols the same size on any canvas resolution
+    const u = fullMode ? px / 520 : px / 210;
 
     if (s.aimHeading !== null) {
       ctx.save();
@@ -159,7 +250,7 @@ export class Minimap {
     ctx.save();
     ctx.rotate(s.heading);
     ctx.fillStyle = '#c8ffd0';
-    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
     ctx.lineWidth = 1.5 * u;
     ctx.beginPath();
     ctx.moveTo(0, -9 * u);
@@ -173,33 +264,110 @@ export class Minimap {
 
     // North marker (top-left badge) and scale bar.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    const ui = fullMode ? px / 620 : px / 210;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
     ctx.beginPath();
-    ctx.arc(16 * u, 16 * u, 10 * u, 0, Math.PI * 2);
+    ctx.arc(18 * ui, 18 * ui, 11 * ui, 0, Math.PI * 2);
     ctx.fill();
-    ctx.font = `bold ${12 * u}px Consolas, Menlo, monospace`;
+    ctx.font = `bold ${12 * ui}px Consolas, Menlo, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#c8ffd0';
-    ctx.fillText('N', 16 * u, 16.5 * u);
+    ctx.fillText('N', 18 * ui, 18.5 * ui);
 
     const [barMetres, barLabel] = this.units.scaleBars[view >= 20000 ? 2 : view >= 10000 ? 1 : 0];
     const barPx = barMetres * scale;
-    const x0 = 10 * u;
-    const y0 = px - 12 * u;
+    const x0 = 12 * ui;
+    const y0 = px - 14 * ui;
     ctx.strokeStyle = '#c8ffd0';
-    ctx.lineWidth = 2 * u;
+    ctx.lineWidth = 2 * ui;
     ctx.beginPath();
-    ctx.moveTo(x0, y0 - 4 * u);
+    ctx.moveTo(x0, y0 - 4 * ui);
     ctx.lineTo(x0, y0);
     ctx.lineTo(x0 + barPx, y0);
-    ctx.lineTo(x0 + barPx, y0 - 4 * u);
+    ctx.lineTo(x0 + barPx, y0 - 4 * ui);
     ctx.stroke();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.font = `${11 * u}px Consolas, Menlo, monospace`;
+    ctx.font = `${11 * ui}px Consolas, Menlo, monospace`;
     ctx.fillStyle = '#c8ffd0';
-    ctx.fillText(barLabel, x0 + barPx + 5 * u, y0 + 2 * u);
+    ctx.fillText(barLabel, x0 + barPx + 6 * ui, y0 + 2 * ui);
+  }
+
+  private drawLabels(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    cx: number,
+    cz: number,
+    scale: number,
+    fullMode: boolean,
+  ): void {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const u = fullMode ? px / 720 : px / 240;
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+
+    for (const lb of this.labels) {
+      if (!fullMode && lb.kind !== 'town' && lb.kind !== 'airfield' && lb.kind !== 'ridge') continue;
+      const sx = px / 2 + (lb.x - cx) * scale;
+      const sy = px / 2 + (lb.z - cz) * scale;
+      if (sx < 8 || sx > px - 8 || sy < 8 || sy > px - 8) continue;
+
+      let fontSize = (fullMode ? 11.5 : 9) * u;
+      let fontStyle = '';
+      let fill = '#f4f7f2';
+      let yOff = -8 * u;
+
+      if (lb.kind === 'airfield') {
+        fontStyle = 'bold ';
+        fontSize = (fullMode ? 12 : 9.5) * u;
+        fill = '#d2ffc4';
+        yOff = -10 * u;
+      } else if (lb.kind === 'ridge') {
+        fontStyle = 'bold ';
+        fill = '#ffe4a3';
+      } else if (lb.kind === 'wood') {
+        fontStyle = 'italic ';
+        fontSize = (fullMode ? 10.5 : 8.5) * u;
+        fill = '#c7e8b0';
+        yOff = 9 * u;
+      } else if (lb.kind === 'river') {
+        fontStyle = 'italic ';
+        fontSize = (fullMode ? 11 : 8.5) * u;
+        fill = '#9fd8ff';
+        yOff = 0;
+      }
+
+      // Marker dot / triangle for towns, ridges, airfields.
+      if (lb.kind === 'town') {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.lineWidth = 1.2 * u;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.5 * u, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (lb.kind === 'ridge') {
+        ctx.fillStyle = '#ffe4a3';
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.lineWidth = 1.2 * u;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 3.5 * u);
+        ctx.lineTo(sx + 3.2 * u, sy + 2.5 * u);
+        ctx.lineTo(sx - 3.2 * u, sy + 2.5 * u);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.font = `${fontStyle}${fontSize}px system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(8, 14, 20, 0.88)';
+      ctx.lineWidth = 3.2 * u;
+      ctx.strokeText(lb.name, sx, sy + yOff);
+      ctx.fillStyle = fill;
+      ctx.fillText(lb.name, sx, sy + yOff);
+    }
   }
 
   /** Pre-render the terrain as a shaded relief image. */
@@ -221,6 +389,9 @@ export class Minimap {
     const image = ctx.createImageData(n, n);
     const at = (i: number, j: number) => heights[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
 
+    const isSomme = this.terrain.shape === 'somme';
+    const shadeGain = isSomme ? 3.2 : 0.9;
+
     for (let j = 0; j < n; j++) {
       const wz = -half + (j + 0.5) * cell;
       for (let i = 0; i < n; i++) {
@@ -230,12 +401,12 @@ export class Minimap {
         const dz = (at(i, j + 1) - at(i, j - 1)) / (2 * cell);
         const slope = Math.hypot(dx, dz);
         // Light from the north-west.
-        const shade = Math.max(0.55, Math.min(1.25, 1 + (-dx - dz) * 0.9));
+        const shade = Math.max(0.58, Math.min(1.26, 1 + (-dx - dz) * shadeGain));
         let rgb: [number, number, number];
         if (this.terrain.shape === 'flat' && h > 0) {
           rgb = FARMLAND;
-        } else if (this.terrain.shape === 'somme' && h > 0) {
-          rgb = Math.abs(frontLineOffset(wx, wz)) < 430 ? NO_MANS_LAND : h < 20 ? RIVER_MEADOW : FARMLAND;
+        } else if (isSomme && h > 0) {
+          rgb = Math.abs(frontLineOffset(wx, wz)) < 380 ? NO_MANS_LAND : h < 62 ? RIVER_MEADOW : FARMLAND;
         } else {
           rgb = colourFor(h, slope);
         }
@@ -249,12 +420,43 @@ export class Minimap {
       }
     }
     ctx.putImageData(image, 0, 0);
+
+    // Draw crisp Somme vector features (rivers, Roman road, Spring 1916 front line) onto the base map.
+    if (isSomme) {
+      const toPx = (v: number) => ((v + half) / size) * n;
+      const strokePoly = (
+        poly: readonly [number, number][],
+        color: string,
+        width: number,
+        dash: number[] = [],
+      ) => {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        poly.forEach(([x, z], idx) => {
+          if (idx === 0) ctx.moveTo(toPx(x), toPx(z));
+          else ctx.lineTo(toPx(x), toPx(z));
+        });
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      strokePoly(SOMME_RIVER_PATH, '#3f84a8', 5.5);
+      strokePoly(ANCRE_RIVER_PATH, '#468eb3', 3.2);
+      strokePoly(ALBERT_BAPAUME_ROAD, 'rgba(225, 212, 178, 0.85)', 2.4);
+      strokePoly(SOMME_FRONT_LINE, 'rgba(218, 72, 62, 0.9)', 2.8, [9, 6]);
+    }
+
     return canvas;
   }
 }
 
 const FARMLAND: [number, number, number] = [104, 140, 66];
-const RIVER_MEADOW: [number, number, number] = [94, 136, 78];
+const RIVER_MEADOW: [number, number, number] = [92, 134, 78];
 const NO_MANS_LAND: [number, number, number] = [142, 126, 98];
 
 function colourFor(h: number, slope: number): [number, number, number] {

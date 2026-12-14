@@ -186,10 +186,10 @@ export class Terrain {
       } else if (this.shape === 'somme' && h > 0) {
         // Spring 1916 Picardy: lush farmland & river meadows bisected by a chalk-and-mud trench scar.
         const dFront = Math.abs(frontLineOffset(cx, cz));
-        if (dFront < 440) {
+        if (dFront < 380) {
           const scar = valueNoise(cx / 180, cz / 180, 41);
           color.copy(mud).lerp(chalk, smoothstep(0.55, 0.85, scar));
-        } else if (h < 18) {
+        } else if (h < 62) {
           color.copy(marsh).lerp(meadow, valueNoise(cx / 400, cz / 400, 17));
         } else {
           const field = valueNoise(cx / 620, cz / 620, 29);
@@ -198,7 +198,7 @@ export class Terrain {
           else if (field > 0.76) color.copy(wheat);
           else color.copy(grass).lerp(meadow, valueNoise(cx / 340, cz / 340, 13));
           // Blend into the scarred front-line belt cleanly.
-          if (dFront < 720) color.lerp(mud, 1 - smoothstep(440, 720, dFront));
+          if (dFront < 640) color.lerp(mud, 1 - smoothstep(380, 640, dFront));
         }
       } else if (h < -4) color.copy(seabed);
       else if (h < 18) color.copy(sand);

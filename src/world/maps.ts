@@ -1,5 +1,5 @@
 import { type Airfield, HOME_FIELD } from './Airfield';
-import { SOMME_ALLIED_FIELD, SOMME_GERMAN_FIELD } from './Somme';
+import { type MapLabel, SOMME_ALLIED_FIELD, SOMME_GERMAN_FIELD, SOMME_LABELS } from './Somme';
 
 /** Where and how you start on a map. */
 export type SpawnDef =
@@ -14,6 +14,8 @@ export interface MapDef {
   blurb: string;
   terrain: 'island' | 'flat' | 'somme';
   airfields: readonly Airfield[];
+  /** Named locations shown on the Tactical Map overlay. */
+  labels?: readonly MapLabel[];
   spawn: SpawnDef;
   /** Enemy aircraft in the air at once (a new one comes when one goes down). */
   enemies: number;
@@ -29,6 +31,10 @@ export const MAPS: readonly MapDef[] = [
     blurb: 'Hills, sea and a grass strip. You start on the runway.',
     terrain: 'island',
     airfields: [HOME_FIELD],
+    labels: [
+      { name: HOME_FIELD.name, x: HOME_FIELD.x, z: HOME_FIELD.z, kind: 'airfield' },
+      { name: 'Central Peaks', x: 0, z: 0, kind: 'ridge' },
+    ],
     spawn: { kind: 'runway' },
     enemies: 0,
   },
@@ -38,16 +44,18 @@ export const MAPS: readonly MapDef[] = [
     blurb: 'Open, level farmland and an enemy fighter. You start in the air at 1,000 ft, doing 100 mph.',
     terrain: 'flat',
     airfields: [],
+    labels: [{ name: 'Farmland Sector', x: 0, z: 0, kind: 'town' }],
     spawn: { kind: 'air', x: 0, z: 4000, altitude: 1000 * FT, speed: 100 * MPH, heading: 0 },
     enemies: 1,
   },
   {
     id: 'somme-1916',
     name: 'Somme (Spring 1916)',
-    blurb: 'Picardy hills, the winding Somme river, trench lines and No Man\'s Land, opposing airfields and an enemy patrol.',
+    blurb: 'Real Picardy elevation, Somme & Ancre valleys, Spring 1916 front line, Albert–Bapaume road and opposing airfields.',
     terrain: 'somme',
     airfields: [SOMME_ALLIED_FIELD, SOMME_GERMAN_FIELD],
-    spawn: { kind: 'air', x: -3400, z: 500, altitude: 1600 * FT, speed: 100 * MPH, heading: Math.PI / 2 },
+    labels: SOMME_LABELS,
+    spawn: { kind: 'air', x: -3400, z: 1200, altitude: 1600 * FT, speed: 100 * MPH, heading: Math.PI * 0.42 },
     enemies: 1,
   },
 ];
