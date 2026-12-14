@@ -278,6 +278,7 @@ export class Game {
       gLoad: fm.gLoad,
       aoaDeg: (fm.alpha * 180) / Math.PI,
       stallWarning: !fm.onGround && Math.abs(fm.alpha) > fm.stallAngle * 0.92,
+      spinning: fm.spinning,
       pullUp: !this.crashed && !fm.onGround && sink > 5 && agl / sink < 5,
       crashed: this.crashed,
       crashReason: fm.crashReason,

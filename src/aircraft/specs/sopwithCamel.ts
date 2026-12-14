@@ -11,7 +11,9 @@ import type { AircraftSpec } from '../types';
  * Character: light, slow and extremely agile. In a rotary engine the whole engine spins
  * with the propeller, so torque and gyroscopic precession are huge: the nose drops in right
  * turns and climbs in left turns, and full throttle drags the nose and wing to the left.
- * No WEP and no airbrakes. Vne is an estimate: no official figure exists for WWI aircraft,
+ * It whips round to the right and is sluggish to the left, and a slow, hard right turn
+ * can snap into a spin that only unwinds once the throttle is cut. No WEP and no airbrakes.
+ * Vne is an estimate: no official figure exists for WWI aircraft,
  * but Camels were known to shed wings in steep, fast dives.
  */
 export const sopwithCamel: AircraftSpec = {
@@ -44,7 +46,12 @@ export const sopwithCamel: AircraftSpec = {
     referenceSpeed: 40,
     speedFade: 1,
     instructorCancel: 0.3,
+    // Famous for whipping round to the right and being sluggish to the left.
+    turnBias: 0.5,
   },
+
+  // Stall it in a slow, hard right turn (say, just after take-off) and it snaps into a spin.
+  snapSpin: { belowSpeed: 34, stallLoss: 0.45, rate: 2.4, enginePower: 0.9 },
 
   overspeed: {
     vne: 300 / 3.6, // 300 km/h indicated (estimate)

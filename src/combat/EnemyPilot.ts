@@ -112,7 +112,7 @@ export class EnemyPilot {
     this.aim.lerp(_want, Math.min(1, rate * dt)).normalize();
 
     this.instructor.update(fm, this.aim, c, dt);
-    c.throttle = 1;
+    c.throttle = fm.spinning ? 0 : 1; // like a real pilot: chop the throttle to get out of a spin
     c.wep = false;
     c.airbrake = false;
   }

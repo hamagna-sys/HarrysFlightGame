@@ -47,6 +47,11 @@ export interface AircraftSpec {
    * Leave out for jets and other aircraft without a propeller.
    */
   propeller?: PropellerSpec;
+  /**
+   * A vicious stall in slow, hard turns towards the propeller's spin direction that flicks into a
+   * spin (Sopwith Camel). Leave out for aircraft that stall gently.
+   */
+  snapSpin?: SnapSpinSpec;
   /** War Emergency Power: a temporary power boost above 100% throttle. Leave out if the aircraft has none. */
   wep?: WepSpec;
   /** Airbrakes / dive brakes. Leave out if the aircraft has none. */
@@ -120,6 +125,27 @@ export interface PropellerSpec {
    * out over a couple of seconds. Lower = the nose gets dragged around more visibly. Default 0.4.
    */
   instructorCancel?: number;
+  /**
+   * Turns quicker in the spin direction and slower the other way (0..1), at full power:
+   * roll rate +/- this fraction, plus a yaw into the turn while pulling (against it the other way).
+   * Strong on rotaries such as the Camel's Clerget. Default 0.
+   */
+  turnBias?: number;
+}
+
+/** Snap stall and spin when turning hard and slow towards the propeller's spin direction. */
+export interface SnapSpinSpec {
+  /** Airspeed (m/s) below which a hard turn that way can snap; the risk is full 6 m/s below it. */
+  belowSpeed: number;
+  /** How much the stall angle shrinks at full risk (0..1): the wing lets go before the usual stall. */
+  stallLoss: number;
+  /** Spin rotation rate (rad/s) once it has wound up. */
+  rate: number;
+  /**
+   * How hard the engine keeps the spin going at full throttle (0..1): the controls barely bite and
+   * the nose stays up. Chopping the throttle lets the spin unwind.
+   */
+  enginePower: number;
 }
 
 /** War Emergency Power (WEP): extra power for a limited time, then it must recharge. */

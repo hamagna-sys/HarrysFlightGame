@@ -20,6 +20,8 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Camel quirks: quicker turns to the right than the left, and a snap spin in slow, hard right turns
+  (SPIN warning on the HUD; cutting the throttle helps it unwind). The AI pilots get them too.
 - Camel model checked against a side-view drawing: wings and cockpit moved forward over the cowling
   (the real Camel's compact nose), bigger round fin and D-shaped rudder, bigger wheels, and a proper
   linen underside with roundels under both wings.

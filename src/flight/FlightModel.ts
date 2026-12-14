@@ -143,6 +143,10 @@ export class FlightModel {
   readonly propEffect = { yaw: 0, roll: 0, pitch: 0 };
   private noseRate = 0;
   private yawRateTotal = 0;
+  /** 0..1: how close a hard, slow turn towards the spin direction is to snapping (spec.snapSpin). */
+  snapRisk = 0;
+  /** Spin rotation rate (rad/s, + = right). Zero when not spinning. */
+  spinRate = 0;
 
   /** WEP is currently boosting the engine. */
   wepActive = false;
@@ -236,6 +240,8 @@ export class FlightModel {
     this.propEffect.yaw = this.propEffect.roll = this.propEffect.pitch = 0;
     this.noseRate = 0;
     this.yawRateTotal = 0;
+    this.snapRisk = 0;
+    this.spinRate = 0;
     this.wepActive = false;
     this.wepCharge = 1;
     this.wepLocked = false;
@@ -254,7 +260,39 @@ export class FlightModel {
 
   /** Stall angle of attack, lowered by wing damage. */
   get stallAngle(): number {
-    return this.spec.stallAlpha * (1 - this.damage.stallLoss);
+    const snap = this.spec.snapSpin ? this.spec.snapSpin.stallLoss * this.snapRisk : 0;
+    return this.spec.stallAlpha * (1 - this.damage.stallLoss) * (1 - snap);
+  }
+
+  /** In a spin (spec.snapSpin): rotating hard enough that the controls hardly bite. */
+  get spinning(): boolean {
+    return Math.abs(this.spinRate) > 0.5;
+  }
+
+  /** Direction quirks favour: +1 = right (clockwise propeller seen from the cockpit). */
+  private get spinDir(): number {
+    return this.spec.propeller?.rotation ?? 1;
+  }
+
+  /**
+   * Snap risk: slow, banked towards the spin direction and pulling. Uses last step's rates,
+   * so it is computed before this step's stall check.
+   */
+  private updateSnapRisk(speed: number): void {
+    const sp = this.spec.snapSpin;
+    if (!sp || this.onGround) {
+      this.snapRisk = 0;
+      return;
+    }
+    const slow = clamp((sp.belowSpeed - speed) / 6, 0, 1);
+    // Right wing down = banked right; mirrored for an anticlockwise propeller.
+    const bank = clamp((-this.right(_right).y * this.spinDir) / 0.5, 0, 1);
+    const pulling = clamp(this.noseRate / 0.15, 0, 1);
+    const torque = 0.4 + 0.6 * this.throttle;
+    this.snapRisk = slow * bank * pulling * torque;
+    // Once spinning, the engine keeps the wing stalled until the throttle comes back.
+    const spin = clamp(Math.abs(this.spinRate) / sp.rate, 0, 1);
+    this.snapRisk = Math.max(this.snapRisk, spin * this.throttle);
   }
 
   /** Engine output multiplier from misfires (1 = running smoothly). */
@@ -405,6 +443,7 @@ export class FlightModel {
     this.airspeed = speed;
     this.alpha = flying ? Math.atan2(-_vLocal.y, -_vLocal.z) : 0;
     this.beta = flying ? Math.atan2(_vLocal.x, -_vLocal.z) : 0;
+    this.updateSnapRisk(speed);
     const absAlpha = Math.abs(this.alpha);
     const stallAlpha = this.stallAngle;
     this.stalled = absAlpha > stallAlpha;
@@ -479,9 +518,18 @@ export class FlightModel {
     // After a structural failure the controls no longer do anything.
     const control = broken ? 0 : 1;
     const dmg = this.damage;
-    let targetPitch = clamp(input.pitch, -1, 1) * s.maxPitchRate * eff * control * dmg.pitchAuthority;
+    // In a spin the engine holds the nose up and the controls hardly bite, unless the throttle is cut.
+    const sp = s.snapSpin;
+    const spinIntensity = sp ? clamp(Math.abs(this.spinRate) / sp.rate, 0, 1) : 0;
+    const enginePull = sp ? sp.enginePower * (0.35 + 0.65 * this.throttle) : 0;
+    const spinGrip = 1 - spinIntensity * enginePull;
+    let targetPitch = clamp(input.pitch, -1, 1) * s.maxPitchRate * eff * control * dmg.pitchAuthority * spinGrip;
     targetPitch = clamp(targetPitch, alphaHold - 0.5 * gRate, alphaHold + gRate);
-    const targetRoll = broken ? this.failureRollDir * 3 : clamp(input.roll, -1, 1) * s.maxRollRate * eff * dmg.rollAuthority;
+    // Rotary quirk: rolls quicker towards the spin direction, slower the other way, with power on.
+    const bias = (s.propeller?.turnBias ?? 0) * (0.3 + 0.7 * this.throttle);
+    const rollIn = clamp(input.roll, -1, 1);
+    const rollBias = 1 + bias * Math.sign(rollIn) * this.spinDir;
+    const targetRoll = broken ? this.failureRollDir * 3 : rollIn * s.maxRollRate * eff * dmg.rollAuthority * rollBias * spinGrip;
     const targetYaw = clamp(input.yaw, -1, 1) * s.maxYawRate * eff * control * dmg.yawAuthority;
 
     const k = Math.min(1, s.controlResponse * dt);
@@ -489,9 +537,19 @@ export class FlightModel {
     this.rates.roll += (targetRoll - this.rates.roll) * k;
     this.rates.yaw += (targetYaw - this.rates.yaw) * k;
 
-    if (stallSeverity > 0) {
+    if (stallSeverity > 0 && !this.spinning) {
       // A stalled wing drops: kick the roll towards the side we are slipping to.
       this.rates.roll += (this.beta >= 0 ? 1 : -1) * stallSeverity * s.stallWingDrop * dt;
+    }
+
+    if (sp && !broken) {
+      // Snap spin: stall in a slow, hard turn the "wrong" way and it flicks over into a spin, which
+      // keeps going while the wing stays stalled. Cutting the throttle lets the nose drop and it unwinds.
+      const winding = this.stalled && (this.snapRisk > 0.25 || this.spinning);
+      if (winding) this.spinRate += (this.spinDir * sp.rate - this.spinRate) * Math.min(1, 4 * dt);
+      else if (Math.abs(this.alpha) < this.stallAngle * 0.85) this.spinRate -= this.spinRate * Math.min(1, 1.5 * dt);
+    } else {
+      this.spinRate = 0;
     }
 
     if (this.buffet > 0 && !broken) {
@@ -505,19 +563,31 @@ export class FlightModel {
     // Weathervaning: the airflow pushes the nose back towards the flight path.
     this.noseRate = this.rates.pitch - alphaHold;
     const prop = this.computePropEffect();
-    const pitchRate = this.noseRate + prop.pitch;
+    // A spin holds the nose up against the airflow (autorotation), harder with the engine pulling.
+    const spinHold = spinIntensity * alphaHold * (0.85 + 0.3 * this.throttle) * (sp ? 1 : 0);
+    const pitchRate = this.noseRate + prop.pitch + spinHold;
     const yawRate = this.rates.yaw + this.beta * s.yawStability * this.aeroAuthority(speed) + prop.yaw;
     this.yawRateTotal = yawRate;
     // A weak wing drops: roll towards it, harder the faster we fly.
     const wingPull = broken ? 0 : (dmg.liftLeft - dmg.liftRight) * DAMAGE_ROLL_PULL * this.aeroAuthority(speed);
-    const rollRate = this.rates.roll + prop.roll + wingPull;
+    const rollRate = this.rates.roll + prop.roll + wingPull + this.spinRate;
 
     // Local angular velocity: +X pitches up, +Y yaws left, +Z rolls left.
-    _omega.set(pitchRate, -yawRate, -rollRate);
+    _omega.set(pitchRate, -(yawRate + this.spinRate * 0.5), -rollRate);
     const angle = _omega.length() * dt;
     if (angle > 1e-9) {
       _dq.setFromAxisAngle(_omega.normalize(), angle);
       this.orientation.multiply(_dq).normalize();
+    }
+
+    // Rotary quirk: while pulling in a bank, the nose swings round towards the spin direction
+    // (about the vertical, so it doesn't tip the nose down). Turns that way come round quicker;
+    // turns the other way are sluggish and go wide.
+    const banked = clamp(Math.abs(this.right(_right).y) / 0.5, 0, 1);
+    const swing = bias * this.spinDir * Math.max(this.noseRate, 0) * banked;
+    if (swing !== 0) {
+      _dq.setFromAxisAngle(AXIS_UP, -swing * dt);
+      this.orientation.premultiply(_dq).normalize();
     }
   }
 

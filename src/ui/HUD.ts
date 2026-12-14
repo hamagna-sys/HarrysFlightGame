@@ -55,6 +55,8 @@ export interface HudState {
   gLoad: number;
   aoaDeg: number;
   stallWarning: boolean;
+  /** Snapped into a spin. */
+  spinning: boolean;
   pullUp: boolean;
   crashed: boolean;
   /** Why the aircraft crashed (null if it didn't, or broke up in the air). */
@@ -211,7 +213,8 @@ export class HUD {
 
     const warnings: string[] = [];
     if (s.pullUp) warnings.push('PULL UP');
-    if (s.stallWarning) warnings.push('STALL');
+    if (s.spinning) warnings.push('SPIN · cut the throttle');
+    else if (s.stallWarning) warnings.push('STALL');
     if (o && !s.structuralFailure && o.ratio >= o.warnAt) {
       warnings.push(o.stress > 0.05 ? `OVERSPEED · STRUCTURE ${Math.round((1 - o.stress) * 100)}%` : 'OVERSPEED');
     }
@@ -219,7 +222,7 @@ export class HUD {
     if (s.overrides.length) warnings.push(`MANUAL ${s.overrides.join(' ')}`);
     this.warning.textContent = warnings.join('  ·  ');
     const overspeedDanger = !!o && o.ratio >= 1;
-    this.warning.classList.toggle('danger', s.pullUp || s.stallWarning || overspeedDanger || s.structuralFailure);
+    this.warning.classList.toggle('danger', s.pullUp || s.stallWarning || s.spinning || overspeedDanger || s.structuralFailure);
     this.crash.style.display = s.crashed || s.shotDown ? 'flex' : 'none';
     this.crashTitle.textContent = s.shotDown
       ? 'SHOT DOWN'

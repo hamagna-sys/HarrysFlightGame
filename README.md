@@ -49,6 +49,17 @@ part green, yellow, orange or red):
 Wings, tail, fuselage, a fire or a dead pilot bring the aircraft down. When an enemy goes down
 a new one turns up a few seconds later. If you're shot down, press R to start again.
 
+## Camel quirks
+
+The Camel flies like the real one, rotary engine and all:
+
+- **Quick right, slow left.** It whips round to the right (a 180° turn takes about 20% less time than
+  to the left), and the nose drops in right turns and climbs in left ones.
+- **The snap.** Turn hard right while slow (around 60 mph, say just after take-off) and the wing lets
+  go: it flicks over into a spin and the nose drops. The HUD shows **SPIN**; cut the throttle and it
+  unwinds sooner. High up you'll lose a few hundred feet; just after take-off it can be fatal, so climb
+  out straight or turn left until you have some speed.
+
 ## Taking off and landing
 
 On the Island map you start parked on a grass strip, engine idling, tail on the ground.
