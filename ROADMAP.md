@@ -56,6 +56,21 @@
   contract (shared with shot-off parts in combat) and a simple rigid-body step for the debris.
 - **Visible battle damage (next after performance damage):** bullet holes stuck where rounds hit, then
   parts that get shot off (ailerons, wingtips, rudder) as tumbling debris.
+- **Feature: pusher planes** (for the Airco DH.2, FE.2b): the propeller sits behind the pilot. Check the model
+  contract and the propeller/engine code handle a prop aft of the CG, put prop wash on the tail only, give the
+  pilot a clear forward view, and let nose guns fire without a synchroniser.
+- **Feature: two-seaters with a rear gunner** (for the Bristol F.2b, 1½ Strutter, Halberstadt CL.II, Hannover CL.III,
+  Roland "Walfisch", RE.8, Salmson 2, Breguet 14, Junkers J.I): a flexible rear gun on a ring mount with its own
+  arc of fire. An AI gunner shoots at nearby enemies, and the player can switch into the gunner's seat. Needs a
+  gunner node and a gun-ring node in the model contract, a gunner damage zone, and AI that uses the gunner
+  (keeping enemies behind it).
+- **Feature: seaplanes and flying boats** (for the Hansa-Brandenburg W.12 / W.29, Macchi M.5, Felixstowe F.2A):
+  floats or a hull instead of wheels. Needs water physics (buoyancy, drag that drops as the plane gets "on the step"),
+  water take-off and landing, splash effects, and a start point on the water on maps with sea.
+- **Feature: bombers** (for the Gotha G.V, Handley Page O/400, Zeppelin-Staaken R.VI, Caproni Ca.3, Ilya Muromets):
+  more than one engine (each with its own propeller, damage and asymmetric thrust when one fails), several gunner
+  positions (uses the rear-gunner feature), bombs and a bomb sight, and bombing missions. Bombers also make good
+  big targets to escort or shoot down in fighter missions.
 
 ## WW1 planes to add
 Variety of planes is a big theme of the game. The plan: Gemini drafts each plane in the Model Lab, Harry sends the
@@ -69,6 +84,7 @@ Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I.
 4. **Nieuport 17** (France, 1916): sesquiplane (small lower wing), Lewis gun on the top wing.
 
 ### Single-seat fighters (fit the game as it is)
+Most unusual-looking, good tests for Gemini: Junkers D.I and Sopwith Dolphin.
 - **Britain:** Sopwith Pup (1916, gentle, one gun) · Sopwith Triplane (1917) · Sopwith Snipe (1918, the Camel's
   successor) · Sopwith Dolphin (1918, wings staggered backwards, the pilot's head pokes through the top wing) ·
   Airco DH.5 (1917, backward-staggered wings) · Bristol M.1C (1917, monoplane) · Martinsyde F.4 Buzzard (1918, very fast)
@@ -85,7 +101,7 @@ Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I.
   struts in a star shape)
 - **Russia:** Sikorsky S-16 (1916)
 
-### Need new features first
+### Need new features first (see the feature items under Later / TODO)
 - **Pushers** (propeller behind the pilot; check the model contract and prop wash): Airco DH.2 (1916), FE.2b (1916, two-seat).
 - **Two-seaters with a rear gunner** (needs an AI or player-switchable gunner): Bristol F.2b Fighter, Sopwith 1½ Strutter,
   Halberstadt CL.II, Hannover CL.III (biplane tail), LFG Roland C.II "Walfisch", RE.8, Salmson 2A2, Breguet 14, Junkers J.I (armoured).
