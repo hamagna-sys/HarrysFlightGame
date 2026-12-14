@@ -11,39 +11,74 @@
 
     <div id="overlay">
       <div class="overlay-card">
-        <h1>Harry's Flight Game</h1>
-        <p class="subtitle">Prototype build</p>
-        <div class="pick-row"><span class="pick-label">Map</span><div class="maps"></div></div>
-        <p class="map-blurb"></p>
-        <div class="pick-row"><span class="pick-label">Your plane</span><div class="maps planes"></div></div>
-        <p class="map-blurb plane-blurb"></p>
-        <div class="pick-row enemy-row"><span class="pick-label">Enemy</span><div class="maps enemies"></div></div>
-        <p class="lab-link"><a href="./lab.html" onclick="event.stopPropagation()">Model Lab</a>: make your own planes with Gemini</p>
-        <p class="takeoff">You start on the grass strip. Throttle up with <b>Shift</b>, keep the circle on the horizon
-          while the tail comes up, then raise it to lift off. Land the same way: gently, with a little power.</p>
-        <button type="button">Click to fly</button>
+        <header class="start-header">
+          <div class="start-title">
+            <h1>Harry's Flight Game</h1>
+            <p class="subtitle">Prototype build</p>
+          </div>
+          <a class="lab-btn" href="./lab.html" onclick="event.stopPropagation()" title="Create or inspect planes with Gemini">
+            Model Lab <span aria-hidden="true">→</span>
+          </a>
+        </header>
+
+        <section class="hangar-section">
+          <div class="section-head">
+            <span class="section-label">Map</span>
+            <span class="map-blurb"></span>
+          </div>
+          <div class="maps"></div>
+        </section>
+
+        <section class="hangar-section">
+          <div class="section-head">
+            <span class="section-label">Your plane</span>
+          </div>
+          <div class="maps planes"></div>
+          <div class="plane-card">
+            <p class="plane-blurb"></p>
+            <div class="plane-stats"></div>
+          </div>
+        </section>
+
+        <section class="hangar-section enemy-row">
+          <div class="section-head">
+            <span class="section-label enemy-label">Enemy</span>
+          </div>
+          <div class="maps enemies"></div>
+        </section>
+
+        <div class="launch-bar">
+          <button type="button" class="fly-btn">Click to fly</button>
+          <p class="takeoff">You start on the grass strip. Throttle up with <kbd>Shift</kbd>, keep the circle on the horizon
+            while the tail comes up, then raise it to lift off. Land gently with a little power.</p>
+        </div>
+
         <div class="settings">
           <label>Mouse sensitivity
             <input id="sensitivity" type="range" step="0.05" />
             <span id="sensitivity-value"></span></label>
           <label><input id="invert-y" type="checkbox" /> Invert mouse Y</label>
         </div>
-        <table class="controls">
-          <tr><td>Mouse</td><td>Aim: the plane points its nose (and guns) at the circle</td></tr>
-          <tr><td>Left mouse / Space</td><td>Fire guns</td></tr>
-          <tr><td>Shift / Ctrl</td><td>Throttle up / down (on planes with WEP: release and press Shift again at 100%)</td></tr>
-          <tr><td>B</td><td>Airbrakes (on planes that have them)</td></tr>
-          <tr><td>A / D</td><td>Manual roll override</td></tr>
-          <tr><td>Q / E</td><td>Manual rudder override</td></tr>
-          <tr><td>W / S or ↑ / ↓</td><td>Manual pitch override: nose down / up</td></tr>
-          <tr><td>C or right mouse</td><td>Free look (hold)</td></tr>
-          <tr><td>Mouse wheel</td><td>Camera distance</td></tr>
-          <tr><td>V</td><td>Toggle chase / cockpit view</td></tr>
-          <tr><td>M</td><td>Minimap zoom</td></tr>
-          <tr><td>U</td><td>Units: mph / ft or km/h / m</td></tr>
-          <tr><td>R / Enter</td><td>Start again</td></tr>
-          <tr><td>Esc</td><td>Pause</td></tr>
-        </table>
+
+        <details class="controls-drawer" onclick="event.stopPropagation()">
+          <summary>Flight controls</summary>
+          <div class="controls-grid">
+            <div class="ctrl-item"><kbd>Mouse</kbd><span>Aim nose &amp; guns at circle</span></div>
+            <div class="ctrl-item"><kbd>LMB / Space</kbd><span>Fire guns</span></div>
+            <div class="ctrl-item"><kbd>Shift / Ctrl</kbd><span>Throttle up / down (tap Shift at 100% for WEP)</span></div>
+            <div class="ctrl-item"><kbd>A / D</kbd><span>Manual roll override</span></div>
+            <div class="ctrl-item"><kbd>W / S</kbd><span>Manual pitch (or ↑ / ↓)</span></div>
+            <div class="ctrl-item"><kbd>Q / E</kbd><span>Manual rudder override</span></div>
+            <div class="ctrl-item"><kbd>C / RMB</kbd><span>Free look (hold)</span></div>
+            <div class="ctrl-item"><kbd>Scroll</kbd><span>Camera distance</span></div>
+            <div class="ctrl-item"><kbd>V</kbd><span>Chase / cockpit view</span></div>
+            <div class="ctrl-item"><kbd>M</kbd><span>Minimap zoom</span></div>
+            <div class="ctrl-item"><kbd>U</kbd><span>Units: mph/ft or km/h/m</span></div>
+            <div class="ctrl-item"><kbd>B</kbd><span>Airbrakes (if fitted)</span></div>
+            <div class="ctrl-item"><kbd>R / Enter</kbd><span>Restart</span></div>
+            <div class="ctrl-item"><kbd>Esc</kbd><span>Pause</span></div>
+          </div>
+        </details>
       </div>
     </div>
 
