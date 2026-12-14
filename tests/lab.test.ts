@@ -4,6 +4,7 @@ import { bindAircraftModel } from '../src/aircraft/model/bindModel';
 import { MODELS } from '../src/aircraft/models';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
 import { spadXIII } from '../src/aircraft/specs/spadXIII';
+import { isBuiltInPlaneName, loadCustomPlanes } from '../src/lab/customPlanes';
 import { compileModel, extractPrompt, parseAnswer, slugify } from '../src/lab/geminiImport';
 import { buildSpec, climbRateOf, describePlane, measure, shortName, stallSpeedOf, topSpeedOf } from '../src/lab/specFromData';
 import { GEMINI_ANSWER } from './fixtures/geminiAnswer';
@@ -178,5 +179,38 @@ describe('plane descriptions', () => {
   it('copes with missing figures', () => {
     expect(describePlane({}, 'prototype-fighter')).toBe('Plane.');
     expect(describePlane({ country: 'Ruritania', topSpeed_kmh: 190 }, 'x')).toBe('Plane from Ruritania. 190 km/h top speed.');
+  });
+});
+
+describe('pruning superseded Lab planes', () => {
+  it('recognises Lab drafts that now have a built-in plane, without catching neighbours', () => {
+    expect(isBuiltInPlaneName('Fokker D.VII')).toBe(true);
+    expect(isBuiltInPlaneName('Fokker D.VII (Gemini)')).toBe(true);
+    expect(isBuiltInPlaneName('Fokker D7')).toBe(true);
+    expect(isBuiltInPlaneName('Fokker D.VIII')).toBe(false);
+    expect(isBuiltInPlaneName('Albatros D.V')).toBe(false);
+  });
+
+  it('drops superseded Lab drafts from localStorage on load', () => {
+    const store = new Map<string, string>();
+    const prev = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+      },
+    });
+    try {
+      store.set('hfg.custom', JSON.stringify([
+        { id: 'custom-fokker-d-vii', name: 'Fokker D.VII' },
+        { id: 'custom-albatros-d-v', name: 'Albatros D.V' },
+      ]));
+      const loaded = loadCustomPlanes();
+      expect(loaded.map((p) => p.name)).toEqual(['Albatros D.V']);
+      expect(JSON.parse(store.get('hfg.custom')!)).toHaveLength(1);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prev });
+    }
   });
 });

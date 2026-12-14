@@ -2,6 +2,7 @@ import { registerCustomAircraft } from '../aircraft/specs';
 import { MODELS } from '../aircraft/models';
 import type { AircraftSpec } from '../aircraft/types';
 import { compileModel, type GeminiData } from './geminiImport';
+import { nameMatches, PLANNED } from './planeList';
 import { autoBase, describePlane } from './specFromData';
 
 /**
@@ -22,10 +23,24 @@ export interface CustomPlane {
 
 const KEY = 'hfg.custom';
 
+/** True if a built-in plane now covers this Lab draft (e.g. Fokker D.VII after it joined the game). */
+export function isBuiltInPlaneName(name: string): boolean {
+  return PLANNED.some((p) => Boolean(p.builtIn) && nameMatches(p, name));
+}
+
 export function loadCustomPlanes(): CustomPlane[] {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(list) ? (list as CustomPlane[]) : [];
+    if (!Array.isArray(list)) return [];
+    const kept = (list as CustomPlane[]).filter((p) => !isBuiltInPlaneName(p.name));
+    if (kept.length !== list.length) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(kept));
+      } catch {
+        // Storage unavailable: still hide superseded drafts.
+      }
+    }
+    return kept;
   } catch {
     return [];
   }
