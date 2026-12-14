@@ -21,15 +21,15 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec): void {
   if (!root) return;
   const hp = Math.round(spec.enginePower / 745.7);
   const engineKind = (spec.propeller?.gyroscopic ?? 0) >= 0.12 ? 'Rotary' : 'Inline';
-  const stallKmh = Math.round(
-    Math.sqrt((2 * spec.mass * 9.81) / (1.225 * spec.wingArea * spec.clAlpha * spec.stallAlpha)) * 3.6,
-  );
-  const chips: [string, string][] = [
-    ['Engine', `${hp} hp ${engineKind}`],
-    ['Weight', `${Math.round(spec.mass)} kg`],
-    ['Stall', `${stallKmh} km/h`],
-  ];
-  if (spec.overspeed) chips.push(['Dive limit', `${Math.round(spec.overspeed.vne * 3.6)} km/h`]);
+  const denom = 1.225 * spec.wingArea * spec.clAlpha * spec.stallAlpha;
+  const stallKmh = denom > 0 ? Math.round(Math.sqrt((2 * spec.mass * 9.81) / denom) * 3.6) : NaN;
+  const chips: [string, string][] = [];
+  if (Number.isFinite(hp) && hp > 0) chips.push(['Engine', `${hp} hp ${engineKind}`]);
+  if (Number.isFinite(spec.mass) && spec.mass > 0) chips.push(['Weight', `${Math.round(spec.mass)} kg`]);
+  if (Number.isFinite(stallKmh) && stallKmh > 0) chips.push(['Stall', `${stallKmh} km/h`]);
+  if (spec.overspeed && Number.isFinite(spec.overspeed.vne)) {
+    chips.push(['Dive limit', `${Math.round(spec.overspeed.vne * 3.6)} km/h`]);
+  }
   root.replaceChildren(
     ...chips.map(([label, value]) => {
       const el = document.createElement('span');

@@ -97,7 +97,7 @@ export function createAlbatrosDV(): Group {
   }
 
   // Cockpit opening, leather rim, headrest and small windscreen.
-  const top = 0.50;
+  const top = 0.478;
   const hole = new Mesh(new CircleGeometry(0.30, 14), mat(0x151310));
   hole.rotation.x = -Math.PI / 2;
   add(exterior, hole, 0, top + 0.004, EYE.z + 0.08);
@@ -221,9 +221,9 @@ export function createAlbatrosDV(): Group {
 
   // Fuselage crosses on the varnished plywood sides.
   for (const s of [-1, 1]) {
-    const c = balkenkreuz(0.55);
-    c.rotation.y = Math.atan2(s, 0.12);
-    add(exterior, c, s * 0.35, 0.05, 2.25);
+    const c = balkenkreuz(0.44);
+    c.rotation.y = Math.atan2(s, 0.095);
+    add(exterior, c, s * 0.308, 0.055, 2.25);
   }
 
   // --- Fixed undercarriage: matches spec gear.mainWheel [0.78, -1.51, -0.62] ---

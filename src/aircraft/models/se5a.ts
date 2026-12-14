@@ -239,7 +239,7 @@ export function createSE5a(): Group {
   for (const s of [-1, 1]) {
     const r = rfcRoundel(0.28);
     r.rotation.y = Math.atan2(s, 0.13);
-    add(exterior, r, s * 0.285, 0.02, 2.02);
+    add(exterior, r, s * 0.278, 0.02, 2.02);
   }
 
   // --- Fixed undercarriage: matches spec gear.mainWheel [0.76, -1.5, -0.58] ---
