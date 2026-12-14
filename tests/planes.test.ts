@@ -5,6 +5,7 @@ import { AIRCRAFT, choosePlane, DEFAULT_AIRCRAFT, DEFAULT_ENEMY } from '../src/a
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
 import { spadXIII } from '../src/aircraft/specs/spadXIII';
 import { fokkerDr1 } from '../src/aircraft/specs/fokkerDr1';
+import { fokkerDVII } from '../src/aircraft/specs/fokkerDVII';
 import { ENEMY_LIVERIES } from '../src/aircraft/livery';
 import { bindAircraftModel } from '../src/aircraft/model/bindModel';
 import { MODELS } from '../src/aircraft/models';
@@ -64,15 +65,45 @@ function halfTurn(spec: AircraftSpec, side: number, kmh = 150) {
   return { time: Infinity, fm };
 }
 
+/**
+ * Aim the nose steeply up and hold it there for 20 s, until the plane runs out of speed: how
+ * high the nose stays at the end, and the most it rolls off level (a stall drops a wing).
+ */
+function hangOnProp(spec: AircraftSpec, deg = 70) {
+  const fm = new FlightModel(spec);
+  fm.reset(new Vector3(0, 1500, 0), 0, 130 / 3.6, 1);
+  const ins = new Instructor();
+  const c = createInputs();
+  const a = (deg * Math.PI) / 180;
+  let maxBank = 0;
+  for (let i = 0; i < 20 / DT; i++) {
+    c.throttle = 1;
+    ins.update(fm, new Vector3(0, Math.sin(a), -Math.cos(a)), c, DT);
+    fm.step(DT, c);
+    maxBank = Math.max(maxBank, Math.abs(fm.bankAngle()));
+  }
+  return { nose: (Math.asin(fm.forward().y) * 180) / Math.PI, maxBank: (maxBank * 180) / Math.PI };
+}
+
 describe('plane line-up', () => {
   it('Camel for you, SPAD for the enemy by default', () => {
     expect(DEFAULT_AIRCRAFT.id).toBe('sopwith-camel');
     expect(DEFAULT_ENEMY.id).toBe('spad-xiii');
-    expect(AIRCRAFT.map((a) => a.id)).toEqual(['sopwith-camel', 'spad-xiii', 'fokker-dr1']);
+    expect(AIRCRAFT.map((a) => a.id)).toEqual(['sopwith-camel', 'spad-xiii', 'fokker-dr1', 'fokker-dvii']);
   });
 
   it('every plane has an enemy livery that actually changes its colours', () => {
-    for (const spec of AIRCRAFT) expect(Object.keys(ENEMY_LIVERIES[spec.modelId] ?? {}).length, spec.id).toBeGreaterThan(0);
+    for (const spec of AIRCRAFT) {
+      const livery = ENEMY_LIVERIES[spec.modelId] ?? {};
+      expect(Object.keys(livery).length, spec.id).toBeGreaterThan(0);
+      // Every colour the livery swaps must really be on the model, or the swap does nothing.
+      const colours = new Set<number>();
+      MODELS[spec.modelId]().traverse((o) => {
+        const m = (o as { material?: { color?: { getHex(): number } } | { color?: { getHex(): number } }[] }).material;
+        for (const mat of Array.isArray(m) ? m : m ? [m] : []) if (mat.color) colours.add(mat.color.getHex());
+      });
+      for (const from of Object.keys(livery)) expect(colours.has(Number(from)), `${spec.id} ${Number(from).toString(16)}`).toBe(true);
+    }
   });
 
   it('picks planes from the URL, ignoring unknown ids', () => {
@@ -85,6 +116,7 @@ describe('plane line-up', () => {
 describe.each([
   ['SPAD XIII', spadXIII, { span: 8.25, length: [6.0, 6.5], ailerons: 2 }],
   ['Fokker Dr.I', fokkerDr1, { span: 7.19, length: [5.5, 6.0], ailerons: 2 }],
+  ['Fokker D.VII', fokkerDVII, { span: 8.9, length: [6.8, 7.1], ailerons: 2 }],
 ] as const)('%s', (_name, spec, dims) => {
   it('has a complete, valid model', () => {
     const { model, report } = bindAircraftModel(MODELS[spec.modelId]());
@@ -156,5 +188,34 @@ describe('Fokker Dr.I', () => {
   });
   it('is slower than the Camel', () => {
     expect(topSpeed(fokkerDr1)).toBeLessThan(topSpeed(sopwithCamel));
+  });
+});
+
+describe('Fokker D.VII', () => {
+  it('matches the real top speed (~185-195 km/h): faster than the Camel, slower than the SPAD', () => {
+    const kmh = topSpeed(fokkerDVII);
+    expect(kmh).toBeGreaterThan(185);
+    expect(kmh).toBeLessThan(200);
+    expect(kmh).toBeLessThan(topSpeed(spadXIII) - 15);
+  });
+  it('stalls between the Dr.I and the SPAD', () => {
+    expect(stallSpeed(fokkerDVII)).toBeGreaterThan(stallSpeed(fokkerDr1));
+    expect(stallSpeed(fokkerDVII)).toBeLessThan(stallSpeed(spadXIII));
+  });
+  it('climbs about as well as the Camel, behind the SPAD', () => {
+    const rate = climbRate(fokkerDVII);
+    expect(rate).toBeGreaterThan(climbRate(sopwithCamel) - 0.5);
+    expect(rate).toBeLessThan(climbRate(spadXIII));
+  });
+  it('turns tighter than the SPAD, but the Camel out-turns it to the right', () => {
+    for (const side of [1, -1]) expect(halfTurn(fokkerDVII, side).time).toBeLessThan(halfTurn(spadXIII, side).time);
+    expect(halfTurn(sopwithCamel, 1).time).toBeLessThan(halfTurn(fokkerDVII, 1).time - 0.5);
+  });
+  it('hangs nose-high on its propeller without dropping a wing', () => {
+    const dvii = hangOnProp(fokkerDVII);
+    expect(dvii.nose).toBeGreaterThan(55);
+    expect(dvii.maxBank).toBeLessThan(8);
+    expect(dvii.nose).toBeGreaterThan(hangOnProp(spadXIII).nose + 8);
+    for (const other of [sopwithCamel, spadXIII, fokkerDr1]) expect(dvii.maxBank).toBeLessThan(hangOnProp(other).maxBank);
   });
 });

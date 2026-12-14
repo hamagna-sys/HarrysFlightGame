@@ -1,6 +1,7 @@
 import type { AircraftModelFactory } from '../model/contract';
 import { createPlaceholderFighter } from './placeholderFighter';
 import { createFokkerDr1 } from './fokkerDr1';
+import { createFokkerDVII } from './fokkerDVII';
 import { createSopwithCamel } from './sopwithCamel';
 import { createSpadXIII } from './spadXIII';
 
@@ -14,4 +15,5 @@ export const MODELS: Record<string, AircraftModelFactory> = {
   'sopwith-camel': () => createSopwithCamel(),
   'spad-xiii': () => createSpadXIII(),
   'fokker-dr1': () => createFokkerDr1(),
+  'fokker-dvii': () => createFokkerDVII(),
 };

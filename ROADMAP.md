@@ -20,6 +20,9 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- The Fokker D.VII joins the game (flyable and as an enemy): Gemini's draft from the Model Lab with the
+  crosses fixed, a shorter tail skid, and flight figures from the real plane. Easy to fly and gentle in the
+  stall: it can hang on its propeller where the others drop a wing. Yellow and dark blue as an enemy.
 - Model Lab (`lab.html`): paste a Gemini answer, see and check the model, get a flight model worked out
   from the real figures (test-flown to match top speed and climb), and fly it. New Gemini prompt that
   covers every era (biplanes, open cockpits) and gives the Lab a code block plus a data block.
@@ -75,15 +78,14 @@
 ## WW1 planes to add
 Variety of planes is a big theme of the game. The plan: Gemini drafts each plane in the Model Lab, Harry sends the
 Lab download, and Claude tidies it up and adds it as a built-in plane (flyable and as an enemy).
-Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I.
+Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I, Fokker D.VII.
 The Model Lab's "Planes to build" list shows this list with each plane's status: keep `src/lab/planeList.ts` in step
 with it (and set `builtIn` there when a plane joins the game).
 
 ### Next batch (in this order)
-1. **Fokker D.VII** (Germany, 1918): the best fighter of the war; rival for the Camel and SPAD.
-2. **Royal Aircraft Factory SE5a** (Britain, 1917): stable, fast all-rounder; Vickers on the nose plus a Lewis on the top wing.
-3. **Albatros D.V** (Germany, 1917): shark-like plywood body, famously colourful paint schemes.
-4. **Nieuport 17** (France, 1916): sesquiplane (small lower wing), Lewis gun on the top wing.
+1. **Royal Aircraft Factory SE5a** (Britain, 1917): stable, fast all-rounder; Vickers on the nose plus a Lewis on the top wing.
+2. **Albatros D.V** (Germany, 1917): shark-like plywood body, famously colourful paint schemes.
+3. **Nieuport 17** (France, 1916): sesquiplane (small lower wing), Lewis gun on the top wing.
 
 ### Single-seat fighters (fit the game as it is)
 Most unusual-looking, good tests for Gemini: Junkers D.I and Sopwith Dolphin.

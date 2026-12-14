@@ -28,16 +28,17 @@ Maps live in `src/world/maps.ts`.
 ## Planes
 
 Pick your plane, and on the Flat map the enemy's, on the start screen (remembered between visits, or
-force them with `?plane=` / `?enemy=` and `sopwith-camel`, `spad-xiii` or `fokker-dr1`):
+force them with `?plane=` / `?enemy=` and `sopwith-camel`, `spad-xiii`, `fokker-dr1` or `fokker-dvii`):
 
 | Plane | Top speed | Best climb | Stalls at | What it's like |
 | --- | --- | --- | --- | --- |
 | **Sopwith Camel** (UK) | 185 km/h | ~7 m/s | 76 km/h | Twitchy rotary: whips round to the right, slower to the left, snap-spins if you're careless. |
 | **SPAD XIII** (France) | 217 km/h | ~9 m/s | 89 km/h | Fast, tough and heavy. Dive, shoot, climb away; it turns wider and lands fast. Mild torque. |
-| **Fokker Dr.I** (Germany) | 179 km/h | ~7.5 m/s | 75 km/h | The triplane: slowest of the three, but the best turner overall (only the Camel's right-hand turn is quicker), a gentle stall and a strong climb. |
+| **Fokker Dr.I** (Germany) | 179 km/h | ~7.5 m/s | 75 km/h | The triplane: the slowest, but the best turner overall (only the Camel's right-hand turn is quicker), a gentle stall and a strong climb. |
+| **Fokker D.VII** (Germany) | 194 km/h | ~7 m/s | 85 km/h | The easy one: steady, turns well both ways, and the gentlest stall of all. It can hang on its propeller with the nose high where the others drop a wing. |
 
 You start in the Camel against a SPAD. Enemies always wear their own colours: a dark blue-grey SPAD,
-a red Camel with black-and-white markings, a red Fokker.
+a red Camel with black-and-white markings, a red Fokker triplane, a yellow-and-dark-blue D.VII.
 
 ## Model Lab: make your own planes with Gemini
 
@@ -100,7 +101,7 @@ On the Island map you start parked on a grass strip, engine idling, tail on the 
 1. **Throttle up** with Shift. The rotary's torque swings the nose left; the instructor holds it with rudder.
 2. **Keep the aim on the horizon**: the tail comes up as speed builds.
 3. **Raise the aim** above the horizon once you're fast enough and it lifts off: ~55 mph in the Camel
-   or the Dr.I, ~62 mph in the heavier SPAD.
+   or the Dr.I, ~62 mph in the heavier SPAD, ~67 mph in the D.VII.
 
 To land, approach slowly with a little power (or a steeper glide at idle), aiming just short of the
 strip. The instructor flares in the last few metres. Touch down too hard (sink faster than the gear's
@@ -145,12 +146,12 @@ Key bindings live in `src/core/bindings.ts`.
   `Battle.ts`, which runs the fight.
 - `src/aircraft/specs/`: one data file per aircraft. Copy one to add a new plane, then list it in
   `index.ts` (which also sets the default player and enemy). Flyable: `sopwithCamel.ts`, `spadXIII.ts`,
-  `fokkerDr1.ts`; `prototypeFighter.ts` is a test aircraft with WEP and airbrakes. Enemy colours are in
+  `fokkerDr1.ts`, `fokkerDVII.ts`; `prototypeFighter.ts` is a test aircraft with WEP and airbrakes. Enemy colours are in
   `src/aircraft/livery.ts`.
 - `src/aircraft/model/`: the **model contract** (named parts every 3D model must have), the validator, and the
   animator that moves propellers and control surfaces. See `docs/MODEL_CONTRACT.md`.
-- `src/aircraft/models/`: the 3D models: `sopwithCamel.ts`, `spadXIII.ts`, `fokkerDr1.ts`, and
-  `placeholderFighter.ts`, the simplest reference example of the contract. `parts.ts` and `biplaneParts.ts`
+- `src/aircraft/models/`: the 3D models: `sopwithCamel.ts`, `spadXIII.ts`, `fokkerDr1.ts`,
+  `fokkerDVII.ts`, and `placeholderFighter.ts`, the simplest reference example of the contract. `parts.ts` and `biplaneParts.ts`
   have shared building blocks (lofted fuselages, wings, camouflage, roundels and crosses, cockpits).
   To have Gemini make one, use `docs/GEMINI_MODEL_PROMPT.md`.
 - `src/world/`: terrain, sky, clouds, water.

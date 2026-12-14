@@ -39,8 +39,8 @@ export const PLANNED: PlannedPlane[] = [
   p('fighter', 'Sopwith Camel', 'Britain', 1917, 'Rotary-engined dogfighter: whips round to the right', ['camel'], 'sopwith-camel'),
   p('fighter', 'SPAD XIII', 'France', 1917, 'Fast, tough diver', ['spadxiii', 'spad13'], 'spad-xiii'),
   p('fighter', 'Fokker Dr.I', 'Germany', 1917, 'The Red Baron\'s triplane: climbs and turns', ['fokkerdri', 'fokkerdr1', 'dreidecker'], 'fokker-dr1'),
+  p('fighter', 'Fokker D.VII', 'Germany', 1918, 'The best fighter of the war: easy to fly, gentle stall', ['fokkerdvii', 'fokkerd7'], 'fokker-dvii'),
 
-  p('next', 'Fokker D.VII', 'Germany', 1918, 'The best fighter of the war', ['fokkerdvii', 'fokkerd7']),
   p('next', 'Royal Aircraft Factory SE5a', 'Britain', 1917, 'Stable, fast all-rounder; Vickers plus a Lewis on the top wing', ['se5']),
   p('next', 'Albatros D.V', 'Germany', 1917, 'Shark-like plywood body, colourful paint', ['albatrosdv', 'albatrosd5']),
   p('next', 'Nieuport 17', 'France', 1916, 'Sesquiplane (small lower wing), Lewis on the top wing', ['nieuport17']),

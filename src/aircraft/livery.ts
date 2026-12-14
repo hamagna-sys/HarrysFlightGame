@@ -29,6 +29,11 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0x4b4f2b: 0x86140f, // darker olive streaks -> darker red
     0x9cb5c4: 0x9e1b17, // pale blue underside -> red
   },
+  // Fokker D.VII: Jasta 18's red nose and white tail become a yellow nose and a dark blue tail.
+  'fokker-dvii': {
+    0xa82020: 0xd1a21f, // red -> yellow
+    0xe8e4d8: 0x24304a, // white -> dark blue
+  },
 };
 
 const _a = new Color();
