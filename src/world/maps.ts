@@ -1,4 +1,5 @@
 import { type Airfield, HOME_FIELD } from './Airfield';
+import { SOMME_ALLIED_FIELD, SOMME_GERMAN_FIELD } from './Somme';
 
 /** Where and how you start on a map. */
 export type SpawnDef =
@@ -11,7 +12,7 @@ export interface MapDef {
   name: string;
   /** One line for the start screen. */
   blurb: string;
-  terrain: 'island' | 'flat';
+  terrain: 'island' | 'flat' | 'somme';
   airfields: readonly Airfield[];
   spawn: SpawnDef;
   /** Enemy aircraft in the air at once (a new one comes when one goes down). */
@@ -38,6 +39,15 @@ export const MAPS: readonly MapDef[] = [
     terrain: 'flat',
     airfields: [],
     spawn: { kind: 'air', x: 0, z: 4000, altitude: 1000 * FT, speed: 100 * MPH, heading: 0 },
+    enemies: 1,
+  },
+  {
+    id: 'somme-1916',
+    name: 'Somme (Spring 1916)',
+    blurb: 'Picardy hills, the winding Somme river, trench lines and No Man\'s Land, opposing airfields and an enemy patrol.',
+    terrain: 'somme',
+    airfields: [SOMME_ALLIED_FIELD, SOMME_GERMAN_FIELD],
+    spawn: { kind: 'air', x: -3400, z: 500, altitude: 1600 * FT, speed: 100 * MPH, heading: Math.PI / 2 },
     enemies: 1,
   },
 ];

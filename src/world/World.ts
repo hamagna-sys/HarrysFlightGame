@@ -12,6 +12,7 @@ import type { GroundProvider } from '../flight/FlightModel';
 import { type Airfield, createAirfield } from './Airfield';
 import { createClouds } from './Clouds';
 import { Sky, SKY_COLORS } from './Sky';
+import { createSommeLandmarks } from './Somme';
 import type { MapDef } from './maps';
 import { Terrain } from './Terrain';
 
@@ -58,6 +59,9 @@ export class World implements GroundProvider {
     scene.add(this.terrain.mesh);
     this.airfieldElevations = this.terrain.flatElevations;
     this.airfields.forEach((f, i) => scene.add(createAirfield(f, this.airfieldElevations[i])));
+    if (map.terrain === 'somme') {
+      scene.add(createSommeLandmarks((x, z) => this.terrain.heightAt(x, z)));
+    }
 
     const water = new Mesh(
       new PlaneGeometry(400000, 400000).rotateX(-Math.PI / 2),

@@ -17,11 +17,14 @@ Add `?autoplay` to the URL to run the sim without capturing the mouse (handy for
 
 ## Maps
 
-Pick a map on the start screen (remembered between visits, or force one with `?map=island` / `?map=flat`):
+Pick a map on the start screen (remembered between visits, or force one with `?map=island` / `?map=flat` / `?map=somme-1916`):
 
 - **Island**: hills, sea and a grass strip. You start on the runway.
 - **Flat**: open, level farmland. You start in the air at 1,000 ft, doing 100 mph. The place to practise
   fighting.
+- **Somme (Spring 1916)**: rolling Picardy chalk downs, the winding Somme river, zig-zag trench lines and
+  No Man's Land, observation balloons, Picardy woods, Albert Basilica, opposing RFC and German airfields,
+  and an enemy patrol.
 
 Maps live in `src/world/maps.ts`.
 

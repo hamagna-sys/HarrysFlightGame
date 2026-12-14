@@ -1,6 +1,7 @@
 import { BufferAttribute, Color, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three';
 import { smoothstep } from '../flight/math';
 import { fbm, valueNoise } from './noise';
+import { frontLineOffset, sommeNaturalHeight } from './Somme';
 
 /** An area levelled flat, e.g. for an airfield. Heading is clockwise from north (-Z). */
 export interface FlatArea {
@@ -13,7 +14,7 @@ export interface FlatArea {
   blend: number;
 }
 
-export type TerrainShape = 'island' | 'flat';
+export type TerrainShape = 'island' | 'flat' | 'somme';
 
 /** Height of the level farmland on the flat map (just above the sea plane so they never fight). */
 export const FLAT_GROUND = 5;
@@ -112,6 +113,9 @@ export class Terrain {
       const mask = 1 - smoothstep(0.93, 0.99, r);
       return FLAT_GROUND * mask + -220 * (1 - mask);
     }
+    if (this.shape === 'somme') {
+      return sommeNaturalHeight(x, z, this.half);
+    }
     const nx = x / 5500;
     const nz = z / 5500;
     const base = fbm(nx, nz, 5, this.seed);
@@ -157,6 +161,10 @@ export class Terrain {
     const snow = new Color(0xf2f5f8);
     const wheat = new Color(0xb5a85a);
     const meadow = new Color(0x7a9a45);
+    const mud = new Color(0x75644c);
+    const chalk = new Color(0xd2cab6);
+    const ploughed = new Color(0x7d6b4d);
+    const marsh = new Color(0x5d8542);
 
     for (let i = 0; i < pos.count; i += 3) {
       a.fromBufferAttribute(pos, i);
@@ -175,6 +183,23 @@ export class Terrain {
         if (field < 0.3) color.copy(forest);
         else if (field > 0.72) color.copy(wheat);
         else color.copy(grass).lerp(meadow, valueNoise(cx / 350, cz / 350, 5));
+      } else if (this.shape === 'somme' && h > 0) {
+        // Spring 1916 Picardy: lush farmland & river meadows bisected by a chalk-and-mud trench scar.
+        const dFront = Math.abs(frontLineOffset(cx, cz));
+        if (dFront < 440) {
+          const scar = valueNoise(cx / 180, cz / 180, 41);
+          color.copy(mud).lerp(chalk, smoothstep(0.55, 0.85, scar));
+        } else if (h < 18) {
+          color.copy(marsh).lerp(meadow, valueNoise(cx / 400, cz / 400, 17));
+        } else {
+          const field = valueNoise(cx / 620, cz / 620, 29);
+          if (field < 0.22) color.copy(forest);
+          else if (field < 0.34) color.copy(ploughed);
+          else if (field > 0.76) color.copy(wheat);
+          else color.copy(grass).lerp(meadow, valueNoise(cx / 340, cz / 340, 13));
+          // Blend into the scarred front-line belt cleanly.
+          if (dFront < 720) color.lerp(mud, 1 - smoothstep(440, 720, dFront));
+        }
       } else if (h < -4) color.copy(seabed);
       else if (h < 18) color.copy(sand);
       else if (h > 1150 && slope < 0.5) color.copy(snow);

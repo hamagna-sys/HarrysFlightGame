@@ -186,4 +186,36 @@ describe('maps', () => {
     expect(MAPS[0].id).toBe('island');
     expect(findMap('island')!.spawn.kind).toBe('runway');
   });
+
+  it('the Somme (Spring 1916) map has rolling hills, the Somme river, two level airfields, and landmarks', async () => {
+    const { findMap } = await import('../src/world/maps');
+    const { createSommeLandmarks, sommeRiverZ } = await import('../src/world/Somme');
+    const somme = findMap('somme-1916')!;
+    expect(somme).toBeDefined();
+    expect(somme.airfields).toHaveLength(2);
+    expect(somme.enemies).toBe(1);
+
+    const terrain = new Terrain(
+      7,
+      32000,
+      220,
+      somme.airfields.map((f) => ({ x: f.x, z: f.z, heading: f.heading, halfLength: f.length / 2, halfWidth: f.width / 2, blend: 350 })),
+      'somme',
+    );
+    // Both Allied and German grass airfields sit level on dry Picardy ground.
+    somme.airfields.forEach((f, i) => {
+      const elev = terrain.flatElevations[i];
+      expect(elev).toBeGreaterThan(30);
+      for (const d of [-f.length / 2, 0, f.length / 2]) {
+        const p = fieldPoint(f, d);
+        expect(Math.abs(terrain.heightAt(p.x, p.z) - elev)).toBeLessThan(0.05);
+      }
+    });
+    // The Somme River is carved below water level across the southern sector.
+    for (const x of [-4000, 0, 4000]) {
+      expect(terrain.heightAt(x, sommeRiverZ(x))).toBeLessThan(0);
+    }
+    const landmarks = createSommeLandmarks((x, z) => terrain.heightAt(x, z));
+    expect(landmarks.children.length).toBeGreaterThan(10);
+  });
 });

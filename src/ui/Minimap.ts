@@ -1,3 +1,4 @@
+import { frontLineOffset } from '../world/Somme';
 import { UNIT_SETS, type UnitSet } from './units';
 
 /** Anything the minimap can draw terrain from. */
@@ -221,14 +222,24 @@ export class Minimap {
     const at = (i: number, j: number) => heights[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
 
     for (let j = 0; j < n; j++) {
+      const wz = -half + (j + 0.5) * cell;
       for (let i = 0; i < n; i++) {
+        const wx = -half + (i + 0.5) * cell;
         const h = at(i, j);
         const dx = (at(i + 1, j) - at(i - 1, j)) / (2 * cell);
         const dz = (at(i, j + 1) - at(i, j - 1)) / (2 * cell);
         const slope = Math.hypot(dx, dz);
         // Light from the north-west.
         const shade = Math.max(0.55, Math.min(1.25, 1 + (-dx - dz) * 0.9));
-        const [r, g, b] = this.terrain.shape === 'flat' && h > 0 ? FARMLAND : colourFor(h, slope);
+        let rgb: [number, number, number];
+        if (this.terrain.shape === 'flat' && h > 0) {
+          rgb = FARMLAND;
+        } else if (this.terrain.shape === 'somme' && h > 0) {
+          rgb = Math.abs(frontLineOffset(wx, wz)) < 430 ? NO_MANS_LAND : h < 20 ? RIVER_MEADOW : FARMLAND;
+        } else {
+          rgb = colourFor(h, slope);
+        }
+        const [r, g, b] = rgb;
         const k = h <= 0 ? 1 : shade;
         const o = (j * n + i) * 4;
         image.data[o] = Math.min(255, r * k);
@@ -243,6 +254,8 @@ export class Minimap {
 }
 
 const FARMLAND: [number, number, number] = [104, 140, 66];
+const RIVER_MEADOW: [number, number, number] = [94, 136, 78];
+const NO_MANS_LAND: [number, number, number] = [142, 126, 98];
 
 function colourFor(h: number, slope: number): [number, number, number] {
   if (h <= 0) {
