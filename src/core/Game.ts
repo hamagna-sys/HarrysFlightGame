@@ -217,10 +217,15 @@ export class Game {
 
     const player = this.player;
     player.syncVisual(this.running && !this.crashed ? dt : 0, this.accumulator / PHYSICS_DT);
-    this.rig.update(dt, freeLook, player.renderPosition, player.renderOrientation, player.model.eye);
-    this.world.update(this.camera.position, player.renderPosition);
-    this.rig.shake = this.running && !this.crashed ? player.fm.buffet : 0;
     this.battle.update(dt, this.accumulator / PHYSICS_DT, this.running, this.camera.position);
+    const wreckPos = this.crashed ? this.battle.playerWreckPosition() : null;
+    if (this.crashed && this.rig.mode === 'cockpit') {
+      this.player.animator.setView(this.rig.toggleMode());
+    }
+    const camTarget = wreckPos ?? player.renderPosition;
+    this.rig.update(dt, freeLook, camTarget, player.renderOrientation, player.model.eye);
+    this.world.update(this.camera.position, camTarget);
+    this.rig.shake = this.running && !this.crashed ? player.fm.buffet : 0;
     if (this.running) {
       this.hitMarker = Math.max(0, this.hitMarker - dt * 4);
       this.hurt = Math.max(0, this.hurt - dt * 1.5);

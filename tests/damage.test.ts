@@ -5,6 +5,7 @@ import { createInputs, type FlightModel } from '../src/flight/FlightModel';
 import { Instructor } from '../src/flight/Instructor';
 import { Combatant } from '../src/combat/Combatant';
 import { BulletSystem } from '../src/combat/Bullets';
+import { DebrisSystem } from '../src/combat/Debris';
 import { EnemyPilot } from '../src/combat/EnemyPilot';
 import type { HitZone } from '../src/aircraft/model/contract';
 
@@ -122,5 +123,42 @@ describe('performance damage', () => {
     c.repair();
     expect(c.fm.damage.liftLeft).toBe(1);
     expect(c.damage.statusLines()).toEqual([]);
+  });
+});
+
+describe('visible battle damage & crash debris', () => {
+  it('adds bullet holes, oil streaks, and detaches shot-off control surfaces (restored on repair)', () => {
+    const c = new Combatant(sopwithCamel, 'player');
+    c.visualDamage.addBulletHole(new Vector3(-2, 0.5, 0), 'wing_L', c.hitBoxes, c.fm.position, c.fm.orientation);
+    c.visualDamage.addOilStreaks(c.enginePoint);
+    expect(c.visualDamage.group.children.length).toBeGreaterThanOrEqual(3); // 1 hole + 2 oil streaks
+
+    const detached = c.visualDamage.checkZoneBreak('wing_L', 0.3);
+    expect(detached.length).toBeGreaterThan(0);
+    expect(c.aircraft.model.surfaces.filter((s) => s.kind === 'aileronL').every((s) => !s.node.visible)).toBe(true);
+
+    c.repair();
+    expect(c.visualDamage.group.children.length).toBe(0);
+    expect(c.aircraft.model.surfaces.filter((s) => s.kind === 'aileronL').every((s) => s.node.visible)).toBe(true);
+  });
+
+  it('shatters a crashed aircraft into tumbling physics debris that slides and settles on the ground', () => {
+    const c = new Combatant(sopwithCamel, 'player');
+    c.fm.reset(new Vector3(0, 4, 0), 0, 40, 0);
+    const debris = new DebrisSystem();
+    const ground = { heightAt: () => 0, isWater: () => false, normalAt: () => new Vector3(0, 1, 0) };
+
+    const wreck = debris.shatterAircraft(c.aircraft, true);
+    expect(c.aircraft.model.root.visible).toBe(false);
+    expect(debris.pieces.length).toBeGreaterThan(10);
+    expect(debris.playerWreckPosition()).toBe(wreck.position);
+
+    const startZ = wreck.position.z;
+    for (let i = 0; i < 6 * 60; i++) debris.update(1 / 60, ground);
+    expect(wreck.position.z).toBeLessThan(startZ - 2); // slid forward along -Z
+    expect(wreck.position.y).toBeGreaterThanOrEqual(0); // stays on ground
+
+    debris.clear();
+    expect(debris.pieces.length).toBe(0);
   });
 });

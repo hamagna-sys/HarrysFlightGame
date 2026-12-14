@@ -4,6 +4,7 @@ import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import type { GroundProvider } from '../flight/FlightModel';
 import { BulletSystem } from './Bullets';
 import { Combatant } from './Combatant';
+import { DebrisSystem } from './Debris';
 import { Effects } from './Effects';
 import { EnemyPilot } from './EnemyPilot';
 
@@ -33,10 +34,11 @@ const _p = new Vector3();
 const _fwd = new Vector3();
 const _drift = new Vector3();
 
-/** The fight: the player, the enemies, every round in the air and the smoke. */
+/** The fight: the player, the enemies, every round in the air, debris and smoke. */
 export class Battle {
   readonly bullets = new BulletSystem();
   readonly effects = new Effects();
+  readonly debris = new DebrisSystem();
   readonly enemies: Enemy[] = [];
   kills = 0;
   private readonly all: Combatant[] = [];
@@ -52,12 +54,17 @@ export class Battle {
     private readonly enemyCount: number,
     readonly events: BattleEvents = {},
   ) {
-    scene.add(this.bullets.mesh, this.effects.mesh);
+    scene.add(this.bullets.mesh, this.effects.mesh, this.debris.group);
   }
 
   /** Living enemies, for markers and the minimap. */
   get targets(): Combatant[] {
     return this.enemies.filter((e) => !e.exploded).map((e) => e.combatant);
+  }
+
+  /** Position of the player's physical wreck after a crash (null while flying). */
+  playerWreckPosition(): Vector3 | null {
+    return this.debris.playerWreckPosition();
   }
 
   /** Start over: player repaired, enemies replaced, sky cleared. */
@@ -68,6 +75,7 @@ export class Battle {
     this.enemies.length = 0;
     this.bullets.clear();
     this.effects.clear();
+    this.debris.clear();
     for (let i = 0; i < this.enemyCount; i++) this.spawnEnemy(i === 0 ? 0.15 : (Math.random() - 0.5) * 2);
     this.refreshList();
   }
@@ -123,19 +131,44 @@ export class Battle {
       if (Math.random() < 0.3) this.effects.emit('dust', p);
     });
     for (const h of hits) {
-      const wasAlive = !h.target.damage.destroyed;
-      h.target.damage.hit(h.zone, h.bullet.damage, h.target.fm, Math.random, h.target.guns);
-      for (let i = 0; i < 3; i++) this.effects.emit('spark', h.point, h.target.fm.velocity);
-      if (h.bullet.owner === player && h.target !== player) this.events.onPlayerHit?.(h.target);
-      if (h.target === player) this.events.onPlayerDamaged?.();
-      if (wasAlive && h.target.damage.destroyed) this.countKill(h.target);
+      const target = h.target;
+      const wasAlive = !target.damage.destroyed;
+      const beforeHealth = target.damage.zone(h.zone);
+      target.damage.hit(h.zone, h.bullet.damage, target.fm, Math.random, target.guns);
+
+      // Visible battle damage: bullet holes, engine oil streaks, and shot-off parts.
+      target.visualDamage.addBulletHole(h.point, h.zone, target.hitBoxes, target.fm.position, target.fm.orientation);
+      if (h.zone === 'engine' && target.damage.engine < 0.65) {
+        target.visualDamage.addOilStreaks(target.enginePoint);
+      }
+      const afterHealth = target.damage.zone(h.zone);
+      for (const part of target.visualDamage.checkZoneBreak(h.zone, afterHealth)) {
+        const kick = new Vector3(part.side * 5 + (Math.random() - 0.5) * 4, 2 + Math.random() * 3, (Math.random() - 0.5) * 4);
+        this.debris.spawn({
+          mesh: part.mesh,
+          position: part.worldPosition,
+          velocity: target.fm.velocity.clone().multiplyScalar(0.85).add(kick),
+          orientation: part.worldQuaternion,
+          angularVelocity: new Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12),
+          radius: 0.22,
+          life: 8,
+        });
+      }
+      if ((h.zone === 'wing_L' || h.zone === 'wing_R') && beforeHealth > 0 && afterHealth <= 0) {
+        this.debris.spawnWingBreak(target.aircraft, h.zone === 'wing_L' ? -1 : 1);
+      }
+
+      for (let i = 0; i < 3; i++) this.effects.emit('spark', h.point, target.fm.velocity);
+      if (h.bullet.owner === player && target !== player) this.events.onPlayerHit?.(target);
+      if (target === player) this.events.onPlayerDamaged?.();
+      if (wasAlive && target.damage.destroyed) this.countKill(target);
     }
     for (const e of this.enemies) {
       if (e.combatant.fm.crashReason) this.countKill(e.combatant); // flew into the ground counts too
     }
   }
 
-  /** Once per frame: smoke, fire, wrecks, replacements, and the visuals. */
+  /** Once per frame: smoke, fire, wrecks, debris, replacements, and the visuals. */
   update(dt: number, blend: number, running: boolean, camera?: Vector3): void {
     for (const e of this.enemies) e.combatant.aircraft.syncVisual(running ? dt : 0, blend);
 
@@ -154,13 +187,11 @@ export class Battle {
         const stale = e.combatant.damage.destroyed && e.combatant.damage.destroyedTime > 20;
         if ((fm.crashReason || stale) && !e.exploded) {
           e.exploded = true;
-          this.effects.explode(fm.position);
-          e.combatant.aircraft.model.root.visible = false;
+          this.debris.shatterAircraft(e.combatant.aircraft, false, this.effects);
           this.refreshList(); // wrecks can't be hit
         }
         if (e.exploded) {
           e.wreckTimer += dt;
-          if (e.wreckTimer < 3 && Math.random() < dt * 20) this.effects.emit('blackSmoke', fm.position);
           if (e.wreckTimer > WRECK_TIME) {
             this.scene.remove(e.combatant.aircraft.model.root);
             this.enemies.splice(this.enemies.indexOf(e), 1);
@@ -168,10 +199,11 @@ export class Battle {
           }
         }
       }
-      if (this.player.fm.crashReason && this.player.damage.destroyed && !this.playerExploded) {
+      if (this.player.fm.crashReason && !this.playerExploded) {
         this.playerExploded = true;
-        this.effects.explode(this.player.fm.position);
+        this.debris.shatterAircraft(this.player.aircraft, true, this.effects);
       }
+      this.debris.update(dt, this.ground, this.effects);
       this.effects.update(dt, camera);
     }
     this.bullets.sync();

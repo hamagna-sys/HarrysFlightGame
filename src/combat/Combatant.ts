@@ -4,6 +4,7 @@ import type { AircraftSpec } from '../aircraft/types';
 import { DamageModel } from './Damage';
 import { GunBattery } from './Guns';
 import { boundingRadius, type HitBox, hitBoxesFromModel } from './HitBoxes';
+import { VisualDamage } from './VisualDamage';
 
 export type Team = 'player' | 'enemy';
 
@@ -11,6 +12,7 @@ export type Team = 'player' | 'enemy';
 export class Combatant {
   readonly aircraft: Aircraft;
   readonly damage = new DamageModel();
+  readonly visualDamage: VisualDamage;
   readonly guns: GunBattery | null;
   readonly hitBoxes: HitBox[];
   readonly radius: number;
@@ -27,6 +29,7 @@ export class Combatant {
     aircraft?: Aircraft,
   ) {
     this.aircraft = aircraft ?? new Aircraft(spec);
+    this.visualDamage = new VisualDamage(this.aircraft.model);
     this.hitBoxes = hitBoxesFromModel(this.aircraft.model);
     this.radius = boundingRadius(this.hitBoxes);
     const engine = this.hitBoxes.find((b) => b.zone === 'engine');
@@ -53,10 +56,12 @@ export class Combatant {
     return !this.damage.destroyed && !this.fm.crashReason;
   }
 
-  /** Back to new: full health and ammunition. */
+  /** Back to new: full health, intact exterior, and ammunition. */
   repair(): void {
     this.damage.reset();
     this.damage.applyTo(this.fm);
+    this.visualDamage.reset();
+    this.aircraft.model.root.visible = true;
     this.guns?.reload();
     this.firing = false;
   }

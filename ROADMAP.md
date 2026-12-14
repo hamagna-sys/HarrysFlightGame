@@ -20,6 +20,10 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Crash damage with physics & visible battle damage: bullet hits leave holes/scorch patches on the
+  airframe, damaged engines streak oil, heavily damaged wings/tails shed control surfaces and wing
+  chunks as tumbling debris, and crashes physically break the aircraft apart (snapped wings, detached
+  tail, shattered prop blades, rolling wheels, and a sliding/cartwheeling burning fuselage wreck).
 - The Fokker D.VII joins the game (flyable and as an enemy): Gemini's draft from the Model Lab with the
   crosses fixed, a shorter tail skid, and flight figures from the real plane. Easy to fly and gentle in the
   stall: it can hang on its propeller where the others drop a wing. Yellow and dark blue as an enemy.
@@ -52,14 +56,6 @@
   taildragger ground handling (tail-up run, torque swing, skid braking), landing flare, crash rules.
 
 ## Later / TODO
-- **Crash damage on the plane (Harry wants this, with physics):** when you crash, show it happen to the
-  airframe instead of just a "CRASHED" screen. Parts break off and tumble with physics (wings fold or
-  snap, the undercarriage collapses, the prop shatters on a nose-over, the tail breaks away), the wreck
-  slides/cartwheels along the ground, then smoke and fire. Needs breakable named parts in the model
-  contract (shared with shot-off parts in combat) and a simple rigid-body step for the debris.
-- **Visible battle damage (Harry wants this; next after performance damage):** show visual damage right on
-  the plane when it gets hit — bullet holes and torn/scorched fabric stuck where rounds land, oil/smoke streaks
-  on damaged engines, and parts that get shot off (ailerons, wingtips, rudder) as tumbling debris.
 - **Plane paints & procedural textures (combine both methods):** offer multiple selectable historical paint
   schemes per plane on the start screen (saved per plane, with enemies automatically picking a distinct scheme)
   **combined with** procedural `CanvasTexture` finishes (German lozenge camouflage, ribbed doped linen,
