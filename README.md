@@ -46,7 +46,8 @@ The **Model Lab** (`lab.html`, linked from the start screen) turns a plane drawn
 1. Type the plane's name, or pick one from **Planes to build** (top right): the WW1 planes we plan to add,
    each marked as in the game, made in your Lab, still to build, or waiting for a new game feature.
    Then press **Copy the prompt for Gemini** and paste it into Gemini.
-2. Paste Gemini's whole answer into the Lab and press **Build it**.
+2. Paste Gemini's whole answer into the Lab and press **Build it**. Pasting a new plane's code replaces what was
+   in the box and clears the stage; a data block pasted on its own is added under the code.
 3. Look it over: spin it around, check the cockpit view, make the controls move, show the damage zones.
    The checklist compares it with the real plane and with the model rules (`docs/MODEL_CONTRACT.md`).
    If something's wrong, **Copy a fix request for Gemini** writes the message for you.

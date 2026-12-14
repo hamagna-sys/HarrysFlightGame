@@ -144,6 +144,20 @@ function show(root: Group, model: AircraftModel, report: ModelReport, spin: 1 | 
   applyHits();
 }
 
+/** Empty the stage and the right-hand panel, ready for a new plane. */
+function clearStage() {
+  if (shown) {
+    scene.remove(shown.root);
+    dispose(shown.root);
+  }
+  shown = null;
+  current = null;
+  savedHitMats.clear();
+  ui.checks.innerHTML = '<li class="muted">Build a model to check it.</li>';
+  ui.askFix.hidden = true;
+  updateSpec();
+}
+
 function setView(v: 'outside' | 'cockpit') {
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.classList.toggle('on', b.dataset.view === v);
   if (!shown) return;
@@ -427,6 +441,27 @@ ui.askFix.addEventListener('click', () => {
   setTimeout(() => (ui.askFix.textContent = 'Copy a fix request for Gemini'), 3000);
 });
 ui.build.addEventListener('click', build);
+// Pasting a new plane's code replaces whatever was in the box and clears the stage. Pasting just a data
+// block (Gemini's JSON, copied on its own) adds it to the code already there.
+ui.answer.addEventListener('paste', (e) => {
+  const text = e.clipboardData?.getData('text/plain') ?? '';
+  if (/createAircraftModel|THREE\./.test(text)) {
+    e.preventDefault();
+    ui.answer.value = text;
+    ui.answer.setSelectionRange(text.length, text.length);
+    clearStage();
+    setStatus(parseAnswer(text).data
+      ? 'New plane pasted. Press "Build it".'
+      : 'New plane pasted. Paste Gemini\'s data block under it too, then press "Build it".');
+  } else if (text.trim()) {
+    if (current) clearStage();
+    // After the browser has pasted it in.
+    setTimeout(() => {
+      const parsed = parseAnswer(ui.answer.value);
+      if (parsed.code && parsed.data) setStatus('Data block added. Press "Build it".');
+    }, 0);
+  }
+});
 ui.answer.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) build();
 });
