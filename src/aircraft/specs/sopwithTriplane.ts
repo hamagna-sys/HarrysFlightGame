@@ -15,7 +15,7 @@ import type { AircraftSpec } from '../types';
 export const sopwithTriplane: AircraftSpec = {
   id: 'sopwith-triplane',
   name: 'Sopwith Triplane',
-  shortName: 'Triplane',
+  shortName: 'Sopwith Triplane',
   description: 'British triplane with a 130 hp Clerget rotary and one Vickers gun. Faster than the Dr.I, climbs like a rocket, and a joy to turn.',
 
   mass: 642,
