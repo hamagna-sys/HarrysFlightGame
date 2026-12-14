@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import type { Aircraft } from '../aircraft/Aircraft';
-import type { GroundProvider } from '../flight/FlightModel';
+import type { CrashReason, GroundProvider } from '../flight/FlightModel';
 import type { Effects } from './Effects';
 
 const GRAVITY = 9.81;
@@ -26,8 +26,10 @@ const _dq = new Quaternion();
 const _axis = new Vector3();
 const _v = new Vector3();
 const _offset = new Vector3();
+const _worldPos = new Vector3();
+const _worldQ = new Quaternion();
 
-/** Sample dominant primary & accent colours from an aircraft model so its debris matches its paint. */
+/** Sample dominant primary & accent colours from an aircraft model so splinters match its paint. */
 function sampleColours(root: Object3D): { primary: number; secondary: number } {
   const counts = new Map<number, number>();
   root.traverse((o) => {
@@ -36,7 +38,6 @@ function sampleColours(root: Object3D): { primary: number; secondary: number } {
     for (const m of mats) {
       if (m instanceof MeshStandardMaterial && !m.transparent) {
         const hex = m.color.getHex();
-        // Skip pure white (vertex-colour carrier) and near-black steel/tyres.
         if (hex === 0xffffff || hex < 0x262626) continue;
         counts.set(hex, (counts.get(hex) ?? 0) + 1);
       }
@@ -53,11 +54,21 @@ function flatMat(hex: number, extra: { roughness?: number; metalness?: number } 
   return new MeshStandardMaterial({ color: new Color(hex), flatShading: true, roughness: 0.85, metalness: 0.08, ...extra });
 }
 
+/** Find and detach named children inside a cloned aircraft exterior, returning them for debris spawning. */
+function detachNamed(root: Object3D, pattern: RegExp): Object3D[] {
+  const found: Object3D[] = [];
+  root.traverse((o) => {
+    if (pattern.test(o.name)) found.push(o);
+  });
+  for (const o of found) o.parent?.remove(o);
+  return found;
+}
+
 /**
- * Physical tumbling debris & crash-breakup system.
- * Handles both shot-off combat parts (ailerons, wingtips, rudder) and full airframe
- * breakups on crash (snapped wings, crumpled fuselage wreck sliding/cartwheeling along
- * the ground, detached tail, shattered prop blades, rolling wheels, and wood/fabric shards).
+ * Physical tumbling debris & cause-aware crash breakup system.
+ * Uses the actual aircraft exterior as the sliding/nosing-over wreck and detaches
+ * specific parts (propeller, wheels, control surfaces, wing panels) along the
+ * aircraft's actual momentum vector according to how and how hard it crashed.
  */
 export class DebrisSystem {
   readonly group = new Group();
@@ -81,7 +92,6 @@ export class DebrisSystem {
     burning?: boolean;
     isPlayerWreck?: boolean;
   }): DebrisPiece {
-    // Cap active pieces by evicting the oldest non-player-wreck piece.
     if (this.pieces.length >= MAX_PIECES) {
       const idx = this.pieces.findIndex((p) => !p.isPlayerWreck);
       if (idx >= 0) {
@@ -118,30 +128,28 @@ export class DebrisSystem {
     const vel = aircraft.fm.velocity;
     const halfSpan = aircraft.model.size.wingspan * 0.5;
 
-    // Broken outer wing section tumbling outward and upward.
-    const wingMesh = new Mesh(new BoxGeometry(halfSpan * 0.65, 0.09, 1.15), flatMat(primary));
+    const wingMesh = new Mesh(new BoxGeometry(halfSpan * 0.6, 0.09, 1.1), flatMat(primary));
     _offset.set(side * halfSpan * 0.6, 0.25, 0.1).applyQuaternion(ori).add(pos);
-    const kick = new Vector3(side * (6 + rng() * 5), 3 + rng() * 4, (rng() - 0.5) * 4).applyQuaternion(ori);
+    const kick = new Vector3(side * (4 + rng() * 3), 2 + rng() * 3, (rng() - 0.5) * 2).applyQuaternion(ori);
     this.spawn({
       mesh: wingMesh,
       position: _offset,
-      velocity: vel.clone().multiplyScalar(0.8).add(kick),
+      velocity: vel.clone().multiplyScalar(0.85).add(kick),
       orientation: ori,
-      angularVelocity: new Vector3((rng() - 0.5) * 8, (rng() - 0.5) * 6, -side * (5 + rng() * 5)),
+      angularVelocity: new Vector3((rng() - 0.5) * 6, (rng() - 0.5) * 4, -side * (4 + rng() * 4)),
       radius: 0.45,
       life: 10,
       smoking: true,
     });
 
-    // Wood/fabric splinters.
     for (let i = 0; i < 4; i++) {
-      const shard = new Mesh(new BoxGeometry(0.12 + rng() * 0.35, 0.04, 0.18 + rng() * 0.45), flatMat(i % 2 ? primary : secondary));
-      _offset.set(side * (1.2 + rng() * 2.2), (rng() - 0.5) * 0.6, (rng() - 0.5) * 0.8).applyQuaternion(ori).add(pos);
+      const shard = new Mesh(new BoxGeometry(0.12 + rng() * 0.3, 0.04, 0.18 + rng() * 0.4), flatMat(i % 2 ? primary : secondary));
+      _offset.set(side * (1.2 + rng() * 2.0), (rng() - 0.5) * 0.5, (rng() - 0.5) * 0.6).applyQuaternion(ori).add(pos);
       this.spawn({
         mesh: shard,
         position: _offset,
-        velocity: vel.clone().multiplyScalar(0.75).add(new Vector3((rng() - 0.5) * 14, rng() * 8, (rng() - 0.5) * 14)),
-        angularVelocity: new Vector3((rng() - 0.5) * 16, (rng() - 0.5) * 16, (rng() - 0.5) * 16),
+        velocity: vel.clone().multiplyScalar(0.8).add(new Vector3((rng() - 0.5) * 8, rng() * 5, (rng() - 0.5) * 8)),
+        angularVelocity: new Vector3((rng() - 0.5) * 14, (rng() - 0.5) * 14, (rng() - 0.5) * 14),
         radius: 0.15,
         life: 5,
       });
@@ -149,8 +157,10 @@ export class DebrisSystem {
   }
 
   /**
-   * Break an aircraft apart on ground/water impact with physical sliding, cartwheeling,
-   * snapped wings, detached tail, shattered prop blades, collapsing wheels, and fire/smoke.
+   * Break an aircraft apart according to *how* and *how hard* it crashed:
+   * - Keeps the actual aircraft exterior as the sliding/nosing-over main wreck.
+   * - Detaches specific real parts (propeller, wheels, control surfaces, wing panels)
+   *   carrying the plane's forward momentum instead of exploding randomly.
    */
   shatterAircraft(
     aircraft: Aircraft,
@@ -158,132 +168,191 @@ export class DebrisSystem {
     effects?: Effects,
     rng: () => number = Math.random,
   ): DebrisPiece {
+    const fm = aircraft.fm;
+    const reason: CrashReason = fm.crashReason ?? 'terrain';
     const { primary, secondary } = sampleColours(aircraft.model.root);
-    const pos = aircraft.fm.position.clone();
-    const ori = aircraft.fm.orientation.clone();
-    const vel = aircraft.fm.velocity.clone();
+    const pos = fm.position.clone();
+    const ori = fm.orientation.clone();
+    const vel = fm.velocity.clone();
     const speed = vel.length();
     const span = aircraft.model.size.wingspan;
     const len = aircraft.model.size.length;
+    const bank = fm.bankAngle(); // + = right wing down, - = left wing down
 
-    // Hide intact aircraft model; the physical wreck replaces it.
+    // Hide original intact aircraft; the cloned real exterior becomes the physical wreck.
     aircraft.model.root.visible = false;
 
-    const r = () => rng() - 0.5;
-    const highSpeed = speed > 26;
-    // Keep horizontal momentum so the wreck slides & cartwheels along the ground; pop upward slightly on impact.
-    const baseVel = new Vector3(vel.x * 0.65, Math.max(2.5, Math.abs(vel.y) * 0.35 + 2.5), vel.z * 0.65);
-
-    // 1. Main crumpled fuselage wreck (slides, cartwheels, burns & smokes).
-    const fuseGroup = new Group();
-    const hull = new Mesh(new BoxGeometry(0.85, 0.85, len * 0.55), flatMat(primary));
-    const nose = new Mesh(new CylinderGeometry(0.38, 0.44, 0.65, 8).rotateX(Math.PI / 2), flatMat(0x3a3a3a, { metalness: 0.5 }));
-    nose.position.z = -len * 0.28;
-    const scorch = new Mesh(new BoxGeometry(0.9, 0.3, len * 0.3), flatMat(0x1f1c19));
-    scorch.position.y = 0.32;
-    fuseGroup.add(hull, nose, scorch);
-
-    const mainWreck = this.spawn({
-      mesh: fuseGroup,
-      position: pos.clone().add(new Vector3(0, 0.45, 0)),
-      velocity: baseVel.clone(),
-      orientation: ori,
-      angularVelocity: new Vector3(r() * 5, r() * 6, (r() > 0 ? 1 : -1) * (3 + rng() * 4)),
-      radius: 0.55,
-      life: isPlayer ? 60 : 12,
-      smoking: true,
-      burning: highSpeed || rng() < 0.65,
-      isPlayerWreck: isPlayer,
+    const wreckExterior = aircraft.model.exterior.clone(true);
+    wreckExterior.visible = true;
+    // Ensure hidden-in-cockpit pilot is visible on the exterior wreck.
+    wreckExterior.traverse((o) => {
+      if (o.userData.hideInCockpit) o.visible = true;
     });
 
-    // 2. Left & right snapped wing sections.
-    for (const s of [-1, 1]) {
-      const wing = new Mesh(new BoxGeometry(span * 0.44, 0.1, 1.25), flatMat(primary));
-      _offset.set(s * span * 0.28, 0.35, 0).applyQuaternion(ori).add(pos);
-      const wingVel = baseVel.clone().add(new Vector3(s * (4 + rng() * 6) + r() * 4, 3 + rng() * 5, r() * 6));
-      this.spawn({
-        mesh: wing,
-        position: _offset,
-        velocity: wingVel,
-        orientation: ori,
-        angularVelocity: new Vector3(r() * 8, r() * 7, -s * (4 + rng() * 5)),
-        radius: 0.4,
-        life: isPlayer ? 40 : 10,
-        smoking: highSpeed && s > 0,
-      });
+    const r = () => rng() - 0.5;
+    const violent = reason === 'terrain' && speed > 34;
+    const onWater = reason === 'water';
+
+    // Forward-aligned skid velocity (preserves crash direction instead of bouncing randomly).
+    const fwdVel = new Vector3(vel.x * 0.72, Math.max(0.4, Math.min(3.2, Math.abs(vel.y) * 0.18)), vel.z * 0.72);
+    if (onWater) {
+      fwdVel.multiplyScalar(0.55);
+      fwdVel.y = 0.2;
     }
 
-    // 3. Detached tail section.
-    const tailGroup = new Group();
-    tailGroup.add(new Mesh(new BoxGeometry(2.4, 0.06, 0.75), flatMat(primary)));
-    const fin = new Mesh(new BoxGeometry(0.06, 0.85, 0.7), flatMat(secondary));
-    fin.position.y = 0.42;
-    tailGroup.add(fin);
-    _offset.set(0, 0.2, len * 0.42).applyQuaternion(ori).add(pos);
-    this.spawn({
-      mesh: tailGroup,
-      position: _offset,
-      velocity: baseVel.clone().multiplyScalar(0.8).add(new Vector3(r() * 7, 3 + rng() * 5, r() * 7)),
-      orientation: ori,
-      angularVelocity: new Vector3(r() * 9, r() * 9, r() * 9),
-      radius: 0.38,
-      life: isPlayer ? 35 : 9,
-    });
+    // Choose realistic angular tumble for the main wreck based on crash cause.
+    const wreckSpin = new Vector3();
+    if (onWater) {
+      // Nose dips into the sea, gentle roll settle.
+      wreckSpin.set(-1.4, r() * 0.6, bank > 0 ? -0.6 : 0.6);
+    } else if (reason === 'hard-landing') {
+      // Gear collapses, nose drops forward onto the grass and skids.
+      wreckSpin.set(-1.8, r() * 1.2, r() * 1.0);
+    } else if (reason === 'strike' && Math.abs(bank) > 0.35) {
+      // Wingtip strike -> ground-loop yaw toward the struck wing!
+      const struckSide = bank > 0 ? 1 : -1;
+      wreckSpin.set(-0.6, -struckSide * (2.6 + rng() * 1.4), -struckSide * 1.2);
+    } else if (reason === 'strike') {
+      // Prop strike / nose-over -> tips forward onto its nose.
+      wreckSpin.set(-2.4, r() * 0.8, r() * 0.8);
+    } else if (violent) {
+      // High-speed terrain impact -> skids & cartwheels forward along the crash path.
+      wreckSpin.set(-2.2 + r() * 2.0, r() * 3.5, (bank >= 0 ? -1 : 1) * (2.2 + rng() * 2.2));
+    } else {
+      // Moderate terrain belly crash -> skids and yaws slightly.
+      wreckSpin.set(-1.2, r() * 1.8, r() * 1.2);
+    }
 
-    // 4. Two shattered wooden propeller blades.
+    // Helper: spawn detached real parts from the wreck clone along the aircraft's forward path.
+    const ejectRealParts = (pattern: RegExp, sideKick: number, upKick: number) => {
+      const parts = detachNamed(wreckExterior, pattern);
+      for (const part of parts) {
+        part.updateWorldMatrix(true, false);
+        _worldPos.copy(part.position).applyQuaternion(ori).add(pos);
+        _worldQ.copy(ori).multiply(part.quaternion);
+        const localSide = part.position.x === 0 ? (r() > 0 ? 1 : -1) : Math.sign(part.position.x);
+        const kick = new Vector3(localSide * sideKick + r() * 2, upKick + rng() * 2, r() * 2);
+        this.spawn({
+          mesh: part,
+          position: _worldPos,
+          velocity: fwdVel.clone().multiplyScalar(0.9 + rng() * 0.25).add(kick),
+          orientation: _worldQ,
+          angularVelocity: new Vector3(r() * 9, r() * 8, r() * 9),
+          radius: 0.25,
+          life: isPlayer ? 25 : 9,
+        });
+      }
+    };
+
+    // 1. Propeller always snaps on a crash: remove the intact prop and fling 2 wooden blades forward.
+    detachNamed(wreckExterior, /^propeller(_\d+)?$/);
     const woodMat = flatMat(0x7b5530);
     for (const s of [-1, 1]) {
-      const blade = new Mesh(new BoxGeometry(0.16, 1.05, 0.045), woodMat);
-      _offset.set(s * 0.3, 0.1, -len * 0.32).applyQuaternion(ori).add(pos);
+      const blade = new Mesh(new BoxGeometry(0.15, 0.95, 0.04), woodMat);
+      _offset.set(s * 0.25, 0.05, -len * 0.32).applyQuaternion(ori).add(pos);
+      const bladeKick = new Vector3(s * (2.5 + rng() * 3), 2.5 + rng() * 3, -2 - rng() * 3).applyQuaternion(ori);
       this.spawn({
         mesh: blade,
         position: _offset,
-        velocity: baseVel.clone().add(new Vector3(s * (5 + rng() * 8), 5 + rng() * 7, r() * 8)),
-        angularVelocity: new Vector3(r() * 20, r() * 20, r() * 20),
-        radius: 0.18,
+        velocity: fwdVel.clone().multiplyScalar(0.95).add(bladeKick),
+        angularVelocity: new Vector3(r() * 16, r() * 16, r() * 16),
+        radius: 0.16,
         life: 8,
       });
     }
 
-    // 5. Two collapsed undercarriage wheels rolling away.
-    const tyreMat = flatMat(0x232323);
-    for (const s of [-1, 1]) {
-      const wheel = new Mesh(new CylinderGeometry(0.32, 0.32, 0.1, 10).rotateZ(Math.PI / 2), tyreMat);
-      _offset.set(s * 0.75, -0.5, -0.5).applyQuaternion(ori).add(pos);
+    // 2. Cause-specific structural breakup:
+    if (reason === 'hard-landing' || reason === 'terrain') {
+      // Undercarriage wheels break away and roll forward along the skid path.
+      const tyreMat = flatMat(0x232323);
+      for (const s of [-1, 1]) {
+        const wheel = new Mesh(new CylinderGeometry(0.32, 0.32, 0.1, 10).rotateZ(Math.PI / 2), tyreMat);
+        _offset.set(s * 0.72, -0.8, -0.5).applyQuaternion(ori).add(pos);
+        const wheelKick = new Vector3(s * (1.8 + rng() * 2), 1.0 + rng() * 1.5, -1.5).applyQuaternion(ori);
+        this.spawn({
+          mesh: wheel,
+          position: _offset,
+          velocity: fwdVel.clone().multiplyScalar(1.05).add(wheelKick),
+          angularVelocity: new Vector3(12 + rng() * 6, r() * 3, r() * 3),
+          radius: 0.32,
+          life: 14,
+        });
+      }
+    }
+
+    if (reason === 'strike' && Math.abs(bank) > 0.35) {
+      // Wingtip strike: tear off the aileron(s) on the struck wing + small splinters on that side.
+      const struckSide = bank > 0 ? 1 : -1;
+      ejectRealParts(struckSide > 0 ? /^aileron_R/ : /^aileron_L/, 3.5, 2.0);
+      for (let i = 0; i < 4; i++) {
+        const shard = new Mesh(new BoxGeometry(0.18 + rng() * 0.3, 0.04, 0.22 + rng() * 0.35), flatMat(i % 2 ? primary : secondary));
+        _offset.set(struckSide * (span * 0.35 + r() * 0.8), 0, r() * 0.5).applyQuaternion(ori).add(pos);
+        this.spawn({
+          mesh: shard,
+          position: _offset,
+          velocity: fwdVel.clone().add(new Vector3(struckSide * (2 + rng() * 3), 1.5 + rng() * 2.5, r() * 3)),
+          angularVelocity: new Vector3(r() * 14, r() * 14, r() * 14),
+          radius: 0.14,
+          life: 6,
+        });
+      }
+    }
+
+    if (violent) {
+      // High-speed terrain impact: shed real control surfaces + torn wing panel + wood/fabric splinters forward.
+      ejectRealParts(/^(aileron_|rudder|elevator)/, 4.0, 3.0);
+      const side = bank >= 0 ? 1 : -1;
+      const wingChunk = new Mesh(new BoxGeometry(span * 0.36, 0.09, 1.15), flatMat(primary));
+      _offset.set(side * span * 0.32, 0.2, 0).applyQuaternion(ori).add(pos);
       this.spawn({
-        mesh: wheel,
+        mesh: wingChunk,
         position: _offset,
-        velocity: baseVel.clone().add(new Vector3(s * (3 + rng() * 5), 2 + rng() * 4, r() * 5)),
-        angularVelocity: new Vector3(12 + rng() * 8, r() * 4, r() * 4),
-        radius: 0.32,
-        life: 12,
+        velocity: fwdVel.clone().multiplyScalar(0.9).add(new Vector3(side * (3.5 + rng() * 3), 3 + rng() * 3, r() * 3)),
+        orientation: ori,
+        angularVelocity: new Vector3(r() * 7, r() * 6, -side * (4 + rng() * 3)),
+        radius: 0.4,
+        life: isPlayer ? 30 : 10,
+        smoking: true,
       });
+      for (let i = 0; i < 6; i++) {
+        const shard = new Mesh(
+          new BoxGeometry(0.14 + rng() * 0.35, 0.04, 0.18 + rng() * 0.45),
+          flatMat(i % 3 === 0 ? 0x7b5530 : i % 2 === 0 ? primary : secondary),
+        );
+        this.spawn({
+          mesh: shard,
+          position: pos.clone().add(new Vector3(r() * 1.2, 0.3 + rng() * 0.6, r() * 1.2)),
+          velocity: fwdVel.clone().multiplyScalar(0.95).add(new Vector3(r() * 8, 2.5 + rng() * 5, r() * 8)),
+          angularVelocity: new Vector3(r() * 16, r() * 16, r() * 16),
+          radius: 0.14,
+          life: 7,
+        });
+      }
     }
 
-    // 6. Splintered wood & fabric shards.
-    for (let i = 0; i < 8; i++) {
-      const shard = new Mesh(
-        new BoxGeometry(0.15 + rng() * 0.45, 0.05, 0.2 + rng() * 0.55),
-        flatMat(i % 3 === 0 ? 0x7b5530 : i % 2 === 0 ? primary : secondary),
-      );
-      this.spawn({
-        mesh: shard,
-        position: pos.clone().add(new Vector3(r() * 1.5, 0.4 + rng() * 0.8, r() * 1.5)),
-        velocity: baseVel.clone().add(new Vector3(r() * 16, 4 + rng() * 9, r() * 16)),
-        angularVelocity: new Vector3(r() * 18, r() * 18, r() * 18),
-        radius: 0.14,
-        life: 7,
-      });
-    }
+    // 3. Main wreck (the real aircraft exterior itself!) slides, noses over, and smokes/burns.
+    const mainWreck = this.spawn({
+      mesh: wreckExterior,
+      position: pos,
+      velocity: fwdVel,
+      orientation: ori,
+      angularVelocity: wreckSpin,
+      radius: onWater ? 0.45 : 0.72,
+      life: isPlayer ? 60 : 12,
+      smoking: !onWater,
+      burning: violent,
+      isPlayerWreck: isPlayer,
+    });
 
-    // Impact effects: fireball on hard crash, dust + sparks on gentler crash.
+    // 4. Cause-appropriate impact effects.
     if (effects) {
-      if (highSpeed) {
+      if (onWater) {
+        for (let i = 0; i < 16; i++) effects.emit('vapour', pos, fwdVel.clone().multiplyScalar(0.3));
+      } else if (violent) {
         effects.explode(pos);
       } else {
-        for (let i = 0; i < 14; i++) effects.emit('dust', pos);
-        for (let i = 0; i < 8; i++) effects.emit('spark', pos);
-        for (let i = 0; i < 6; i++) effects.emit('blackSmoke', pos);
+        for (let i = 0; i < 12; i++) effects.emit('dust', pos, fwdVel.clone().multiplyScalar(0.25));
+        for (let i = 0; i < 5; i++) effects.emit('spark', pos, fwdVel.clone().multiplyScalar(0.3));
       }
     }
 
@@ -313,8 +382,7 @@ export class DebrisSystem {
 
       if (!p.rested) {
         p.velocity.y -= GRAVITY * dt;
-        // Mild aerodynamic drag.
-        p.velocity.multiplyScalar(1 - Math.min(0.5, 0.18 * dt));
+        p.velocity.multiplyScalar(1 - Math.min(0.5, 0.16 * dt));
         p.position.addScaledVector(p.velocity, dt);
 
         const omega = p.angularVelocity.length();
@@ -330,25 +398,25 @@ export class DebrisSystem {
           const onWater = ground.isWater(p.position.x, p.position.z);
           if (onWater) {
             if (Math.abs(p.velocity.y) > 2 && effects) effects.emit('vapour', p.position);
-            p.velocity.multiplyScalar(0.45);
-            p.velocity.y = Math.max(0, -p.velocity.y * 0.1);
-            p.angularVelocity.multiplyScalar(0.5);
+            p.velocity.multiplyScalar(0.55);
+            p.velocity.y = Math.max(0, -p.velocity.y * 0.08);
+            p.angularVelocity.multiplyScalar(0.6);
           } else {
             const impact = -p.velocity.y;
-            if (impact > 3.5 && effects) effects.emit('dust', p.position);
-            p.velocity.y = impact > 1.8 ? impact * 0.24 : 0;
-            // Ground sliding friction + cartwheel tumble torque.
-            const friction = Math.exp(-3.2 * dt);
+            if (impact > 3.0 && effects) effects.emit('dust', p.position);
+            p.velocity.y = impact > 2.2 ? impact * 0.18 : 0;
+            // Realistic grass sliding friction.
+            const friction = Math.exp(-2.4 * dt);
             p.velocity.x *= friction;
             p.velocity.z *= friction;
-            if (Math.hypot(p.velocity.x, p.velocity.z) > 2.5) {
-              p.angularVelocity.multiplyScalar(Math.exp(-1.8 * dt));
+            if (Math.hypot(p.velocity.x, p.velocity.z) > 2.0) {
+              p.angularVelocity.multiplyScalar(Math.exp(-2.2 * dt));
               if (emitTick && effects && p.radius >= 0.35) effects.emit('dust', p.position);
             } else {
-              p.angularVelocity.multiplyScalar(Math.exp(-5.0 * dt));
+              p.angularVelocity.multiplyScalar(Math.exp(-5.5 * dt));
             }
           }
-          if (p.velocity.lengthSq() < 0.08 && p.angularVelocity.lengthSq() < 0.08) {
+          if (p.velocity.lengthSq() < 0.06 && p.angularVelocity.lengthSq() < 0.06) {
             p.velocity.set(0, 0, 0);
             p.angularVelocity.set(0, 0, 0);
             p.rested = true;
@@ -360,7 +428,7 @@ export class DebrisSystem {
 
       // Wreck smoke & fire trail.
       if (emitTick && effects && p.age < Math.min(p.life - 1, 20)) {
-        _v.set(0, 0.3, 0).add(p.position);
+        _v.set(0, 0.35, 0).add(p.position);
         if (p.burning) {
           effects.emit('fire', _v);
           effects.emit('blackSmoke', _v);

@@ -142,23 +142,35 @@ describe('visible battle damage & crash debris', () => {
     expect(c.aircraft.model.surfaces.filter((s) => s.kind === 'aileronL').every((s) => s.node.visible)).toBe(true);
   });
 
-  it('shatters a crashed aircraft into tumbling physics debris that slides and settles on the ground', () => {
-    const c = new Combatant(sopwithCamel, 'player');
-    c.fm.reset(new Vector3(0, 4, 0), 0, 40, 0);
-    const debris = new DebrisSystem();
+  it('breaks apart according to crash cause (gentle hard-landing vs high-speed terrain crash)', () => {
     const ground = { heightAt: () => 0, isWater: () => false, normalAt: () => new Vector3(0, 1, 0) };
 
-    const wreck = debris.shatterAircraft(c.aircraft, true);
-    expect(c.aircraft.model.root.visible).toBe(false);
-    expect(debris.pieces.length).toBeGreaterThan(10);
-    expect(debris.playerWreckPosition()).toBe(wreck.position);
+    // 1. Gentle hard landing: keeps the real exterior wreck, drops prop & wheels, does not burst into flames.
+    const c1 = new Combatant(sopwithCamel, 'player');
+    c1.fm.reset(new Vector3(0, 2, 0), 0, 22, 0);
+    c1.fm.crashReason = 'hard-landing';
+    const d1 = new DebrisSystem();
+    const w1 = d1.shatterAircraft(c1.aircraft, true);
+    expect(c1.aircraft.model.root.visible).toBe(false);
+    expect(w1.burning).toBe(false);
+    expect(d1.pieces.length).toBe(5); // main exterior wreck + 2 prop blades + 2 wheels
 
-    const startZ = wreck.position.z;
-    for (let i = 0; i < 6 * 60; i++) debris.update(1 / 60, ground);
-    expect(wreck.position.z).toBeLessThan(startZ - 2); // slid forward along -Z
-    expect(wreck.position.y).toBeGreaterThanOrEqual(0); // stays on ground
+    // 2. High-speed terrain crash: sheds real control surfaces + wing chunk + burns, sliding forward along -Z.
+    const c2 = new Combatant(sopwithCamel, 'player');
+    c2.fm.reset(new Vector3(0, 4, 0), 0, 45, 0);
+    c2.fm.crashReason = 'terrain';
+    const d2 = new DebrisSystem();
+    const w2 = d2.shatterAircraft(c2.aircraft, true);
+    expect(w2.burning).toBe(true);
+    expect(d2.pieces.length).toBeGreaterThan(10);
+    expect(d2.playerWreckPosition()).toBe(w2.position);
 
-    debris.clear();
-    expect(debris.pieces.length).toBe(0);
+    const startZ = w2.position.z;
+    for (let i = 0; i < 6 * 60; i++) d2.update(1 / 60, ground);
+    expect(w2.position.z).toBeLessThan(startZ - 2);
+    expect(w2.position.y).toBeGreaterThanOrEqual(0);
+
+    d2.clear();
+    expect(d2.pieces.length).toBe(0);
   });
 });
