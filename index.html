@@ -31,6 +31,15 @@
 
         <section class="hangar-section">
           <div class="section-head">
+            <span class="section-label">Game mode</span>
+            <div class="start-toggle" onclick="event.stopPropagation()"></div>
+          </div>
+          <div class="maps modes"></div>
+          <p class="mode-blurb"></p>
+        </section>
+
+        <section class="hangar-section">
+          <div class="section-head">
             <span class="section-label">Your plane</span>
             <div class="plane-sort" onclick="event.stopPropagation()"></div>
           </div>
@@ -44,6 +53,7 @@
         <section class="hangar-section enemy-row">
           <div class="section-head">
             <span class="section-label enemy-label">Enemy</span>
+            <div class="enemy-count" onclick="event.stopPropagation()"></div>
           </div>
           <div class="maps enemies"></div>
         </section>

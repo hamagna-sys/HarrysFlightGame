@@ -10,6 +10,7 @@ import { Instructor } from '../flight/Instructor';
 import { HUD, type ScreenPoint } from '../ui/HUD';
 import { Minimap } from '../ui/Minimap';
 import { type MapDef, MAPS } from '../world/maps';
+import { formatTime, type GameModeDef, loadBestTime, MODES, saveBestTime, type StartMode } from '../world/modes';
 import { World } from '../world/World';
 import { Battle } from '../combat/Battle';
 import { Combatant } from '../combat/Combatant';
@@ -37,6 +38,12 @@ export interface GameOptions {
   autoplay?: boolean;
   /** The map to fly on (defaults to the first one). */
   map?: MapDef;
+  /** Game mode (Free Flight, Quick Dogfight, Balloon Busting). */
+  mode?: GameModeDef;
+  /** Spawn on the runway or in the air. */
+  startMode?: StartMode;
+  /** Number of active enemy fighters (for modes with enemies). */
+  enemyCount?: number;
   /** The plane you fly, and the one you fight. */
   aircraft?: AircraftSpec;
   enemy?: AircraftSpec;
@@ -48,12 +55,17 @@ export class Game {
   private readonly camera: PerspectiveCamera;
   private readonly input: Input;
   private readonly world: World;
+  private readonly mode: GameModeDef;
+  private readonly startMode: StartMode;
   private readonly player: Aircraft;
   private readonly fighter: Combatant;
   private readonly battle: Battle;
   private hitMarker = 0;
   private hurt = 0;
   private message: { text: string; time: number } | null = null;
+  private missionComplete: { title: string; detail: string } | null = null;
+  private sortieTime = 0;
+  private rearmCooldown = 0;
   /** What the instructor actually gets when the pilot is wounded: a lagging, shaky aim. */
   private readonly heldAim = new Vector3(0, 0, -1);
   private woundClock = 0;
@@ -87,18 +99,34 @@ export class Game {
     this.input = new Input(this.renderer.domElement);
     overlay.addEventListener('click', () => this.input.requestLock());
 
-    this.world = new World(this.scene, options.map ?? MAPS[0]);
+    const map = options.map ?? MAPS[0];
+    this.mode = options.mode ?? (map.enemies > 0 ? MODES[1] : MODES[0]);
+    this.startMode = map.airfields.length === 0 ? 'air' : (options.startMode ?? this.mode.defaultStart);
+    const enemyCount = options.enemyCount ?? (this.mode.hasEnemies ? this.mode.defaultEnemies : 0);
+
+    this.world = new World(this.scene, map, { includeGermanBalloons: this.mode.balloons === 0 });
     const spec = options.aircraft ?? DEFAULT_AIRCRAFT;
     this.player = new Aircraft(spec);
     this.player.fm.ground = this.world;
     this.throttle = new ThrottleLever(!!spec.wep, THROTTLE_RATE);
     this.scene.add(this.player.model.root);
     this.fighter = new Combatant(spec, 'player', this.player);
-    this.battle = new Battle(this.scene, this.world, this.fighter, options.enemy ?? DEFAULT_ENEMY, this.world.map.enemies, {
-      onPlayerHit: () => (this.hitMarker = 1),
-      onPlayerDamaged: () => (this.hurt = Math.min(1, this.hurt + 0.35)),
-      onKill: () => (this.message = { text: 'ENEMY SHOT DOWN', time: 3 }),
-    });
+    const balloonSites = this.mode.balloons > 0 ? this.world.balloonSites() : [];
+    this.battle = new Battle(
+      this.scene,
+      this.world,
+      this.fighter,
+      options.enemy ?? DEFAULT_ENEMY,
+      enemyCount,
+      {
+        onPlayerHit: () => (this.hitMarker = 1),
+        onPlayerDamaged: () => (this.hurt = Math.min(1, this.hurt + 0.35)),
+        onKill: () => (this.message = { text: 'ENEMY SHOT DOWN', time: 3 }),
+        onBalloonDestroyed: () => this.handleBalloonDestroyed(),
+        onAADestroyed: () => (this.message = { text: 'ARCHIE AA SILENCED', time: 2.8 }),
+      },
+      balloonSites,
+    );
     this.rig = new CameraRig(this.camera);
     // Frame the chase camera to the aircraft's size (tuned on an ~11 m wingspan).
     const size = Math.max(this.player.model.size.wingspan, this.player.model.size.length);
@@ -116,12 +144,34 @@ export class Game {
     this.minimap = new Minimap(hudRoot, this.world.terrain);
     this.minimap.airfields = this.world.airfields;
     this.minimap.labels = this.world.map.labels ?? [];
-    this.minimap.mapName = this.world.map.name;
+    this.minimap.mapName = `${this.world.map.name} · ${this.mode.name}`;
     this.setUnits(loadUnitSystem());
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
     this.respawn();
+  }
+
+  private handleBalloonDestroyed(): void {
+    const done = this.battle.groundTargets.balloonsDestroyed;
+    const total = this.battle.groundTargets.balloonsTotal;
+    if (total > 0 && done >= total && !this.missionComplete) {
+      const isBest = saveBestTime(this.world.map.id, this.mode.id, this.sortieTime);
+      const best = loadBestTime(this.world.map.id, this.mode.id);
+      const bestTag = isBest ? 'NEW BEST!' : best ? `Best ${formatTime(best)}` : '';
+      const aaDown = this.battle.groundTargets.aaDestroyed;
+      const parts = [
+        `Time ${formatTime(this.sortieTime)}`,
+        `Balloons ${done}/${total}`,
+        `Air kills ${this.battle.kills}`,
+        ...(aaDown > 0 ? [`AA silenced ${aaDown}`] : []),
+        ...(bestTag ? [bestTag] : []),
+      ];
+      this.missionComplete = { title: 'MISSION COMPLETE', detail: parts.join('  ·  ') };
+      this.message = null;
+    } else {
+      this.message = { text: `BALLOON DESTROYED (${done}/${total})`, time: 3 };
+    }
   }
 
   start(): void {
@@ -143,28 +193,27 @@ export class Game {
   private respawn(): void {
     const spawn = this.world.map.spawn;
     let heading: number;
-    if (spawn.kind === 'air') {
-      // In the air, flying level at cruise power.
-      heading = spawn.heading;
-      const y = this.world.heightAt(spawn.x, spawn.z) + spawn.altitude;
-      this.player.fm.reset(_tmp.set(spawn.x, y, spawn.z), heading, spawn.speed, AIR_START_THROTTLE);
-      this.throttle.set(AIR_START_THROTTLE);
-    } else if (!this.player.spec.gear) {
-      // No landing gear the game can use (e.g. a nose-wheel plane from the Model Lab): start in the air
-      // over the strip instead.
-      const field = this.world.airfields[0];
-      const start = fieldPoint(field, -field.length / 2);
-      heading = field.heading;
-      const y = this.world.heightAt(start.x, start.z) + 300;
-      this.player.fm.reset(_tmp.set(start.x, y, start.z), heading, this.player.spec.cruiseSpeed, AIR_START_THROTTLE);
-      this.throttle.set(AIR_START_THROTTLE);
-    } else {
-      // At the beginning of the home strip, engine idling, pointing down the runway.
+    if (this.startMode === 'runway' && this.world.airfields.length > 0 && this.player.spec.gear) {
+      // At the beginning of the friendly grass strip, engine idling, pointing down the runway.
       const field = this.world.airfields[0];
       const start = fieldPoint(field, -field.length / 2 + 40);
       heading = field.heading;
       this.player.fm.placeOnGround(start.x, start.z, heading);
       this.throttle.set(0);
+    } else if (spawn.kind === 'air') {
+      // In the air, flying level at cruise power.
+      heading = spawn.heading;
+      const y = this.world.heightAt(spawn.x, spawn.z) + spawn.altitude;
+      this.player.fm.reset(_tmp.set(spawn.x, y, spawn.z), heading, spawn.speed, AIR_START_THROTTLE);
+      this.throttle.set(AIR_START_THROTTLE);
+    } else {
+      // Air start on a runway-default map (e.g. Island) or aircraft without landing gear.
+      const field = this.world.airfields[0];
+      const start = fieldPoint(field, -field.length / 2);
+      heading = field.heading;
+      const y = this.world.heightAt(start.x, start.z) + 450;
+      this.player.fm.reset(_tmp.set(start.x, y, start.z), heading, this.player.spec.cruiseSpeed, AIR_START_THROTTLE);
+      this.throttle.set(AIR_START_THROTTLE);
     }
     this.player.savePrevious();
     this.airbrakeOn = false;
@@ -176,6 +225,10 @@ export class Game {
     this.hitMarker = this.hurt = 0;
     this.player.fm.forward(this.heldAim);
     this.message = null;
+    this.missionComplete = null;
+    this.sortieTime = 0;
+    this.rearmCooldown = 0;
+    this.battle.kills = 0;
     this.battle.reset();
   }
 
@@ -206,6 +259,8 @@ export class Game {
 
     const freeLook = input.isDown('freeLook') || input.rightMouse;
     if (this.running && !this.crashed) {
+      if (!this.missionComplete) this.sortieTime += dt;
+      if (this.rearmCooldown > 0) this.rearmCooldown = Math.max(0, this.rearmCooldown - dt);
       this.rig.handleMouse(input.mouseDX, input.mouseDY, freeLook);
       if (input.wheel) this.rig.zoom(input.wheel);
       this.throttle.update(dt, input.axis('throttleDown', 'throttleUp'));
@@ -216,6 +271,7 @@ export class Game {
         this.accumulator -= PHYSICS_DT;
         if (this.crashed) break;
       }
+      this.checkAirfieldService();
     }
 
     const player = this.player;
@@ -333,8 +389,29 @@ export class Game {
     return this.heldAim.normalize();
   }
 
+  /** Auto-rearm and repair when stopped on the friendly airfield. */
+  private checkAirfieldService(): void {
+    if (this.rearmCooldown > 0 || this.crashed || this.world.airfields.length === 0) return;
+    const fm = this.player.fm;
+    if (!fm.onGround || fm.airspeed > 3) return;
+    const home = this.world.airfields[0];
+    const dist = Math.hypot(fm.position.x - home.x, fm.position.z - home.z);
+    if (dist > home.length * 0.65) return;
+
+    let needsService = false;
+    for (const h of this.fighter.damage.health.values()) {
+      if (h < 0.99) needsService = true;
+    }
+    if (this.fighter.guns && this.fighter.guns.ammo < this.fighter.guns.spec.ammo) needsService = true;
+    if (!needsService) return;
+
+    this.fighter.repair();
+    this.rearmCooldown = 5;
+    this.message = { text: 'REARMED & REPAIRED', time: 3 };
+  }
+
   private combatHud(): CombatHud | null {
-    if (this.world.map.enemies === 0) return null;
+    if (!this.mode.hasEnemies && this.mode.balloons === 0) return null;
     const me = this.player;
     const targets: TargetMarker[] = [];
     let nearest: Combatant | null = null;
@@ -342,10 +419,20 @@ export class Game {
     for (const t of this.battle.targets) {
       const pos = t.aircraft.renderPosition;
       const distance = pos.distanceTo(me.renderPosition);
-      targets.push({ ...this.edgeProject(pos), distance });
+      targets.push({ ...this.edgeProject(pos), distance, kind: 'enemy' });
       if (t.alive && distance < nearestDist) {
         nearest = t;
         nearestDist = distance;
+      }
+    }
+    for (const b of this.battle.groundTargets.livingBalloons) {
+      const distance = b.position.distanceTo(me.renderPosition);
+      targets.push({ ...this.edgeProject(b.position), distance, kind: 'balloon', label: 'BALLOON' });
+    }
+    for (const g of this.battle.groundTargets.livingAAGuns) {
+      const distance = g.position.distanceTo(me.renderPosition);
+      if (distance <= 2100) {
+        targets.push({ ...this.edgeProject(g.position), distance, kind: 'aa', label: 'AA' });
       }
     }
     let lead = null;
@@ -360,9 +447,12 @@ export class Game {
       );
       lead = this.project(_tmp.copy(me.renderPosition).addScaledVector(_lead, nearestDist));
     }
+    const gt = this.battle.groundTargets;
     return {
       ammo: this.fighter.guns?.ammo ?? null,
       kills: this.battle.kills,
+      objective: gt.balloonsTotal > 0 ? `${gt.balloonsDestroyed} / ${gt.balloonsTotal}` : null,
+      missionComplete: this.missionComplete,
       targets,
       lead,
       hitMarker: this.hitMarker,
@@ -417,6 +507,8 @@ export class Game {
         t.aircraft.fm.forward(_tmp);
         return { x: t.aircraft.renderPosition.x, z: t.aircraft.renderPosition.z, heading: Math.atan2(_tmp.x, -_tmp.z) };
       }),
+      balloons: this.battle.groundTargets.livingBalloons.map((b) => ({ x: b.position.x, z: b.position.z })),
+      aaGuns: this.battle.groundTargets.livingAAGuns.map((g) => ({ x: g.position.x, z: g.position.z })),
     });
   }
 

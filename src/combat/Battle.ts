@@ -7,6 +7,7 @@ import { Combatant } from './Combatant';
 import { DebrisSystem } from './Debris';
 import { Effects } from './Effects';
 import { EnemyPilot } from './EnemyPilot';
+import { type BalloonSite, GroundTargetSystem } from './GroundTargets';
 
 /** Seconds a wreck stays before the next enemy turns up. */
 const WRECK_TIME = 5;
@@ -23,22 +24,27 @@ interface Enemy {
 
 export interface BattleEvents {
   /** The player's rounds hit something. */
-  onPlayerHit?: (target: Combatant) => void;
-  /** The player was hit. */
+  onPlayerHit?: (target?: Combatant) => void;
+  /** The player was hit (by gunfire or Archie flak). */
   onPlayerDamaged?: () => void;
   /** An enemy went down (shot down or flew into the ground). */
   onKill?: () => void;
+  /** An enemy observation balloon was destroyed. */
+  onBalloonDestroyed?: () => void;
+  /** An enemy Archie AA gun pit was destroyed. */
+  onAADestroyed?: () => void;
 }
 
 const _p = new Vector3();
 const _fwd = new Vector3();
 const _drift = new Vector3();
 
-/** The fight: the player, the enemies, every round in the air, debris and smoke. */
+/** The fight: the player, the enemies, ground targets, every round in the air, debris and smoke. */
 export class Battle {
   readonly bullets = new BulletSystem();
   readonly effects = new Effects();
   readonly debris = new DebrisSystem();
+  readonly groundTargets: GroundTargetSystem;
   readonly enemies: Enemy[] = [];
   kills = 0;
   private readonly all: Combatant[] = [];
@@ -53,8 +59,10 @@ export class Battle {
     private readonly enemySpec: AircraftSpec,
     private readonly enemyCount: number,
     readonly events: BattleEvents = {},
+    private readonly balloonSites: readonly BalloonSite[] = [],
   ) {
-    scene.add(this.bullets.mesh, this.effects.mesh, this.debris.group);
+    this.groundTargets = new GroundTargetSystem(ground);
+    scene.add(this.bullets.mesh, this.effects.mesh, this.debris.group, this.groundTargets.group);
   }
 
   /** Living enemies, for markers and the minimap. */
@@ -67,7 +75,7 @@ export class Battle {
     return this.debris.playerWreckPosition();
   }
 
-  /** Start over: player repaired, enemies replaced, sky cleared. */
+  /** Start over: player repaired, enemies & mission targets replaced, sky cleared. */
   reset(): void {
     this.player.repair();
     this.playerExploded = false;
@@ -76,6 +84,8 @@ export class Battle {
     this.bullets.clear();
     this.effects.clear();
     this.debris.clear();
+    if (this.balloonSites.length > 0) this.groundTargets.spawnBalloonSites(this.balloonSites);
+    else this.groundTargets.clear();
     for (let i = 0; i < this.enemyCount; i++) this.spawnEnemy(i === 0 ? 0.15 : (Math.random() - 0.5) * 2);
     this.refreshList();
   }
@@ -165,6 +175,28 @@ export class Battle {
     }
     for (const e of this.enemies) {
       if (e.combatant.fm.crashReason) this.countKill(e.combatant); // flew into the ground counts too
+    }
+
+    // Check remaining player rounds against observation balloons & Archie AA gun pits.
+    if (this.groundTargets.balloonsTotal > 0 || this.groundTargets.aaTotal > 0) {
+      for (let i = this.bullets.bullets.length - 1; i >= 0; i--) {
+        const b = this.bullets.bullets[i];
+        if (b.owner !== player) continue;
+        const gHit = this.groundTargets.testBullet(b.previous, b.position, b.damage, this.effects);
+        if (gHit) {
+          this.bullets.bullets.splice(i, 1);
+          this.events.onPlayerHit?.();
+          if (gHit.destroyed) {
+            if (gHit.kind === 'balloon') this.events.onBalloonDestroyed?.();
+            else this.events.onAADestroyed?.();
+          }
+        }
+      }
+      this.groundTargets.step(dt, player, this.effects, (zone, dmg, burstPoint) => {
+        player.damage.hit(zone, dmg, player.fm, Math.random, player.guns);
+        player.visualDamage.addBulletHole(burstPoint, zone, player.hitBoxes, player.fm.position, player.fm.orientation);
+        this.events.onPlayerDamaged?.();
+      });
     }
   }
 

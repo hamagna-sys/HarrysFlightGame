@@ -27,6 +27,10 @@ export interface MinimapState {
   aimHeading: number | null;
   /** Enemy aircraft to show (world metres, heading as above). */
   contacts?: { x: number; z: number; heading: number }[];
+  /** Enemy observation balloons to mark on the map (amber diamonds). */
+  balloons?: { x: number; z: number }[];
+  /** Enemy Archie AA gun pits to mark on the map (small orange dots). */
+  aaGuns?: { x: number; z: number }[];
 }
 
 const BASE_RESOLUTION = 1024;
@@ -207,8 +211,40 @@ export class Minimap {
       this.drawLabels(ctx, px, cx, cz, scale, fullMode);
     }
 
-    // Enemies: red arrowheads, pinned to the frame edge when out of view.
+    // Enemy observation balloons (amber diamonds) & Archie AA gun pits (small orange dots).
     const u0 = fullMode ? px / 520 : px / 210;
+    for (const g of s.aaGuns ?? []) {
+      const gx = px / 2 + (g.x - cx) * scale;
+      const gy = px / 2 + (g.z - cz) * scale;
+      if (gx < 4 || gx > px - 4 || gy < 4 || gy > px - 4) continue;
+      ctx.setTransform(1, 0, 0, 1, gx, gy);
+      ctx.fillStyle = '#ff9442';
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.lineWidth = 1 * u0;
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.8 * u0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    for (const b of s.balloons ?? []) {
+      const m = 8 * u0;
+      const bx = Math.min(px - m, Math.max(m, px / 2 + (b.x - cx) * scale));
+      const by = Math.min(px - m, Math.max(m, px / 2 + (b.z - cz) * scale));
+      ctx.setTransform(1, 0, 0, 1, bx, by);
+      ctx.fillStyle = '#ffd154';
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.lineWidth = 1.3 * u0;
+      ctx.beginPath();
+      ctx.moveTo(0, -6 * u0);
+      ctx.lineTo(5 * u0, 0);
+      ctx.lineTo(0, 6 * u0);
+      ctx.lineTo(-5 * u0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Enemies: red arrowheads, pinned to the frame edge when out of view.
     for (const c of s.contacts ?? []) {
       const m = 8 * u0;
       const ex = Math.min(px - m, Math.max(m, px / 2 + (c.x - cx) * scale));

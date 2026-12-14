@@ -8,7 +8,7 @@ export interface ScreenPoint {
   visible: boolean;
 }
 
-/** An enemy on the HUD: a box around it, or an arrow at the screen edge pointing to it. */
+/** An enemy, balloon, or AA gun on the HUD: a box around it, or an arrow at the screen edge pointing to it. */
 export interface TargetMarker {
   x: number;
   y: number;
@@ -17,12 +17,18 @@ export interface TargetMarker {
   angle: number;
   /** Metres. */
   distance: number;
+  kind?: 'enemy' | 'balloon' | 'aa';
+  label?: string;
 }
 
-/** Battle readouts; null when the map has no enemies. */
+/** Battle readouts; null when the mode has no combat. */
 export interface CombatHud {
   ammo: number | null;
   kills: number;
+  /** Short mission objective counter, e.g. "1 / 3". */
+  objective?: string | null;
+  /** Mission Complete summary banner (shown without locking controls). */
+  missionComplete?: { title: string; detail: string } | null;
   targets: TargetMarker[];
   /** Where to put the circle to hit the nearest enemy (in range only). */
   lead: ScreenPoint | null;
@@ -106,6 +112,11 @@ export class HUD {
   private readonly ammo: HTMLElement;
   private readonly killsRow: HTMLElement;
   private readonly kills: HTMLElement;
+  private readonly objRow: HTMLElement;
+  private readonly obj: HTMLElement;
+  private readonly mission: HTMLElement;
+  private readonly missionTitle: HTMLElement;
+  private readonly missionDetail: HTMLElement;
   private readonly damage = new DamageDiagram();
   private readonly targetEls: HTMLElement[] = [];
 
@@ -132,10 +143,12 @@ export class HUD {
         <div><span class="label">AoA</span><span data-k="aoa">0</span><span class="unit">°</span></div>
         <div><span class="label">VIEW</span><span data-k="view">CHASE</span></div>
         <div data-k="killsRow"><span class="label">KILLS</span><span data-k="kills">0</span></div>
+        <div data-k="objRow"><span class="label">BALLOONS</span><span data-k="obj">0 / 3</span></div>
 
       </div>
       <div class="hud-warning" data-k="warning"></div>
       <div class="hud-message" data-k="message"></div>
+      <div class="hud-mission" data-k="mission"><span class="hud-mission-title" data-k="missionTitle"></span><span class="hud-mission-detail" data-k="missionDetail"></span><small>Press R to fly again · or land at base</small></div>
       <div class="hud-hint" data-k="hint"></div>
       <div class="hud-crash" data-k="crash"><span data-k="crashTitle">CRASHED</span><small>Press R or Enter to start again</small></div>
     `;
@@ -170,6 +183,11 @@ export class HUD {
     this.ammo = q('ammo');
     this.killsRow = q('killsRow');
     this.kills = q('kills');
+    this.objRow = q('objRow');
+    this.obj = q('obj');
+    this.mission = q('mission');
+    this.missionTitle = q('missionTitle');
+    this.missionDetail = q('missionDetail');
     root.querySelector('.hud-right')!.appendChild(this.damage.el);
   }
 
@@ -237,9 +255,17 @@ export class HUD {
   private updateCombat(c: CombatHud | null): void {
     this.ammoRow.style.display = c && c.ammo !== null ? 'block' : 'none';
     this.killsRow.style.display = c ? 'block' : 'none';
+    this.objRow.style.display = c && c.objective ? 'block' : 'none';
     this.damage.el.style.display = c ? 'block' : 'none';
     this.message.textContent = c?.message ?? '';
     this.message.style.display = c?.message ? 'block' : 'none';
+    if (c?.missionComplete) {
+      this.mission.style.display = 'flex';
+      this.missionTitle.textContent = c.missionComplete.title;
+      this.missionDetail.textContent = c.missionComplete.detail;
+    } else {
+      this.mission.style.display = 'none';
+    }
     if (!c) {
       this.lead.style.display = 'none';
       this.hitMarker.style.opacity = this.hurt.style.opacity = '0';
@@ -251,6 +277,7 @@ export class HUD {
       this.ammoRow.classList.toggle('ammo-low', c.ammo < 100);
     }
     this.kills.textContent = String(c.kills);
+    if (c.objective) this.obj.textContent = c.objective;
     this.damage.update(c.health, c.jammedGuns, c.status, c.onFire);
     place(this.lead, c.lead ?? { x: 0, y: 0, visible: false });
     this.hitMarker.style.opacity = c.hitMarker.toFixed(2);
@@ -268,11 +295,14 @@ export class HUD {
       el.style.display = t ? 'block' : 'none';
       if (!t) return;
       el.classList.toggle('offscreen', !t.onScreen);
+      el.classList.toggle('kind-balloon', t.kind === 'balloon');
+      el.classList.toggle('kind-aa', t.kind === 'aa');
       el.style.transform = `translate(${t.x}px, ${t.y}px)`;
       const arrow = el.firstElementChild as HTMLElement;
       arrow.style.transform = t.onScreen ? '' : `rotate(${t.angle}rad)`;
       const d = Math.round(t.distance * this.units.altFromMetres);
-      el.lastElementChild!.textContent = `${d.toLocaleString('en-US')} ${this.units.altLabel}`;
+      const distStr = `${d.toLocaleString('en-US')} ${this.units.altLabel}`;
+      el.lastElementChild!.textContent = t.label ? `${t.label} · ${distStr}` : distStr;
     });
   }
 }

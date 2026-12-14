@@ -324,6 +324,13 @@ function offsetPolyline(poly: readonly [number, number][], offset: number, zigAm
   return out;
 }
 
+/** The 3 German Drachen observation balloon sites behind the Spring 1916 Somme front. */
+export const SOMME_GERMAN_BALLOON_SITES = [
+  { x: pt(50.078, 2.735)[0], z: pt(50.078, 2.735)[1], agl: 410, name: 'Miraumont Balloon' },
+  { x: pt(50.032, 2.775)[0], z: pt(50.032, 2.775)[1], agl: 430, name: 'High Wood Balloon' },
+  { x: pt(49.985, 2.860)[0], z: pt(49.985, 2.860)[1], agl: 395, name: 'Combles Balloon' },
+] as const;
+
 /**
  * Build Spring 1916 Somme landmarks draped onto the real-world Picardy DEM:
  * - Real Somme River & Ancre River water ribbons + crossings
@@ -334,7 +341,10 @@ function offsetPolyline(poly: readonly [number, number][], offset: number, zigAm
  * - Tethered Allied & German observation balloons
  * - Albert town & red-brick Basilica with the leaning Golden Virgin
  */
-export function createSommeLandmarks(heightAt: (x: number, z: number) => number): Group {
+export function createSommeLandmarks(
+  heightAt: (x: number, z: number) => number,
+  includeGermanBalloons = true,
+): Group {
   const root = new Group();
   root.name = 'somme-landmarks';
   const rand = mulberry32(191604);
@@ -452,9 +462,9 @@ export function createSommeLandmarks(heightAt: (x: number, z: number) => number)
     [...pt(50.070, 2.615), 400, 0xc8ccd0], // Allied NW (behind Beaumont-Hamel)
     [...pt(50.015, 2.635), 420, 0xc8ccd0], // Allied centre (near Albert)
     [...pt(49.960, 2.740), 390, 0xc8ccd0], // Allied south (near Bray)
-    [...pt(50.078, 2.735), 410, 0xc4a86b], // German north (Miraumont)
-    [...pt(50.032, 2.775), 430, 0xc4a86b], // German centre (Martinpuich / High Wood)
-    [...pt(49.985, 2.860), 395, 0xc4a86b], // German south (Combles)
+    ...(includeGermanBalloons
+      ? SOMME_GERMAN_BALLOON_SITES.map((s): [number, number, number, number] => [s.x, s.z, s.agl, 0xc4a86b])
+      : []),
   ];
   const cableMat = mat(0x282828);
   for (const [bx, bz, agl, hex] of balloons) {
