@@ -107,9 +107,13 @@ export function buildSpec(opts: {
       : base.era,
     planeType: /bomber/i.test(data.role ?? '')
       ? 'Bomber'
-      : /seaplane|float|flying boat/i.test(data.role ?? '')
-        ? 'Seaplane'
-        : data.wings === 1 ? 'Monoplane' : data.wings === 3 ? 'Triplane' : data.wings === 2 ? 'Biplane' : base.planeType,
+      : /attack|ground|strike|trench/i.test(data.role ?? '')
+        ? 'Attack'
+        : /seaplane|float|flying boat/i.test(data.role ?? '')
+          ? 'Seaplane'
+          : /recon|observ/i.test(data.role ?? '')
+            ? 'Recon'
+            : 'Fighter',
     modelId: `custom:${opts.id}`,
     mass,
     wingArea,

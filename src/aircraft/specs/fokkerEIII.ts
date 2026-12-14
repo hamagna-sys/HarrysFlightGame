@@ -19,7 +19,7 @@ export const fokkerEIII: AircraftSpec = {
   description: 'German 1915 monoplane with a 100 hp rotary and one synchronised gun. Slow and historic: gentle stall, wide turning, fragile in a dive.',
   year: 1915,
   era: 'WW1',
-  planeType: 'Monoplane',
+  planeType: 'Fighter',
 
   mass: 610,
   wingArea: 16.0,

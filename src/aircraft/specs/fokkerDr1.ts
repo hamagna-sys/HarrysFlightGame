@@ -21,7 +21,7 @@ export const fokkerDr1: AircraftSpec = {
   description: 'German triplane with a 110 hp rotary. Slow, but climbs and turns like nothing else.',
   year: 1917,
   era: 'WW1',
-  planeType: 'Triplane',
+  planeType: 'Fighter',
 
   mass: 586,
   wingArea: 18.7,

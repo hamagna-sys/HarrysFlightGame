@@ -21,7 +21,7 @@ export const spadXIII: AircraftSpec = {
   description: 'French biplane fighter with a 220 hp Hispano-Suiza V8. Fast and tough: dive, shoot, climb away.',
   year: 1917,
   era: 'WW1',
-  planeType: 'Biplane',
+  planeType: 'Fighter',
 
   mass: 856,
   wingArea: 21.1,

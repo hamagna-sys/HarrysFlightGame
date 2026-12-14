@@ -23,7 +23,7 @@ export const sopwithCamel: AircraftSpec = {
   description: 'British WWI biplane fighter with a 130 hp Clerget rotary engine. Agile, tricky, deadly.',
   year: 1917,
   era: 'WW1',
-  planeType: 'Biplane',
+  planeType: 'Fighter',
 
   mass: 659,
   wingArea: 21.5,

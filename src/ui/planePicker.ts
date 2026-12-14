@@ -5,7 +5,7 @@ export type PlaneSortMode = 'default' | 'era' | 'type';
 
 const SORT_KEY = 'hfg.planeSort';
 const ERA_ORDER: AircraftEra[] = ['WW1', 'Interwar', 'WW2', 'Cold War', 'Modern'];
-const TYPE_ORDER: AircraftPlaneType[] = ['Monoplane', 'Sesquiplane', 'Biplane', 'Triplane', 'Two-seater', 'Seaplane', 'Bomber'];
+const TYPE_ORDER: AircraftPlaneType[] = ['Fighter', 'Attack', 'Bomber', 'Recon', 'Seaplane'];
 
 function loadSortMode(): PlaneSortMode {
   try {
@@ -36,7 +36,7 @@ function eraOf(spec: AircraftSpec): AircraftEra {
 }
 
 function typeOf(spec: AircraftSpec): AircraftPlaneType {
-  return spec.planeType ?? 'Biplane';
+  return spec.planeType ?? 'Fighter';
 }
 
 /** Group and sort aircraft according to the chosen sort mode. */

@@ -6,14 +6,7 @@
  * and register it in ./specs/index.ts.
  */
 export type AircraftEra = 'WW1' | 'Interwar' | 'WW2' | 'Cold War' | 'Modern';
-export type AircraftPlaneType =
-  | 'Monoplane'
-  | 'Sesquiplane'
-  | 'Biplane'
-  | 'Triplane'
-  | 'Two-seater'
-  | 'Seaplane'
-  | 'Bomber';
+export type AircraftPlaneType = 'Fighter' | 'Attack' | 'Bomber' | 'Recon' | 'Seaplane';
 
 export interface AircraftSpec {
   id: string;
@@ -25,7 +18,7 @@ export interface AircraftSpec {
   year?: number;
   /** Historical era; inferred from `year` if omitted. */
   era?: AircraftEra;
-  /** Airframe type (Monoplane, Biplane, Triplane, Sesquiplane, etc.), used for sorting. */
+  /** Aircraft role (Fighter, Attack, Bomber, Recon, Seaplane), used for sorting. */
   planeType?: AircraftPlaneType;
 
   // --- Mass & wing ---
