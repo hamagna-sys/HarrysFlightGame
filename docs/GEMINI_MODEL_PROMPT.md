@@ -14,7 +14,7 @@ Write a low-poly 3D model of <AIRCRAFT> for a Three.js browser game, as ONE Type
 Then give me the aircraft's real-world data as JSON.
 
 ANSWER FORMAT (important: a program reads your answer)
-- Exactly two code blocks: first a ```typescript block with the whole model, then a ```json block with the data.
+- Exactly two code blocks: first a TypeScript code block with the whole model, then a JSON code block with the data.
 - No other code blocks. Don't split the code over several blocks.
 
 THE CODE

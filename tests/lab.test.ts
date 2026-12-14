@@ -121,7 +121,8 @@ describe('building a flight spec from the data', () => {
 describe('Gemini prompt', () => {
   it('copies the whole prompt, not just the part before the first code fence', () => {
     const prompt = extractPrompt(promptDoc);
-    expect(prompt).toContain('```typescript');
+    expect(prompt).not.toContain('```');
+    expect(prompt).toContain('TypeScript code block');
     expect(prompt).toContain('"sources"');
     expect(prompt.trimEnd().endsWith('}')).toBe(true);
     expect(prompt.length).toBeGreaterThan(3000);

@@ -389,7 +389,10 @@ async function copyPrompt() {
   const text = promptFor(ui.planeName.value.trim());
   try {
     await navigator.clipboard.writeText(text);
-    ui.copyStatus.innerHTML = 'Copied! Paste it into Gemini, then copy Gemini\'s <b>whole</b> answer into box 2.';
+    const lines = text.trimEnd().split('\n').length;
+    ui.copyStatus.innerHTML =
+      `Copied the whole prompt (${lines} lines, ending with <code>}</code>). ` +
+      'Paste it into Gemini, then copy Gemini\'s <b>whole</b> answer into box 2.';
   } catch {
     // No clipboard access: put it in the box to copy by hand.
     ui.answer.value = text;
