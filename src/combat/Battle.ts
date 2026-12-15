@@ -14,8 +14,13 @@ import { Effects } from './Effects';
 import { EnemyPilot } from './EnemyPilot';
 import { type BalloonSite, type BaseSite, GroundTargetSystem } from './GroundTargets';
 
-/** Seconds a wreck stays before the next aircraft turns up. */
+/** Seconds a wreck stays before the next aircraft turns up in Dogfight / Balloon Busting. */
 const WRECK_TIME = 5;
+/** Seconds before a downed Base Assault fighter or bomber scrambles a replacement. */
+const BASE_FIGHTER_RESPAWN_TIME = 18;
+const BASE_BOMBER_RESPAWN_TIME = 24;
+/** Minimum horizontal distance (m) an enemy reinforcement must spawn away from the player. */
+const MIN_RESPAWN_CLEARANCE = 1200;
 /** How far away (m) a new enemy appears in Dogfight / Balloon Busting. */
 const SPAWN_DISTANCE = 1500;
 
@@ -153,21 +158,46 @@ export class Battle {
     return c;
   }
 
-  /** Spawn an Allied or Enemy fighter/bomber above its home base, heading toward the opposing base. */
-  private spawnBaseUnit(team: Team, role: 'fighter' | 'bomber', spec: AircraftSpec, lateralOffset: number): Combatant {
+  /**
+   * Spawn an Allied or Enemy fighter/bomber for Base Assault.
+   * Initial units launch near their base; reinforcements scramble from well behind their base
+   * at a lower climb-out altitude and always outside MIN_RESPAWN_CLEARANCE of the player.
+   */
+  private spawnBaseUnit(
+    team: Team,
+    role: 'fighter' | 'bomber',
+    spec: AircraftSpec,
+    lateralOffset: number,
+    reinforcement = false,
+  ): Combatant {
     const homeBase = this.groundTargets.baseFor(team)!;
     const enemyBase = this.groundTargets.baseFor(team === 'player' ? 'enemy' : 'player')!;
     const dx = enemyBase.position.x - homeBase.position.x;
     const dz = enemyBase.position.z - homeBase.position.z;
     const heading = Math.atan2(dx, -dz);
+    const fx = Math.sin(heading);
+    const fz = -Math.cos(heading);
     // Lateral right vector perpendicular to heading.
     const rx = Math.cos(heading);
     const rz = Math.sin(heading);
-    const forwardLead = role === 'bomber' ? 350 : 650;
-    const x = homeBase.position.x + Math.sin(heading) * forwardLead + rx * lateralOffset;
-    const z = homeBase.position.z - Math.cos(heading) * forwardLead + rz * lateralOffset;
+    let forwardLead = reinforcement ? -1200 : role === 'bomber' ? 350 : 650;
+    let x = homeBase.position.x + fx * forwardLead + rx * lateralOffset;
+    let z = homeBase.position.z + fz * forwardLead + rz * lateralOffset;
+
+    // Never spawn an enemy reinforcement right on top of the player (e.g. during a bombing run over the enemy base).
+    if (reinforcement && team === 'enemy') {
+      const px = this.player.fm.position.x;
+      const pz = this.player.fm.position.z;
+      for (let attempt = 0; attempt < 4 && Math.hypot(x - px, z - pz) < MIN_RESPAWN_CLEARANCE; attempt++) {
+        forwardLead -= 600;
+        x = homeBase.position.x + fx * forwardLead + rx * lateralOffset;
+        z = homeBase.position.z + fz * forwardLead + rz * lateralOffset;
+      }
+    }
+
     const gy = this.ground.heightAt(x, z);
-    const y = gy + (role === 'bomber' ? 470 : 540);
+    const agl = reinforcement ? (role === 'bomber' ? 340 : 220) : role === 'bomber' ? 470 : 540;
+    const y = gy + agl;
 
     const c = new Combatant(spec, team);
     if (team === 'enemy') {
@@ -366,14 +396,19 @@ export class Battle {
           }
           if (u.exploded) {
             u.wreckTimer += dt;
-            if (u.wreckTimer > WRECK_TIME) {
+            const respawnDelay = this.baseSites
+              ? u.role === 'bomber'
+                ? BASE_BOMBER_RESPAWN_TIME
+                : BASE_FIGHTER_RESPAWN_TIME
+              : WRECK_TIME;
+            if (u.wreckTimer > respawnDelay) {
               this.scene.remove(u.combatant.aircraft.model.root);
               list.splice(list.indexOf(u), 1);
               if (this.baseSites) {
                 const side = u.combatant.team;
                 const homeBase = this.groundTargets.baseFor(side);
                 if (homeBase && !homeBase.destroyed) {
-                  this.spawnBaseUnit(side, u.role, u.combatant.spec, (Math.random() - 0.5) * 400);
+                  this.spawnBaseUnit(side, u.role, u.combatant.spec, (Math.random() - 0.5) * 400, true);
                 }
               } else if (list === this.enemies) {
                 this.spawnEnemy();
