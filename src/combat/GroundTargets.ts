@@ -9,7 +9,7 @@ import {
 } from 'three';
 import type { HitZone } from '../aircraft/model/contract';
 import type { GroundProvider } from '../flight/FlightModel';
-import type { Combatant } from './Combatant';
+import type { Combatant, Team } from './Combatant';
 import type { Effects } from './Effects';
 
 export interface BalloonSite {
@@ -19,8 +19,15 @@ export interface BalloonSite {
   name?: string;
 }
 
+export interface BaseSite {
+  x: number;
+  z: number;
+  name: string;
+}
+
 export interface TargetHitResult {
-  kind: 'balloon' | 'aa';
+  kind: 'balloon' | 'aa' | 'base';
+  team?: Team;
   destroyed: boolean;
   point: Vector3;
 }
@@ -41,6 +48,7 @@ export interface ObservationBalloon {
 
 export interface AAGun {
   readonly id: number;
+  readonly team: Team;
   readonly position: Vector3;
   readonly root: Group;
   readonly turret: Group;
@@ -52,10 +60,24 @@ export interface AAGun {
   smokeTimer: number;
 }
 
+export interface BaseTarget {
+  readonly team: Team;
+  readonly name: string;
+  readonly position: Vector3;
+  readonly root: Group;
+  readonly structures: Group;
+  hp: number;
+  readonly maxHp: number;
+  destroyed: boolean;
+  smokeTimer: number;
+}
+
 const BALLOON_HP = 120;
 const BALLOON_HIT_RADIUS = 19;
 const AA_HP = 55;
 const AA_HIT_RADIUS = 9.5;
+const BASE_HP = 900;
+const BASE_HIT_RADIUS = 38;
 const AA_RANGE = 1750;
 const FLAK_SPLASH_RADIUS = 42;
 const FLAK_ZONES: readonly HitZone[] = ['wing_L', 'wing_R', 'fuselage', 'tail', 'engine'];
@@ -81,13 +103,14 @@ function pointToSegmentDistSq(a: Vector3, b: Vector3, c: Vector3, outClosest: Ve
 /**
  * Destructible mission ground/tethered targets:
  * - Enemy observation balloons (hydrogen-filled Drachen/Caquot with tether cable & winch)
- * - Sandbagged AA gun pits defending each balloon (fire leading flak bursts
- *   that damage the player on proximity, and can be strafed and destroyed to silence them)
+ * - Sandbagged AA gun pits (team-affiliated; fire leading flak bursts at hostile aircraft)
+ * - Opposing Base Assault compounds (hangars, command bunker, fuel depot, defended by AA)
  */
 export class GroundTargetSystem {
   readonly group = new Group();
   readonly balloons: ObservationBalloon[] = [];
   readonly aaGuns: AAGun[] = [];
+  readonly bases: BaseTarget[] = [];
   private emitClock = 0;
 
   constructor(private readonly ground: GroundProvider) {
@@ -118,10 +141,15 @@ export class GroundTargetSystem {
     return this.aaGuns.filter((g) => !g.destroyed);
   }
 
+  baseFor(team: Team): BaseTarget | undefined {
+    return this.bases.find((b) => b.team === team);
+  }
+
   clear(): void {
     while (this.group.children.length > 0) this.group.remove(this.group.children[0]);
     this.balloons.length = 0;
     this.aaGuns.length = 0;
+    this.bases.length = 0;
   }
 
   /** Populate tethered enemy balloons and defending AA gun pits at each site. */
@@ -229,6 +257,7 @@ export class GroundTargetSystem {
         this.group.add(aaRoot);
         this.aaGuns.push({
           id: aaId++,
+          team: 'enemy',
           position: new Vector3(gx, gElev + 1.8, gz),
           root: aaRoot,
           turret,
@@ -243,29 +272,151 @@ export class GroundTargetSystem {
     });
   }
 
-  /** Test a player bullet segment against living balloons and AA gun pits. */
-  testBullet(prev: Vector3, curr: Vector3, damage: number, effects: Effects): TargetHitResult | null {
-    for (const b of this.balloons) {
-      if (b.destroyed) continue;
-      if (pointToSegmentDistSq(prev, curr, b.position, _closest) <= BALLOON_HIT_RADIUS * BALLOON_HIT_RADIUS) {
-        b.hp -= damage;
-        effects.emit('spark', _closest);
-        if (b.hp <= 0) {
-          b.destroyed = true;
-          b.burnTimer = 4.2;
-          b.cable.visible = false;
-          // Hydrogen fireball!
-          effects.explode(b.position);
-          for (let k = 0; k < 14; k++) effects.emit('fire', b.position);
-          return { kind: 'balloon', destroyed: true, point: _closest.clone() };
+  /** Spawn opposing Allied and Enemy base compounds with defending AA gun pits for Base Assault. */
+  spawnBases(friendly: BaseSite, enemy: BaseSite): void {
+    this.clear();
+    const concreteMat = mat(0x7c7b72);
+    const roofAllied = mat(0x3a6486);
+    const roofEnemy = mat(0x883530);
+    const hangarWall = mat(0x9a917e);
+    const fuelMat = mat(0x565c52, { metalness: 0.35, roughness: 0.6 });
+    const sandbagMat = mat(0xb8a98a);
+    const steelMat = mat(0x3b4046, { metalness: 0.45, roughness: 0.55 });
+    const woodMat = mat(0x6e5334);
+
+    let aaId = 0;
+    const entries: [Team, BaseSite, MeshStandardMaterial][] = [
+      ['player', friendly, roofAllied],
+      ['enemy', enemy, roofEnemy],
+    ];
+
+    for (const [team, site, roofMat] of entries) {
+      const gy = Math.max(1, this.ground.heightAt(site.x, site.z));
+      const root = new Group();
+      root.position.set(site.x, gy, site.z);
+
+      // Ground apron pad.
+      const pad = new Mesh(new CylinderGeometry(46, 48, 0.5, 12), mat(0x6c6555));
+      pad.position.y = 0.25;
+      root.add(pad);
+
+      const structures = new Group();
+      // Main command bunker.
+      const bunker = new Mesh(new BoxGeometry(22, 8.5, 18), concreteMat);
+      bunker.position.set(0, 4.25, 0);
+      structures.add(bunker);
+      const bunkerRoof = new Mesh(new BoxGeometry(23.5, 1.4, 19.5), roofMat);
+      bunkerRoof.position.set(0, 9.1, 0);
+      structures.add(bunkerRoof);
+
+      // Two supply hangars flanking the bunker.
+      for (const sx of [-24, 24]) {
+        const hangar = new Mesh(new BoxGeometry(16, 9, 26), hangarWall);
+        hangar.position.set(sx, 4.5, 4);
+        structures.add(hangar);
+        const hRoof = new Mesh(new BoxGeometry(17.5, 1.5, 27.5), roofMat);
+        hRoof.position.set(sx, 9.6, 4);
+        structures.add(hRoof);
+      }
+
+      // Fuel depot tanks.
+      for (const tx of [-9, 0, 9]) {
+        const tank = new Mesh(new CylinderGeometry(3.4, 3.4, 7.5, 10), fuelMat);
+        tank.position.set(tx, 3.75, -20);
+        structures.add(tank);
+      }
+
+      root.add(structures);
+      this.group.add(root);
+      this.bases.push({
+        team,
+        name: site.name,
+        position: new Vector3(site.x, gy + 5, site.z),
+        root,
+        structures,
+        hp: BASE_HP,
+        maxHp: BASE_HP,
+        destroyed: false,
+        smokeTimer: 0,
+      });
+
+      // Two defending AA gun pits around each base.
+      const offsets: [number, number][] = [
+        [75, 55],
+        [-75, -55],
+      ];
+      for (const [ox, oz] of offsets) {
+        const gx = site.x + ox;
+        const gz = site.z + oz;
+        const gElev = Math.max(1, this.ground.heightAt(gx, gz));
+        const aaRoot = new Group();
+        aaRoot.position.set(gx, gElev, gz);
+        for (let s = 0; s < 8; s++) {
+          const ang = (s / 8) * Math.PI * 2;
+          const wall = new Mesh(new BoxGeometry(4.4, 2.1, 1.8), sandbagMat);
+          wall.position.set(Math.cos(ang) * 5.2, 1.05, Math.sin(ang) * 5.2);
+          wall.rotation.y = -ang + Math.PI / 2;
+          aaRoot.add(wall);
         }
-        effects.emit('smoke', _closest);
-        return { kind: 'balloon', destroyed: false, point: _closest.clone() };
+        const deck = new Mesh(new CylinderGeometry(4.6, 4.8, 0.4, 8), woodMat);
+        deck.position.y = 0.2;
+        aaRoot.add(deck);
+        const turret = new Group();
+        turret.position.y = 1.6;
+        turret.add(new Mesh(new CylinderGeometry(0.9, 1.2, 1.6, 6), steelMat));
+        const barrel = new Mesh(new CylinderGeometry(0.28, 0.42, 6.2, 6).translate(0, 3.1, 0), steelMat);
+        barrel.rotation.x = 0.55;
+        turret.add(barrel);
+        aaRoot.add(turret);
+        this.group.add(aaRoot);
+
+        this.aaGuns.push({
+          id: aaId++,
+          team,
+          position: new Vector3(gx, gElev + 1.8, gz),
+          root: aaRoot,
+          turret,
+          barrel,
+          hp: AA_HP,
+          maxHp: AA_HP,
+          destroyed: false,
+          cooldown: 1.5 + ((aaId * 1.37) % 2.4),
+          smokeTimer: 0,
+        });
+      }
+    }
+  }
+
+  /** Test a bullet segment against opposing-team balloons, AA gun pits, and bases. */
+  testBullet(
+    prev: Vector3,
+    curr: Vector3,
+    damage: number,
+    effects: Effects,
+    attackerTeam: Team = 'player',
+  ): TargetHitResult | null {
+    if (attackerTeam === 'player') {
+      for (const b of this.balloons) {
+        if (b.destroyed) continue;
+        if (pointToSegmentDistSq(prev, curr, b.position, _closest) <= BALLOON_HIT_RADIUS * BALLOON_HIT_RADIUS) {
+          b.hp -= damage;
+          effects.emit('spark', _closest);
+          if (b.hp <= 0) {
+            b.destroyed = true;
+            b.burnTimer = 4.2;
+            b.cable.visible = false;
+            effects.explode(b.position);
+            for (let k = 0; k < 14; k++) effects.emit('fire', b.position);
+            return { kind: 'balloon', team: 'enemy', destroyed: true, point: _closest.clone() };
+          }
+          effects.emit('smoke', _closest);
+          return { kind: 'balloon', team: 'enemy', destroyed: false, point: _closest.clone() };
+        }
       }
     }
 
     for (const g of this.aaGuns) {
-      if (g.destroyed) continue;
+      if (g.destroyed || g.team === attackerTeam) continue;
       if (pointToSegmentDistSq(prev, curr, g.position, _closest) <= AA_HIT_RADIUS * AA_HIT_RADIUS) {
         g.hp -= damage;
         effects.emit('spark', _closest);
@@ -274,29 +425,45 @@ export class GroundTargetSystem {
           g.smokeTimer = 28;
           g.barrel.visible = false;
           effects.explode(g.position);
-          return { kind: 'aa', destroyed: true, point: _closest.clone() };
+          return { kind: 'aa', team: g.team, destroyed: true, point: _closest.clone() };
         }
         effects.emit('dust', _closest);
-        return { kind: 'aa', destroyed: false, point: _closest.clone() };
+        return { kind: 'aa', team: g.team, destroyed: false, point: _closest.clone() };
+      }
+    }
+
+    for (const base of this.bases) {
+      if (base.destroyed || base.team === attackerTeam) continue;
+      if (pointToSegmentDistSq(prev, curr, base.position, _closest) <= BASE_HIT_RADIUS * BASE_HIT_RADIUS) {
+        base.hp = Math.max(0, base.hp - damage * 0.65);
+        effects.emit('spark', _closest);
+        if (base.hp <= 0) {
+          this.destroyBase(base, effects);
+          return { kind: 'base', team: base.team, destroyed: true, point: _closest.clone() };
+        }
+        effects.emit('dust', _closest);
+        return { kind: 'base', team: base.team, destroyed: false, point: _closest.clone() };
       }
     }
     return null;
   }
 
-  /** Apply bomb blast splash damage to all living AA guns and balloons within radius. */
+  /** Apply bomb blast splash damage to all living opposing AA guns, balloons, and bases within radius. */
   applyBlast(
     center: Vector3,
     radius: number,
     maxDamage: number,
     effects: Effects,
-  ): { hits: number; aaDestroyed: number; balloonsDestroyed: number } {
+    attackerTeam: Team = 'player',
+  ): { hits: number; aaDestroyed: number; balloonsDestroyed: number; basesDestroyed: Team[] } {
     let hits = 0;
     let aaDestroyed = 0;
     let balloonsDestroyed = 0;
-    if (radius <= 0 || maxDamage <= 0) return { hits, aaDestroyed, balloonsDestroyed };
+    const basesDestroyed: Team[] = [];
+    if (radius <= 0 || maxDamage <= 0) return { hits, aaDestroyed, balloonsDestroyed, basesDestroyed };
 
     for (const g of this.aaGuns) {
-      if (g.destroyed) continue;
+      if (g.destroyed || g.team === attackerTeam) continue;
       const dist = g.position.distanceTo(center);
       if (dist > radius) continue;
       const dmg = maxDamage * (1 - dist / radius);
@@ -313,35 +480,66 @@ export class GroundTargetSystem {
       }
     }
 
-    for (const b of this.balloons) {
-      if (b.destroyed) continue;
-      const dist = Math.min(b.position.distanceTo(center), b.basePosition.distanceTo(center));
-      if (dist > radius) continue;
-      const dmg = maxDamage * (1 - dist / radius);
-      b.hp -= dmg;
-      hits++;
-      if (b.hp <= 0) {
-        b.destroyed = true;
-        b.burnTimer = 4.2;
-        b.cable.visible = false;
-        effects.explode(b.position);
-        for (let k = 0; k < 14; k++) effects.emit('fire', b.position);
-        balloonsDestroyed++;
-      } else {
-        effects.emit('smoke', b.position);
+    if (attackerTeam === 'player') {
+      for (const b of this.balloons) {
+        if (b.destroyed) continue;
+        const dist = Math.min(b.position.distanceTo(center), b.basePosition.distanceTo(center));
+        if (dist > radius) continue;
+        const dmg = maxDamage * (1 - dist / radius);
+        b.hp -= dmg;
+        hits++;
+        if (b.hp <= 0) {
+          b.destroyed = true;
+          b.burnTimer = 4.2;
+          b.cable.visible = false;
+          effects.explode(b.position);
+          for (let k = 0; k < 14; k++) effects.emit('fire', b.position);
+          balloonsDestroyed++;
+        } else {
+          effects.emit('smoke', b.position);
+        }
       }
     }
 
-    return { hits, aaDestroyed, balloonsDestroyed };
+    for (const base of this.bases) {
+      if (base.destroyed || base.team === attackerTeam) continue;
+      // Measure distance to the edge of the base compound so bombs inside the compound deal full damage.
+      const dist = Math.max(0, base.position.distanceTo(center) - BASE_HIT_RADIUS * 0.75);
+      if (dist > radius) continue;
+      const dmg = maxDamage * (1 - dist / radius);
+      base.hp = Math.max(0, base.hp - dmg);
+      hits++;
+      if (base.hp <= 0) {
+        this.destroyBase(base, effects);
+        basesDestroyed.push(base.team);
+      } else {
+        effects.emit('blackSmoke', base.position);
+      }
+    }
+
+    return { hits, aaDestroyed, balloonsDestroyed, basesDestroyed };
   }
 
-  /** Step burning balloons, AA gun tracking/firing, and flak shrapnel hits on the player. */
+  private destroyBase(base: BaseTarget, effects: Effects): void {
+    base.destroyed = true;
+    base.smokeTimer = 60;
+    base.structures.scale.y = 0.22;
+    effects.explode(base.position);
+    for (let k = 0; k < 16; k++) {
+      _drift.set((Math.random() - 0.5) * 26, 6 + Math.random() * 18, (Math.random() - 0.5) * 26);
+      effects.emit('fire', base.position, _drift);
+      effects.emit('blackSmoke', base.position, _drift);
+    }
+  }
+
+  /** Step burning balloons, smoking bases, AA gun tracking/firing, and flak shrapnel hits. */
   step(
     dt: number,
-    player: Combatant,
+    targets: Combatant | readonly Combatant[],
     effects: Effects,
-    onFlakDamage?: (zone: HitZone, damage: number, burstPoint: Vector3) => void,
+    onFlakDamage?: (zone: HitZone, damage: number, burstPoint: Vector3, victim: Combatant) => void,
   ): void {
+    const combatants = Array.isArray(targets) ? targets : [targets];
     this.emitClock += dt;
     const emitNow = this.emitClock >= 0.08;
     if (emitNow) this.emitClock = 0;
@@ -351,7 +549,6 @@ export class GroundTargetSystem {
       if (b.destroyed) {
         if (b.burnTimer > 0) {
           b.burnTimer -= dt;
-          // Deflate and plunge in flames.
           b.envelope.position.y = Math.max(b.basePosition.y + 4, b.envelope.position.y - 26 * dt);
           b.envelope.scale.multiplyScalar(Math.max(0.25, 1 - 0.35 * dt));
           b.envelope.rotation.z += 0.9 * dt;
@@ -366,11 +563,22 @@ export class GroundTargetSystem {
       }
     }
 
-    // 2. Update AA gun pits (smoke if destroyed, track & fire flak if alive).
-    const pPos = player.fm.position;
-    const pVel = player.fm.velocity;
-    const playerAlive = player.alive && !player.fm.onGround;
+    // 2. Update bases (smoke when damaged or burning ruins when destroyed).
+    for (const base of this.bases) {
+      if (base.destroyed) {
+        if (base.smokeTimer > 0) {
+          base.smokeTimer -= dt;
+          if (emitNow) {
+            effects.emit('blackSmoke', base.position);
+            if (Math.random() < 0.35) effects.emit('fire', base.position);
+          }
+        }
+      } else if (base.hp < base.maxHp * 0.7 && emitNow && Math.random() < 0.5) {
+        effects.emit('blackSmoke', base.position);
+      }
+    }
 
+    // 3. Update AA gun pits (each gun tracks & fires flak at the nearest opposing airborne aircraft).
     for (const g of this.aaGuns) {
       if (g.destroyed) {
         if (g.smokeTimer > 0) {
@@ -380,46 +588,54 @@ export class GroundTargetSystem {
         continue;
       }
 
+      let best: Combatant | null = null;
+      let bestHoriz = AA_RANGE;
+      for (const c of combatants) {
+        if (c.team === g.team || !c.alive || c.fm.onGround) continue;
+        const dy = c.fm.position.y - g.position.y;
+        if (dy <= 35) continue;
+        const horiz = Math.hypot(c.fm.position.x - g.position.x, c.fm.position.z - g.position.z);
+        if (horiz < bestHoriz) {
+          bestHoriz = horiz;
+          best = c;
+        }
+      }
+      if (!best) continue;
+
+      const pPos = best.fm.position;
+      const pVel = best.fm.velocity;
       const dx = pPos.x - g.position.x;
       const dy = pPos.y - g.position.y;
       const dz = pPos.z - g.position.z;
-      const horiz = Math.hypot(dx, dz);
 
-      if (horiz < AA_RANGE && dy > 35 && playerAlive) {
-        // Rotate turret to track the player.
-        g.turret.rotation.y = Math.atan2(dx, dz);
-        g.barrel.rotation.x = Math.max(0.15, Math.min(1.25, Math.PI / 2 - Math.atan2(dy, horiz)));
+      g.turret.rotation.y = Math.atan2(dx, dz);
+      g.barrel.rotation.x = Math.max(0.15, Math.min(1.25, Math.PI / 2 - Math.atan2(dy, bestHoriz)));
 
-        g.cooldown -= dt;
-        if (g.cooldown <= 0) {
-          g.cooldown = 2.6 + Math.random() * 1.4;
-          // Muzzle flash on the ground pit so sharp-eyed pilots can spot the gun!
-          effects.emit('fire', g.position);
-          effects.emit('smoke', g.position);
+      g.cooldown -= dt;
+      if (g.cooldown <= 0) {
+        g.cooldown = 2.6 + Math.random() * 1.4;
+        effects.emit('fire', g.position);
+        effects.emit('smoke', g.position);
 
-          // Lead the player's current trajectory with realistic AA gunnery spread.
-          const leadTime = 1.15;
-          _burstPos.set(
-            pPos.x + pVel.x * leadTime + (Math.random() - 0.5) * 68,
-            Math.max(this.ground.heightAt(pPos.x, pPos.z) + 35, pPos.y + pVel.y * leadTime + (Math.random() - 0.5) * 44),
-            pPos.z + pVel.z * leadTime + (Math.random() - 0.5) * 68,
-          );
+        const leadTime = 1.15;
+        _burstPos.set(
+          pPos.x + pVel.x * leadTime + (Math.random() - 0.5) * 68,
+          Math.max(this.ground.heightAt(pPos.x, pPos.z) + 35, pPos.y + pVel.y * leadTime + (Math.random() - 0.5) * 44),
+          pPos.z + pVel.z * leadTime + (Math.random() - 0.5) * 68,
+        );
 
-          // Dark AA flak puff cluster (orange flash + lingering black smoke cloud).
-          effects.emit('fire', _burstPos);
-          for (let k = 0; k < 4; k++) {
-            _drift.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 14);
-            effects.emit('blackSmoke', _burstPos, _drift);
-          }
+        effects.emit('fire', _burstPos);
+        for (let k = 0; k < 4; k++) {
+          _drift.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 14);
+          effects.emit('blackSmoke', _burstPos, _drift);
+        }
 
-          // Proximity shrapnel check: if the player is right inside the burst radius, take light shrapnel damage!
-          const dist = _burstPos.distanceTo(pPos);
-          if (dist < FLAK_SPLASH_RADIUS) {
-            const severity = 1 - dist / FLAK_SPLASH_RADIUS;
-            const dmg = 10 + severity * 18;
-            const zone = FLAK_ZONES[Math.floor(Math.random() * FLAK_ZONES.length)];
-            onFlakDamage?.(zone, dmg, _burstPos.clone());
-          }
+        const dist = _burstPos.distanceTo(pPos);
+        if (dist < FLAK_SPLASH_RADIUS) {
+          const severity = 1 - dist / FLAK_SPLASH_RADIUS;
+          const dmg = 10 + severity * 18;
+          const zone = FLAK_ZONES[Math.floor(Math.random() * FLAK_ZONES.length)];
+          onFlakDamage?.(zone, dmg, _burstPos.clone(), best);
         }
       }
     }

@@ -15,8 +15,9 @@ describe('game modes', () => {
     const flat = findMap('flat')!;
     const somme = findMap('somme-1916')!;
 
-    expect(MODES.map((m) => m.id)).toEqual(['free-flight', 'dogfight', 'balloon-busting']);
+    expect(MODES.map((m) => m.id)).toEqual(['free-flight', 'dogfight', 'balloon-busting', 'base-assault']);
     expect(chooseMode(new URLSearchParams('mode=balloon-busting'), island).id).toBe('balloon-busting');
+    expect(chooseMode(new URLSearchParams('mode=base-assault'), somme).id).toBe('base-assault');
     expect(chooseStart(new URLSearchParams('start=runway'), MODES[1], flat)).toBe('air'); // Flat has no runway
     expect(chooseStart(new URLSearchParams('start=runway'), MODES[2], somme)).toBe('runway');
     expect(chooseEnemyCount(new URLSearchParams('enemies=3'), MODES[1])).toBe(3);

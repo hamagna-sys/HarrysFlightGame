@@ -1,23 +1,29 @@
 import { type Scene, Vector3 } from 'three';
+import { gothaGV } from '../aircraft/specs/gothaGV';
+import { handleyPageO400 } from '../aircraft/specs/handleyPageO400';
+import { se5a } from '../aircraft/specs/se5a';
 import type { AircraftSpec } from '../aircraft/types';
 import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import type { GroundProvider } from '../flight/FlightModel';
+import { BomberPilot } from './BomberPilot';
 import { BombSystem } from './Bombs';
 import { BulletSystem } from './Bullets';
-import { Combatant } from './Combatant';
+import { Combatant, type Team } from './Combatant';
 import { DebrisSystem } from './Debris';
 import { Effects } from './Effects';
 import { EnemyPilot } from './EnemyPilot';
-import { type BalloonSite, GroundTargetSystem } from './GroundTargets';
+import { type BalloonSite, type BaseSite, GroundTargetSystem } from './GroundTargets';
 
-/** Seconds a wreck stays before the next enemy turns up. */
+/** Seconds a wreck stays before the next aircraft turns up. */
 const WRECK_TIME = 5;
-/** How far away (m) a new enemy appears. */
+/** How far away (m) a new enemy appears in Dogfight / Balloon Busting. */
 const SPAWN_DISTANCE = 1500;
 
-interface Enemy {
+interface AiUnit {
   combatant: Combatant;
-  pilot: EnemyPilot;
+  role: 'fighter' | 'bomber';
+  fighterPilot?: EnemyPilot;
+  bomberPilot?: BomberPilot;
   counted: boolean;
   exploded: boolean;
   wreckTimer: number;
@@ -34,20 +40,23 @@ export interface BattleEvents {
   onBalloonDestroyed?: () => void;
   /** An enemy AA gun pit was destroyed. */
   onAADestroyed?: () => void;
+  /** A Base Assault base was destroyed (`team` is the side whose base fell). */
+  onBaseDestroyed?: (team: Team) => void;
 }
 
 const _p = new Vector3();
 const _fwd = new Vector3();
 const _drift = new Vector3();
 
-/** The fight: the player, the enemies, ground targets, bombs, gunners, rounds, debris and smoke. */
+/** The fight: the player, allies, enemies, ground targets, bases, bombs, gunners, rounds, debris and smoke. */
 export class Battle {
   readonly bullets = new BulletSystem();
   readonly bombs = new BombSystem();
   readonly effects = new Effects();
   readonly debris = new DebrisSystem();
   readonly groundTargets: GroundTargetSystem;
-  readonly enemies: Enemy[] = [];
+  readonly enemies: AiUnit[] = [];
+  readonly allies: AiUnit[] = [];
   kills = 0;
   private readonly all: Combatant[] = [];
   private emitClock = 0;
@@ -62,6 +71,7 @@ export class Battle {
     private readonly enemyCount: number,
     readonly events: BattleEvents = {},
     private readonly balloonSites: readonly BalloonSite[] = [],
+    private readonly baseSites: { friendly: BaseSite; enemy: BaseSite } | null = null,
   ) {
     this.groundTargets = new GroundTargetSystem(ground);
     scene.add(this.bullets.mesh, this.bombs.mesh, this.effects.mesh, this.debris.group, this.groundTargets.group);
@@ -72,24 +82,46 @@ export class Battle {
     return this.enemies.filter((e) => !e.exploded).map((e) => e.combatant);
   }
 
+  /** Living allied AI aircraft (Base Assault), for markers and the minimap. */
+  get friendlyUnits(): Combatant[] {
+    return this.allies.filter((a) => !a.exploded).map((a) => a.combatant);
+  }
+
   /** Position of the player's physical wreck after a crash (null while flying). */
   playerWreckPosition(): Vector3 | null {
     return this.debris.playerWreckPosition();
   }
 
-  /** Start over: player repaired, enemies & mission targets replaced, sky cleared. */
+  /** Start over: player repaired, squadrons & mission targets replaced, sky cleared. */
   reset(): void {
     this.player.repair();
     this.playerExploded = false;
     for (const e of this.enemies) this.scene.remove(e.combatant.aircraft.model.root);
+    for (const a of this.allies) this.scene.remove(a.combatant.aircraft.model.root);
     this.enemies.length = 0;
+    this.allies.length = 0;
     this.bullets.clear();
     this.bombs.clear();
     this.effects.clear();
     this.debris.clear();
-    if (this.balloonSites.length > 0) this.groundTargets.spawnBalloonSites(this.balloonSites);
-    else this.groundTargets.clear();
-    for (let i = 0; i < this.enemyCount; i++) this.spawnEnemy(i === 0 ? 0.15 : (Math.random() - 0.5) * 2);
+
+    if (this.baseSites) {
+      this.groundTargets.spawnBases(this.baseSites.friendly, this.baseSites.enemy);
+      // Spawn Allied squadron (2 escort fighters + 1 heavy bomber) & Enemy squadron (2 fighters + 1 heavy bomber).
+      this.spawnBaseUnit('player', 'fighter', se5a, -220);
+      this.spawnBaseUnit('player', 'fighter', se5a, 220);
+      this.spawnBaseUnit('player', 'bomber', handleyPageO400, 0);
+      for (let i = 0; i < Math.max(2, this.enemyCount); i++) {
+        this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, (i % 2 === 0 ? -1 : 1) * 220);
+      }
+      this.spawnBaseUnit('enemy', 'bomber', gothaGV, 0);
+    } else if (this.balloonSites.length > 0) {
+      this.groundTargets.spawnBalloonSites(this.balloonSites);
+      for (let i = 0; i < this.enemyCount; i++) this.spawnEnemy(i === 0 ? 0.15 : (Math.random() - 0.5) * 2);
+    } else {
+      this.groundTargets.clear();
+      for (let i = 0; i < this.enemyCount; i++) this.spawnEnemy(i === 0 ? 0.15 : (Math.random() - 0.5) * 2);
+    }
     this.refreshList();
   }
 
@@ -109,26 +141,98 @@ export class Battle {
     c.aircraft.savePrevious();
     c.aircraft.syncVisual(0);
     this.scene.add(c.aircraft.model.root);
-    this.enemies.push({ combatant: c, pilot: new EnemyPilot(c, 0.5), counted: false, exploded: false, wreckTimer: 0 });
+    this.enemies.push({
+      combatant: c,
+      role: 'fighter',
+      fighterPilot: new EnemyPilot(c, 0.5),
+      counted: false,
+      exploded: false,
+      wreckTimer: 0,
+    });
     this.refreshList();
     return c;
   }
 
-  /** Before the physics step: enemy pilots decide, damage takes over the controls of the shot-down. */
+  /** Spawn an Allied or Enemy fighter/bomber above its home base, heading toward the opposing base. */
+  private spawnBaseUnit(team: Team, role: 'fighter' | 'bomber', spec: AircraftSpec, lateralOffset: number): Combatant {
+    const homeBase = this.groundTargets.baseFor(team)!;
+    const enemyBase = this.groundTargets.baseFor(team === 'player' ? 'enemy' : 'player')!;
+    const dx = enemyBase.position.x - homeBase.position.x;
+    const dz = enemyBase.position.z - homeBase.position.z;
+    const heading = Math.atan2(dx, -dz);
+    // Lateral right vector perpendicular to heading.
+    const rx = Math.cos(heading);
+    const rz = Math.sin(heading);
+    const forwardLead = role === 'bomber' ? 350 : 650;
+    const x = homeBase.position.x + Math.sin(heading) * forwardLead + rx * lateralOffset;
+    const z = homeBase.position.z - Math.cos(heading) * forwardLead + rz * lateralOffset;
+    const gy = this.ground.heightAt(x, z);
+    const y = gy + (role === 'bomber' ? 470 : 540);
+
+    const c = new Combatant(spec, team);
+    if (team === 'enemy') {
+      applyLivery(c.aircraft.model.root, ENEMY_LIVERIES[spec.modelId] ?? {});
+    }
+    c.fm.ground = this.ground;
+    c.fm.reset(_p.set(x, y, z), heading, c.spec.cruiseSpeed, 0.92);
+    c.aircraft.savePrevious();
+    c.aircraft.syncVisual(0);
+    this.scene.add(c.aircraft.model.root);
+
+    const unit: AiUnit = {
+      combatant: c,
+      role,
+      fighterPilot: role === 'fighter' ? new EnemyPilot(c, 0.5) : undefined,
+      bomberPilot: role === 'bomber' ? new BomberPilot(c, homeBase.position, enemyBase.position) : undefined,
+      counted: false,
+      exploded: false,
+      wreckTimer: 0,
+    };
+    if (team === 'enemy') this.enemies.push(unit);
+    else this.allies.push(unit);
+    this.refreshList();
+    return c;
+  }
+
+  /** Pick the highest-priority living hostile for an AI fighter (prefers hostile bombers or nearest threat). */
+  private pickTargetFor(self: Combatant): Combatant | null {
+    let best: Combatant | null = null;
+    let bestScore = Infinity;
+    for (const c of this.all) {
+      if (c.team === self.team || !c.alive) continue;
+      const d = c.fm.position.distanceTo(self.fm.position);
+      // Bias slightly toward intercepting heavy bombers.
+      const score = c.spec.planeType === 'Bomber' ? d * 0.72 : d;
+      if (score < bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  /** Before the physics step: AI pilots decide, damage takes over the controls of the shot-down. */
   think(dt: number): void {
-    for (const e of this.enemies) {
-      if (!e.combatant.fm.crashReason) e.pilot.update(dt, this.player, this.ground);
-      e.combatant.applyDamageToControls();
+    for (const list of [this.enemies, this.allies]) {
+      for (const u of list) {
+        if (!u.combatant.fm.crashReason) {
+          if (u.bomberPilot) u.bomberPilot.update(dt, this.ground, this.bombs);
+          else u.fighterPilot?.update(dt, this.baseSites ? this.pickTargetFor(u.combatant) : this.player, this.ground);
+        }
+        u.combatant.applyDamageToControls();
+      }
     }
     this.player.applyDamageToControls();
   }
 
-  /** Step the enemies' flight models (the game steps the player itself). */
+  /** Step the AI aircraft flight models (the game steps the player itself). */
   fly(dt: number): void {
-    for (const e of this.enemies) {
-      const fm = e.combatant.fm;
-      e.combatant.aircraft.savePrevious();
-      if (!fm.crashReason && !e.exploded) fm.step(dt, e.combatant.aircraft.controls);
+    for (const list of [this.enemies, this.allies]) {
+      for (const u of list) {
+        const fm = u.combatant.fm;
+        u.combatant.aircraft.savePrevious();
+        if (!fm.crashReason && !u.exploded) fm.step(dt, u.combatant.aircraft.controls);
+      }
     }
   }
 
@@ -206,37 +310,40 @@ export class Battle {
         if (imp.owner === player && imp.hits > 0) this.events.onPlayerHit?.();
         for (let k = 0; k < imp.aaDestroyed; k++) this.events.onAADestroyed?.();
         for (let k = 0; k < imp.balloonsDestroyed; k++) this.events.onBalloonDestroyed?.();
+        for (const team of imp.basesDestroyed) this.events.onBaseDestroyed?.(team);
       }
     }
 
-    // Check remaining player rounds against observation balloons & AA gun pits.
-    if (this.groundTargets.balloonsTotal > 0 || this.groundTargets.aaTotal > 0) {
+    // Check remaining rounds against balloons, AA gun pits, and opposing bases.
+    if (this.groundTargets.balloonsTotal > 0 || this.groundTargets.aaTotal > 0 || this.groundTargets.bases.length > 0) {
       for (let i = this.bullets.bullets.length - 1; i >= 0; i--) {
         const b = this.bullets.bullets[i];
-        if (b.owner !== player) continue;
-        const gHit = this.groundTargets.testBullet(b.previous, b.position, b.damage, this.effects);
+        const gHit = this.groundTargets.testBullet(b.previous, b.position, b.damage, this.effects, b.owner.team);
         if (gHit) {
           this.bullets.bullets.splice(i, 1);
-          this.events.onPlayerHit?.();
+          if (b.owner === player) this.events.onPlayerHit?.();
           if (gHit.destroyed) {
             if (gHit.kind === 'balloon') this.events.onBalloonDestroyed?.();
-            else this.events.onAADestroyed?.();
+            else if (gHit.kind === 'aa' && gHit.team === 'enemy') this.events.onAADestroyed?.();
+            else if (gHit.kind === 'base' && gHit.team) this.events.onBaseDestroyed?.(gHit.team);
           }
         }
       }
-      this.groundTargets.step(dt, player, this.effects, (zone, dmg, burstPoint) => {
-        const eIdx = zone === 'engine' ? Math.floor(Math.random() * player.damage.engines.length) : 0;
-        player.damage.hit(zone, dmg, player.fm, Math.random, player.guns, eIdx);
-        player.visualDamage.addBulletHole(burstPoint, zone, player.hitBoxes, player.fm.position, player.fm.orientation);
-        this.events.onPlayerDamaged?.();
+      this.groundTargets.step(dt, this.all, this.effects, (zone, dmg, burstPoint, victim) => {
+        const eIdx = zone === 'engine' ? Math.floor(Math.random() * victim.damage.engines.length) : 0;
+        victim.damage.hit(zone, dmg, victim.fm, Math.random, victim.guns, eIdx);
+        victim.visualDamage.addBulletHole(burstPoint, zone, victim.hitBoxes, victim.fm.position, victim.fm.orientation);
+        if (victim === player) this.events.onPlayerDamaged?.();
       });
     }
   }
 
   /** Once per frame: smoke, fire, wrecks, debris, replacements, and the visuals. */
   update(dt: number, blend: number, running: boolean, camera?: Vector3): void {
-    for (const e of this.enemies) {
-      e.combatant.aircraft.syncVisual(running ? dt : 0, blend, e.combatant.damage.enginePowers());
+    for (const list of [this.enemies, this.allies]) {
+      for (const u of list) {
+        u.combatant.aircraft.syncVisual(running ? dt : 0, blend, u.combatant.damage.enginePowers());
+      }
     }
 
     if (running) {
@@ -248,24 +355,34 @@ export class Battle {
         for (const c of this.all) this.emitDamage(c);
       }
 
-      for (const e of [...this.enemies]) {
-        const fm = e.combatant.fm;
-        // A wreck gliding about for ages: let it go up in flames where it is.
-        const stale = e.combatant.damage.destroyed && e.combatant.damage.destroyedTime > 20;
-        if ((fm.crashReason || stale) && !e.exploded) {
-          e.exploded = true;
-          this.debris.shatterAircraft(e.combatant.aircraft, false, this.effects);
-          this.refreshList(); // wrecks can't be hit
-        }
-        if (e.exploded) {
-          e.wreckTimer += dt;
-          if (e.wreckTimer > WRECK_TIME) {
-            this.scene.remove(e.combatant.aircraft.model.root);
-            this.enemies.splice(this.enemies.indexOf(e), 1);
-            this.spawnEnemy();
+      for (const list of [this.enemies, this.allies]) {
+        for (const u of [...list]) {
+          const fm = u.combatant.fm;
+          const stale = u.combatant.damage.destroyed && u.combatant.damage.destroyedTime > 20;
+          if ((fm.crashReason || stale) && !u.exploded) {
+            u.exploded = true;
+            this.debris.shatterAircraft(u.combatant.aircraft, false, this.effects);
+            this.refreshList(); // wrecks can't be hit
+          }
+          if (u.exploded) {
+            u.wreckTimer += dt;
+            if (u.wreckTimer > WRECK_TIME) {
+              this.scene.remove(u.combatant.aircraft.model.root);
+              list.splice(list.indexOf(u), 1);
+              if (this.baseSites) {
+                const side = u.combatant.team;
+                const homeBase = this.groundTargets.baseFor(side);
+                if (homeBase && !homeBase.destroyed) {
+                  this.spawnBaseUnit(side, u.role, u.combatant.spec, (Math.random() - 0.5) * 400);
+                }
+              } else if (list === this.enemies) {
+                this.spawnEnemy();
+              }
+            }
           }
         }
       }
+
       if (this.player.fm.crashReason && !this.playerExploded) {
         this.playerExploded = true;
         this.debris.shatterAircraft(this.player.aircraft, true, this.effects);
@@ -276,7 +393,6 @@ export class Battle {
     this.bullets.sync();
     this.bombs.sync();
   }
-
 
   private countKill(c: Combatant): void {
     const e = this.enemies.find((x) => x.combatant === c);
@@ -291,7 +407,6 @@ export class Battle {
     if (fm.crashReason) return;
     const d = c.damage;
     const a = c.aircraft;
-    // Puffs keep a little of the aircraft's speed so the trail starts smoothly.
     _drift.copy(fm.velocity).multiplyScalar(0.15);
 
     if (d.onFire) {
@@ -303,7 +418,6 @@ export class Battle {
       _p.copy(c.enginePoint).applyQuaternion(a.renderOrientation).add(a.renderPosition);
       if (this.emitTick) this.effects.emit('blackSmoke', _p, _drift);
     } else {
-      // Per-engine smoke & independent engine fires at each nacelle's own position.
       for (let i = 0; i < d.engines.length; i++) {
         const eng = d.engines[i];
         const pt = c.enginePoints[i] ?? c.enginePoint;
@@ -318,7 +432,6 @@ export class Battle {
       }
     }
     if (d.fuelLeak && !d.destroyed && this.emitTick) {
-      // A thin mist of fuel from the tank, streaming behind.
       _p.copy(c.fuelPoint).applyQuaternion(a.renderOrientation).add(a.renderPosition);
       this.effects.emit('vapour', _p, _drift);
     }
@@ -326,6 +439,10 @@ export class Battle {
 
   private refreshList(): void {
     this.all.length = 0;
-    this.all.push(this.player, ...this.enemies.filter((e) => !e.exploded).map((e) => e.combatant));
+    this.all.push(
+      this.player,
+      ...this.allies.filter((a) => !a.exploded).map((a) => a.combatant),
+      ...this.enemies.filter((e) => !e.exploded).map((e) => e.combatant),
+    );
   }
 }

@@ -118,7 +118,7 @@ export class BulletSystem {
   private testTargets(b: Bullet, targets: readonly Combatant[], dt: number): BulletHit | null {
     const segLen = b.velocity.length() * dt;
     for (const t of targets) {
-      if (t === b.owner || t.fm.crashReason) continue;
+      if (t === b.owner || t.team === b.owner.team || t.fm.crashReason) continue;
       const fm = t.fm;
       // Broad phase: is the segment anywhere near the aircraft?
       if (b.position.distanceTo(fm.position) > t.radius + segLen + 2) continue;

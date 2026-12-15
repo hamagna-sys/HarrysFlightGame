@@ -17,7 +17,7 @@ export interface TargetMarker {
   angle: number;
   /** Metres. */
   distance: number;
-  kind?: 'enemy' | 'balloon' | 'aa';
+  kind?: 'enemy' | 'ally' | 'balloon' | 'aa' | 'base-friendly' | 'base-enemy';
   label?: string;
 }
 
@@ -27,6 +27,8 @@ export interface CombatHud {
   kills: number;
   /** Short mission objective counter, e.g. "1 / 3". */
   objective?: string | null;
+  /** Base Assault opposing base health percentages. */
+  baseStatus?: { friendlyName: string; friendlyPct: number; enemyName: string; enemyPct: number } | null;
   /** Mission Complete summary banner (shown without locking controls). */
   missionComplete?: { title: string; detail: string } | null;
   targets: TargetMarker[];
@@ -127,6 +129,13 @@ export class HUD {
   private readonly mission: HTMLElement;
   private readonly missionTitle: HTMLElement;
   private readonly missionDetail: HTMLElement;
+  private readonly basesBar: HTMLElement;
+  private readonly baseFriendlyName: HTMLElement;
+  private readonly baseFriendlyFill: HTMLElement;
+  private readonly baseFriendlyPct: HTMLElement;
+  private readonly baseEnemyName: HTMLElement;
+  private readonly baseEnemyFill: HTMLElement;
+  private readonly baseEnemyPct: HTMLElement;
   private readonly damage = new DamageDiagram();
   private readonly targetEls: HTMLElement[] = [];
 
@@ -137,6 +146,16 @@ export class HUD {
       <div class="hud-lead" data-k="lead"></div>
       <div class="hud-bombsight" data-k="bombSight"></div>
       <div class="hud-gunner" data-k="gunnerReticle"><span class="hud-gunner-tag" data-k="gunnerTag"></span></div>
+      <div class="hud-bases" data-k="basesBar">
+        <div class="hud-base-side friendly">
+          <div class="hud-base-head"><span data-k="baseFriendlyName">ALLIED BASE</span><span data-k="baseFriendlyPct">100%</span></div>
+          <div class="hud-base-track"><div data-k="baseFriendlyFill"></div></div>
+        </div>
+        <div class="hud-base-side enemy">
+          <div class="hud-base-head"><span data-k="baseEnemyName">ENEMY BASE</span><span data-k="baseEnemyPct">100%</span></div>
+          <div class="hud-base-track"><div data-k="baseEnemyFill"></div></div>
+        </div>
+      </div>
       <div class="hud-aim"><div class="hud-hitmarker" data-k="hitMarker"></div></div>
       <div class="hud-nose"></div>
       <div class="hud-panel hud-left">
@@ -170,6 +189,13 @@ export class HUD {
     this.nose = root.querySelector('.hud-nose')!;
     this.bombSight = q('bombSight');
     this.gunnerReticle = q('gunnerReticle');
+    this.basesBar = q('basesBar');
+    this.baseFriendlyName = q('baseFriendlyName');
+    this.baseFriendlyFill = q('baseFriendlyFill');
+    this.baseFriendlyPct = q('baseFriendlyPct');
+    this.baseEnemyName = q('baseEnemyName');
+    this.baseEnemyFill = q('baseEnemyFill');
+    this.baseEnemyPct = q('baseEnemyPct');
     this.speed = q('speed');
     this.speedRow = q('speedRow');
     this.alt = q('alt');
@@ -288,6 +314,15 @@ export class HUD {
     this.ammoRow.style.display = c && c.ammo !== null ? 'block' : 'none';
     this.killsRow.style.display = c ? 'block' : 'none';
     this.objRow.style.display = c && c.objective ? 'block' : 'none';
+    this.basesBar.style.display = c?.baseStatus ? 'flex' : 'none';
+    if (c?.baseStatus) {
+      this.baseFriendlyName.textContent = c.baseStatus.friendlyName.toUpperCase();
+      this.baseFriendlyPct.textContent = `${c.baseStatus.friendlyPct}%`;
+      this.baseFriendlyFill.style.width = `${c.baseStatus.friendlyPct}%`;
+      this.baseEnemyName.textContent = c.baseStatus.enemyName.toUpperCase();
+      this.baseEnemyPct.textContent = `${c.baseStatus.enemyPct}%`;
+      this.baseEnemyFill.style.width = `${c.baseStatus.enemyPct}%`;
+    }
     this.damage.el.style.display = c ? 'block' : 'none';
     this.message.textContent = c?.message ?? '';
     this.message.style.display = c?.message ? 'block' : 'none';
@@ -329,6 +364,8 @@ export class HUD {
       el.classList.toggle('offscreen', !t.onScreen);
       el.classList.toggle('kind-balloon', t.kind === 'balloon');
       el.classList.toggle('kind-aa', t.kind === 'aa');
+      el.classList.toggle('kind-ally', t.kind === 'ally' || t.kind === 'base-friendly');
+      el.classList.toggle('kind-base-enemy', t.kind === 'base-enemy');
       el.style.transform = `translate(${t.x}px, ${t.y}px)`;
       const arrow = el.firstElementChild as HTMLElement;
       arrow.style.transform = t.onScreen ? '' : `rotate(${t.angle}rad)`;

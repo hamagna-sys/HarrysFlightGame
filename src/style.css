@@ -164,6 +164,62 @@ body {
   color: var(--danger);
 }
 
+.hud-bases {
+  display: none;
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 20px;
+  padding: 8px 14px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(200, 255, 208, 0.25);
+  border-radius: 6px;
+}
+.hud-base-side {
+  width: 165px;
+}
+.hud-base-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+.hud-base-side.friendly .hud-base-head {
+  color: #7cd8ff;
+}
+.hud-base-side.enemy .hud-base-head {
+  color: #ff857a;
+}
+.hud-base-track {
+  height: 7px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.hud-base-track > div {
+  height: 100%;
+  transition: width 0.15s linear;
+}
+.hud-base-side.friendly .hud-base-track > div {
+  background: #48b8ff;
+}
+.hud-base-side.enemy .hud-base-track > div {
+  background: #ff5a4f;
+}
+.hud-target.kind-ally {
+  color: #7cd8ff;
+  border-color: rgba(124, 216, 255, 0.8);
+}
+.hud-target.kind-ally .hud-target-arrow {
+  border-left-color: #7cd8ff;
+}
+.hud-target.kind-base-enemy {
+  color: #ff6b60;
+  border-color: rgba(255, 90, 79, 0.95);
+}
+
 .hud-panel {
   position: absolute;
   bottom: 28px;

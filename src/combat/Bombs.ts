@@ -9,7 +9,7 @@ import {
 } from 'three';
 import type { BombSpec } from '../aircraft/types';
 import { GRAVITY, type GroundProvider } from '../flight/FlightModel';
-import type { Combatant } from './Combatant';
+import type { Combatant, Team } from './Combatant';
 import type { Effects } from './Effects';
 import type { GroundTargetSystem } from './GroundTargets';
 
@@ -33,6 +33,7 @@ export interface BombImpact {
   hits: number;
   aaDestroyed: number;
   balloonsDestroyed: number;
+  basesDestroyed: Team[];
 }
 
 const _m = new Matrix4();
@@ -140,7 +141,7 @@ export class BombSystem {
             effects.emit('blackSmoke', impactPoint, _drift);
             effects.emit('dust', impactPoint, _drift);
           }
-          const blast = groundTargets.applyBlast(impactPoint, b.blastRadius, b.blastDamage, effects);
+          const blast = groundTargets.applyBlast(impactPoint, b.blastRadius, b.blastDamage, effects, b.owner.team);
           impacts.push({
             point: impactPoint,
             owner: b.owner,

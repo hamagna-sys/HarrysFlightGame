@@ -1,6 +1,6 @@
 import type { MapDef } from './maps';
 
-export type GameModeId = 'free-flight' | 'dogfight' | 'balloon-busting';
+export type GameModeId = 'free-flight' | 'dogfight' | 'balloon-busting' | 'base-assault';
 export type StartMode = 'air' | 'runway';
 
 export interface GameModeDef {
@@ -16,6 +16,8 @@ export interface GameModeDef {
   configurableEnemies: boolean;
   /** Number of enemy observation balloons to destroy (0 if not a balloon mission). */
   balloons: number;
+  /** True for two-sided Base Assault (allied + enemy fighters, bombers, and destructible bases). */
+  baseAssault?: boolean;
 }
 
 export const MODES: readonly GameModeDef[] = [
@@ -48,6 +50,17 @@ export const MODES: readonly GameModeDef[] = [
     defaultEnemies: 2,
     configurableEnemies: false,
     balloons: 3,
+  },
+  {
+    id: 'base-assault',
+    name: 'Base Assault',
+    blurb: 'Two opposing bases defended by AA. Allied and enemy fighters & bombers clash—destroy the enemy base before yours falls.',
+    defaultStart: 'air',
+    hasEnemies: true,
+    defaultEnemies: 2,
+    configurableEnemies: false,
+    balloons: 0,
+    baseAssault: true,
   },
 ];
 

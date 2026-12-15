@@ -26,7 +26,11 @@ export interface MinimapState {
   /** Heading of the mouse aim, or null to hide the aim line. */
   aimHeading: number | null;
   /** Enemy aircraft to show (world metres, heading as above). */
-  contacts?: { x: number; z: number; heading: number }[];
+  contacts?: { x: number; z: number; heading: number; bomber?: boolean }[];
+  /** Allied AI aircraft to show (cyan arrowheads). */
+  allies?: { x: number; z: number; heading: number; bomber?: boolean }[];
+  /** Base Assault opposing bases. */
+  bases?: { x: number; z: number; friendly: boolean; hpRatio: number }[];
   /** Enemy observation balloons to mark on the map (amber diamonds). */
   balloons?: { x: number; z: number }[];
   /** Enemy AA gun pits to mark on the map (small orange dots). */
@@ -244,20 +248,62 @@ export class Minimap {
       ctx.stroke();
     }
 
-    // Enemies: red arrowheads, pinned to the frame edge when out of view.
+    // Base Assault opposing bases: square compound markers with health bar.
+    for (const base of s.bases ?? []) {
+      const m = 10 * u0;
+      const bx = Math.min(px - m, Math.max(m, px / 2 + (base.x - cx) * scale));
+      const by = Math.min(px - m, Math.max(m, px / 2 + (base.z - cz) * scale));
+      ctx.setTransform(1, 0, 0, 1, bx, by);
+      const sz = 6.5 * u0;
+      ctx.fillStyle = base.friendly ? '#48b8ff' : '#ff4d42';
+      ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+      ctx.lineWidth = 1.4 * u0;
+      ctx.fillRect(-sz, -sz, sz * 2, sz * 2);
+      ctx.strokeRect(-sz, -sz, sz * 2, sz * 2);
+      // Mini HP bar under the base icon.
+      const bw = 18 * u0;
+      const bh = 2.6 * u0;
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillRect(-bw / 2, sz + 2 * u0, bw, bh);
+      ctx.fillStyle = base.friendly ? '#6cd4ff' : '#ff6b60';
+      ctx.fillRect(-bw / 2, sz + 2 * u0, bw * Math.max(0, Math.min(1, base.hpRatio)), bh);
+    }
+
+    // Allies: cyan arrowheads (larger for bombers).
+    for (const a of s.allies ?? []) {
+      const m = 8 * u0;
+      const ax = Math.min(px - m, Math.max(m, px / 2 + (a.x - cx) * scale));
+      const ay = Math.min(px - m, Math.max(m, px / 2 + (a.z - cz) * scale));
+      ctx.setTransform(1, 0, 0, 1, ax, ay);
+      ctx.rotate(a.heading);
+      const k = a.bomber ? 1.35 : 1;
+      ctx.fillStyle = '#5cd6ff';
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.lineWidth = 1.2 * u0;
+      ctx.beginPath();
+      ctx.moveTo(0, -6.5 * u0 * k);
+      ctx.lineTo(5 * u0 * k, 5 * u0 * k);
+      ctx.lineTo(-5 * u0 * k, 5 * u0 * k);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Enemies: red arrowheads (larger for bombers), pinned to the frame edge when out of view.
     for (const c of s.contacts ?? []) {
       const m = 8 * u0;
       const ex = Math.min(px - m, Math.max(m, px / 2 + (c.x - cx) * scale));
       const ey = Math.min(px - m, Math.max(m, px / 2 + (c.z - cz) * scale));
       ctx.setTransform(1, 0, 0, 1, ex, ey);
       ctx.rotate(c.heading);
+      const k = c.bomber ? 1.35 : 1;
       ctx.fillStyle = '#ff5a4a';
       ctx.strokeStyle = 'rgba(0,0,0,0.85)';
       ctx.lineWidth = 1.2 * u0;
       ctx.beginPath();
-      ctx.moveTo(0, -6.5 * u0);
-      ctx.lineTo(5 * u0, 5 * u0);
-      ctx.lineTo(-5 * u0, 5 * u0);
+      ctx.moveTo(0, -6.5 * u0 * k);
+      ctx.lineTo(5 * u0 * k, 5 * u0 * k);
+      ctx.lineTo(-5 * u0 * k, 5 * u0 * k);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();

@@ -116,6 +116,27 @@ export class World implements GroundProvider {
     ];
   }
 
+  /** Opposing friendly & enemy base sites for Base Assault mode on this map. */
+  baseSites(): { friendly: { x: number; z: number; name: string }; enemy: { x: number; z: number; name: string } } {
+    if (this.map.terrain === 'somme') {
+      return {
+        friendly: { x: -3200, z: 1100, name: 'Allied Base' },
+        enemy: { x: 3000, z: -600, name: 'German Base' },
+      };
+    }
+    if (this.map.terrain === 'flat') {
+      return {
+        friendly: { x: 0, z: 3000, name: 'Allied Base' },
+        enemy: { x: 0, z: -3000, name: 'Enemy Base' },
+      };
+    }
+    // Island: dry opposing sectors across the island (~4.6 km apart).
+    return {
+      friendly: { x: -1900, z: 1800, name: 'Allied Base' },
+      enemy: { x: 1800, z: -1500, name: 'Enemy Base' },
+    };
+  }
+
   /** Keep the sky centred on the camera and the shadow box on the player. */
   update(cameraPosition: Vector3, focus: Vector3): void {
     this.sky.mesh.position.copy(cameraPosition);
