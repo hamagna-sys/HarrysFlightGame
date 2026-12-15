@@ -121,12 +121,41 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
   const exhausts = find(PART_PATTERNS.exhaust);
 
   const hitZones = new Map<HitZone, Object3D>();
+  const engineHitEntries: { idx: number; node: Object3D }[] = [];
   for (const node of find(PART_PATTERNS.hit)) {
+    const engineMatch = PART_PATTERNS.hitEngine.exec(node.name);
+    if (engineMatch) {
+      engineHitEntries.push({ idx: Number(engineMatch[1]), node });
+      node.visible = false;
+      continue;
+    }
     const zone = PART_PATTERNS.hit.exec(node.name)![1] as HitZone;
     if ((HIT_ZONES as readonly string[]).includes(zone)) hitZones.set(zone, node);
     else warnings.push(`Unknown hit zone "${node.name}". Known zones: ${HIT_ZONES.join(', ')}.`);
   }
+  engineHitEntries.sort((a, b) => a.idx - b.idx);
+  const engineHitZones = engineHitEntries.map((e) => e.node);
+  if (engineHitZones.length > 0 && !hitZones.has('engine')) {
+    hitZones.set('engine', engineHitZones[0]);
+  }
   for (const node of hitZones.values()) node.visible = false;
+
+  const DEG = Math.PI / 180;
+  const gunners = find(PART_PATTERNS.gunner)
+    .map((node) => ({ idx: Number(PART_PATTERNS.gunner.exec(node.name)![1]), node }))
+    .sort((a, b) => a.idx - b.idx)
+    .map(({ idx, node }) => {
+      const ud = node.userData ?? {};
+      const facing: 'front' | 'rear' = ud.facing === 'front' ? 'front' : 'rear';
+      return {
+        node,
+        label: typeof ud.label === 'string' && ud.label.trim() ? ud.label.trim() : `Gunner ${idx}`,
+        facing,
+        yawHalfArc: (typeof ud.yawHalfArc === 'number' ? ud.yawHalfArc : 80) * DEG,
+        pitchMin: (typeof ud.pitchMin === 'number' ? ud.pitchMin : -20) * DEG,
+        pitchMax: (typeof ud.pitchMax === 'number' ? ud.pitchMax : 75) * DEG,
+      };
+    });
 
   // --- Size & orientation sanity checks ---
   const box = boxOfVisible(exterior);
@@ -197,7 +226,23 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
   root.updateMatrixWorld(true);
 
   return {
-    model: { root, exterior, cockpit, eye, hiddenInCockpit, propellers, surfaces, gear, muzzles, exhausts, hitZones, size, triangles },
+    model: {
+      root,
+      exterior,
+      cockpit,
+      eye,
+      hiddenInCockpit,
+      propellers,
+      surfaces,
+      gear,
+      muzzles,
+      exhausts,
+      hitZones,
+      engineHitZones,
+      gunners,
+      size,
+      triangles,
+    },
     report: { errors, warnings },
   };
 }

@@ -13,6 +13,7 @@ import { type MapDef, MAPS } from '../world/maps';
 import { formatTime, type GameModeDef, loadBestTime, MODES, saveBestTime, type StartMode } from '../world/modes';
 import { World } from '../world/World';
 import { Battle } from '../combat/Battle';
+import { predictBombImpact } from '../combat/Bombs';
 import { Combatant } from '../combat/Combatant';
 import { leadDirection } from '../combat/aiming';
 import type { CombatHud, TargetMarker } from '../ui/HUD';
@@ -30,6 +31,8 @@ const _tmp = new Vector3();
 const _level = new Quaternion();
 const _yAxis = new Vector3(0, 1, 0);
 const _lead = new Vector3();
+const _bombImpact = new Vector3();
+const _gunnerAim = new Vector3();
 /** Show the aim-ahead marker inside this range (m). */
 const LEAD_RANGE = 800;
 
@@ -76,6 +79,8 @@ export class Game {
 
   private readonly throttle: ThrottleLever;
   private airbrakeOn = false;
+  /** Active player-controlled gunner seat index (-1 = pilot). */
+  private gunnerSeat = -1;
   private units: UnitSystem = 'imperial';
   private crashed = false;
   private accumulator = 0;
@@ -229,6 +234,10 @@ export class Game {
     }
     this.player.savePrevious();
     this.airbrakeOn = false;
+    this.gunnerSeat = -1;
+    if (this.rig.mode === 'gunner') {
+      this.player.animator.setView(this.rig.toggleMode());
+    }
     this.instructor.reset();
     // Aim level along the heading (on the ground, not up at the sky the nose is pointing at).
     this.rig.resetAim(_level.setFromAxisAngle(_yAxis, -heading));
@@ -260,7 +269,19 @@ export class Game {
     this.overlay.classList.toggle('hidden', this.running);
 
     if (input.wasPressed('toggleView')) {
+      this.gunnerSeat = -1;
       this.player.animator.setView(this.rig.toggleMode());
+    }
+    if (input.wasPressed('toggleGunner') && this.fighter.gunners && this.fighter.gunners.stations.length > 0) {
+      const count = this.fighter.gunners.stations.length;
+      this.gunnerSeat = this.gunnerSeat + 1 >= count ? -1 : this.gunnerSeat + 1;
+      if (this.gunnerSeat >= 0) {
+        const station = this.fighter.gunners.stations[this.gunnerSeat];
+        this.rig.enterGunner(station.facing);
+        this.player.animator.setView('gunner');
+      } else {
+        this.player.animator.setView(this.rig.toggleMode());
+      }
     }
     if (input.wasPressed('respawn')) this.respawn();
     if (input.wasPressed('toggleHelp')) document.body.classList.toggle('show-help');
@@ -268,6 +289,9 @@ export class Game {
     if (input.wasPressed('toggleMap')) this.minimap.toggleFullMap();
     if (input.wasPressed('toggleUnits')) this.setUnits(this.units === 'imperial' ? 'metric' : 'imperial');
     if (input.wasPressed('airbrake') && this.player.spec.airbrake) this.airbrakeOn = !this.airbrakeOn;
+    if (input.wasPressed('dropBomb') && this.running && !this.crashed) {
+      this.fighter.dropBomb(this.battle.bombs);
+    }
 
     const freeLook = input.isDown('freeLook') || input.rightMouse;
     if (this.running && !this.crashed) {
@@ -287,14 +311,20 @@ export class Game {
     }
 
     const player = this.player;
-    player.syncVisual(this.running && !this.crashed ? dt : 0, this.accumulator / PHYSICS_DT);
+    player.syncVisual(
+      this.running && !this.crashed ? dt : 0,
+      this.accumulator / PHYSICS_DT,
+      this.fighter.damage.enginePowers(),
+    );
     this.battle.update(dt, this.accumulator / PHYSICS_DT, this.running, this.camera.position);
     const wreckPos = this.crashed ? this.battle.playerWreckPosition() : null;
-    if (this.crashed && this.rig.mode === 'cockpit') {
+    if (this.crashed && this.rig.mode !== 'chase') {
+      this.gunnerSeat = -1;
       this.player.animator.setView(this.rig.toggleMode());
     }
     const camTarget = wreckPos ?? player.renderPosition;
-    this.rig.update(dt, freeLook, camTarget, player.renderOrientation, player.model.eye);
+    const gunnerStation = this.gunnerSeat >= 0 ? this.fighter.gunners?.stations[this.gunnerSeat] : undefined;
+    this.rig.update(dt, freeLook, camTarget, player.renderOrientation, player.model.eye, gunnerStation?.localPos);
     this.world.update(this.camera.position, camTarget);
     this.rig.shake = this.running && !this.crashed ? player.fm.buffet : 0;
     if (this.running) {
@@ -315,7 +345,13 @@ export class Game {
     const { fm, controls } = this.player;
     const input = this.input;
 
-    this.rig.aimDirection(_aim);
+    if (this.gunnerSeat >= 0) {
+      // Autopilot holds level flight along the aircraft's current heading while you man a gunner seat.
+      const h = fm.heading();
+      _aim.set(Math.sin(h), 0, -Math.cos(h));
+    } else {
+      this.rig.aimDirection(_aim);
+    }
     this.instructor.update(fm, this.woundedAim(_aim, dt), controls, dt);
 
     // Keyboard overrides replace the instructor on their axis.
@@ -343,7 +379,13 @@ export class Game {
     this.player.savePrevious();
     fm.step(dt, controls);
     this.battle.fly(dt);
-    this.battle.fight(dt, input.leftMouse || input.isDown('fire'));
+    if (this.gunnerSeat >= 0) this.rig.gunnerDirection(fm.orientation, _gunnerAim);
+    this.battle.fight(
+      dt,
+      input.leftMouse || input.isDown('fire'),
+      this.gunnerSeat,
+      this.gunnerSeat >= 0 ? _gunnerAim : undefined,
+    );
 
     if (fm.crashReason) this.crashed = true;
   }
@@ -353,6 +395,34 @@ export class Game {
     const ground = this.world.groundHeight(fm.position.x, fm.position.z);
     const agl = fm.position.y - ground;
     const sink = -fm.velocity.y;
+
+    let bombSight: (ScreenPoint & { onTarget: boolean }) | null = null;
+    const bombSpec = fm.spec.bombs;
+    if (bombSpec && this.fighter.bombsRemaining > 0 && !fm.onGround && !this.crashed && this.gunnerSeat < 0) {
+      const impact = predictBombImpact(this.player.renderPosition, fm.velocity, this.world, _bombImpact);
+      if (impact) {
+        const proj = this.project(impact);
+        if (proj.visible) {
+          const r = bombSpec.blastRadius;
+          const onTarget =
+            this.battle.groundTargets.livingAAGuns.some((g) => g.position.distanceTo(impact) <= r) ||
+            this.battle.groundTargets.livingBalloons.some((b) => b.basePosition.distanceTo(impact) <= r);
+          bombSight = { ...proj, onTarget };
+        }
+      }
+    }
+
+    let gunner: { label: string; inArc: boolean } | null = null;
+    if (this.gunnerSeat >= 0 && this.fighter.gunners) {
+      const station = this.fighter.gunners.stations[this.gunnerSeat];
+      if (station) {
+        this.rig.gunnerDirection(this.player.renderOrientation, _gunnerAim);
+        gunner = {
+          label: station.label,
+          inArc: this.fighter.gunners.isWorldDirInArc(this.gunnerSeat, _gunnerAim, this.fighter),
+        };
+      }
+    }
 
     this.rig.aimDirection(_aim);
     this.hud.update({
@@ -365,6 +435,9 @@ export class Game {
         ? { charge: fm.wepCharge, active: fm.wepActive, locked: fm.wepLocked, requested: this.throttle.wep }
         : null,
       airbrake: fm.spec.airbrake ? fm.airbrakeDeploy : null,
+      bombs: bombSpec ? { remaining: this.fighter.bombsRemaining, total: bombSpec.count } : null,
+      bombSight,
+      gunner,
       gLoad: fm.gLoad,
       aoaDeg: (fm.alpha * 180) / Math.PI,
       stallWarning: !fm.onGround && Math.abs(fm.alpha) > fm.stallAngle * 0.92,
@@ -414,7 +487,9 @@ export class Game {
     for (const h of this.fighter.damage.health.values()) {
       if (h < 0.99) needsService = true;
     }
-    if (this.fighter.guns && this.fighter.guns.ammo < this.fighter.guns.spec.ammo) needsService = true;
+    if (this.fighter.guns && this.fighter.guns.ammo < this.fighter.guns.maxAmmo) needsService = true;
+    if (this.fighter.gunners && this.fighter.gunners.ammo < this.fighter.gunners.maxAmmo) needsService = true;
+    if (this.player.spec.bombs && this.fighter.bombsRemaining < this.player.spec.bombs.count) needsService = true;
     if (!needsService) return;
 
     this.fighter.repair();

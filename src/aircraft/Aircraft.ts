@@ -36,7 +36,7 @@ export class Aircraft {
    * Place the 3D model and animate its moving parts.
    * @param blend 0..1: how far we are between the previous and the latest physics step.
    */
-  syncVisual(dt: number, blend = 1): void {
+  syncVisual(dt: number, blend = 1, enginePower?: readonly number[]): void {
     this.renderPosition.lerpVectors(this.prevPosition, this.fm.position, blend);
     this.renderOrientation.slerpQuaternions(this.prevOrientation, this.fm.orientation, blend);
     this.model.root.position.copy(this.renderPosition);
@@ -44,6 +44,7 @@ export class Aircraft {
     this.animator.animate(dt, {
       controls: this.controls,
       throttle: this.fm.throttle,
+      enginePower,
       airbrake: this.fm.airbrakeDeploy,
     });
   }

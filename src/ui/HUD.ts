@@ -75,6 +75,12 @@ export interface HudState {
   nose: ScreenPoint;
   /** Shot down: show it, whatever is still falling. */
   shotDown: boolean;
+  /** Remaining / total bombs, or null if aircraft carries no bombs. */
+  bombs?: { remaining: number; total: number } | null;
+  /** Predicted ground impact point for the next bomb (arcade bomb sight). */
+  bombSight?: (ScreenPoint & { onTarget: boolean }) | null;
+  /** Active defensive gunner seat info when player is manning a turret. */
+  gunner?: { label: string; inArc: boolean } | null;
   combat: CombatHud | null;
 }
 
@@ -82,6 +88,8 @@ export interface HudState {
 export class HUD {
   private readonly aim: HTMLElement;
   private readonly nose: HTMLElement;
+  private readonly bombSight: HTMLElement;
+  private readonly gunnerReticle: HTMLElement;
   private readonly speed: HTMLElement;
   private readonly speedRow: HTMLElement;
   private readonly alt: HTMLElement;
@@ -110,6 +118,8 @@ export class HUD {
   private readonly message: HTMLElement;
   private readonly ammoRow: HTMLElement;
   private readonly ammo: HTMLElement;
+  private readonly bombsRow: HTMLElement;
+  private readonly bombs: HTMLElement;
   private readonly killsRow: HTMLElement;
   private readonly kills: HTMLElement;
   private readonly objRow: HTMLElement;
@@ -125,6 +135,8 @@ export class HUD {
     root.innerHTML = `
       <div class="hud-hurt" data-k="hurt"></div>
       <div class="hud-lead" data-k="lead"></div>
+      <div class="hud-bombsight" data-k="bombSight"></div>
+      <div class="hud-gunner" data-k="gunnerReticle"><span class="hud-gunner-tag" data-k="gunnerTag"></span></div>
       <div class="hud-aim"><div class="hud-hitmarker" data-k="hitMarker"></div></div>
       <div class="hud-nose"></div>
       <div class="hud-panel hud-left">
@@ -137,6 +149,7 @@ export class HUD {
         </div>
         <div data-k="brkRow"><span class="label">BRK</span><span data-k="brk">IN</span></div>
         <div data-k="ammoRow"><span class="label">AMMO</span><span data-k="ammo">0</span></div>
+        <div data-k="bombsRow"><span class="label">BOMBS</span><span data-k="bombs">0</span></div>
       </div>
       <div class="hud-panel hud-right">
         <div><span class="label">G</span><span data-k="g">1.0</span></div>
@@ -155,6 +168,8 @@ export class HUD {
     const q = (k: string) => root.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
     this.aim = root.querySelector('.hud-aim')!;
     this.nose = root.querySelector('.hud-nose')!;
+    this.bombSight = q('bombSight');
+    this.gunnerReticle = q('gunnerReticle');
     this.speed = q('speed');
     this.speedRow = q('speedRow');
     this.alt = q('alt');
@@ -181,6 +196,8 @@ export class HUD {
     this.message = q('message');
     this.ammoRow = q('ammoRow');
     this.ammo = q('ammo');
+    this.bombsRow = q('bombsRow');
+    this.bombs = q('bombs');
     this.killsRow = q('killsRow');
     this.kills = q('kills');
     this.objRow = q('objRow');
@@ -198,8 +215,18 @@ export class HUD {
   }
 
   update(s: HudState): void {
-    place(this.aim, s.aim);
-    place(this.nose, s.nose);
+    const inGunner = !!s.gunner;
+    place(this.aim, inGunner ? { x: 0, y: 0, visible: false } : s.aim);
+    place(this.nose, inGunner ? { x: 0, y: 0, visible: false } : s.nose);
+    place(this.bombSight, s.bombSight ?? { x: 0, y: 0, visible: false });
+    this.bombSight.classList.toggle('on-target', !!s.bombSight?.onTarget);
+    this.gunnerReticle.style.display = inGunner ? 'block' : 'none';
+    if (s.gunner) {
+      this.gunnerReticle.classList.toggle('out-of-arc', !s.gunner.inArc);
+      this.gunnerReticle.querySelector<HTMLElement>('[data-k="gunnerTag"]')!.textContent = s.gunner.inArc
+        ? `${s.gunner.label.toUpperCase()} · AUTOPILOT`
+        : `${s.gunner.label.toUpperCase()} · OUT OF ARC`;
+    }
     this.speed.textContent = Math.round(s.speedKmh * this.units.speedFromKmh).toString();
     const o = s.overspeed;
     this.speedRow.classList.toggle('speed-warn', !!o && o.ratio >= o.warnAt && o.ratio < 1);
@@ -225,9 +252,14 @@ export class HUD {
       this.brk.textContent = s.airbrake > 0.98 ? 'OUT' : s.airbrake > 0.02 ? 'MOVING' : 'IN';
       this.brkRow.classList.toggle('brk-out', s.airbrake > 0.02);
     }
+    this.bombsRow.style.display = s.bombs ? 'block' : 'none';
+    if (s.bombs) {
+      this.bombs.textContent = s.bombs.remaining > 0 ? `${s.bombs.remaining} / ${s.bombs.total}` : 'EMPTY';
+      this.bombsRow.classList.toggle('ammo-low', s.bombs.remaining === 0);
+    }
     this.g.textContent = s.gLoad.toFixed(1);
     this.aoa.textContent = s.aoaDeg.toFixed(0);
-    this.view.textContent = s.view.toUpperCase();
+    this.view.textContent = s.gunner ? s.gunner.label.toUpperCase() : s.view.toUpperCase();
 
     const warnings: string[] = [];
     if (s.pullUp) warnings.push('PULL UP');

@@ -18,10 +18,21 @@ export type DestroyCause = 'engine' | 'pilot' | 'fire' | 'wing' | 'tail' | 'airf
 /** Below this health a part starts to matter (smoke, leaks, wounds). */
 const HURT = 0.75;
 
+export interface EngineState {
+  /** Remaining health 0..1. */
+  health: number;
+  /** Independent engine fire (burns down this engine's health over time). */
+  onFire: boolean;
+  /** Lateral side in aircraft frame: -1 = left (-X), +1 = right (+X), 0 = centre. */
+  side: number;
+}
+
 /**
  * Arcade damage. Each zone has hit points and gets gradually worse as it is shot up:
  *
- *   engine    less power, then misfires; at zero it stops (you glide). Hits can jam a gun.
+ *   engine    less power, then misfires; at zero it stops (you glide). Multi-engine aircraft
+ *             track each engine independently so one can smoke, burn, or fail while pulling
+ *             the nose toward the dead side (asymmetric thrust). Hits can jam a gun.
  *   wings     less lift on that side (the aircraft pulls towards it), weaker ailerons,
  *             earlier stall, more drag. At zero the wing folds.
  *   tail      weaker elevator and rudder; the elevator can jam. At zero: out of control.
@@ -32,6 +43,8 @@ const HURT = 0.75;
 export class DamageModel {
   /** Remaining health of each zone, 0..1. */
   readonly health = new Map<HitZone, number>();
+  /** Per-engine state (length 1 for single-engine planes, 2+ for multi-engine bombers). */
+  readonly engines: EngineState[] = [];
   destroyed = false;
   cause: DestroyCause | null = null;
   onFire = false;
@@ -39,12 +52,18 @@ export class DamageModel {
   /** Seconds since the aircraft was destroyed. */
   destroyedTime = 0;
 
-  constructor() {
+  constructor(engineSides: readonly number[] = [0]) {
+    const sides = engineSides.length > 0 ? engineSides : [0];
+    for (const side of sides) this.engines.push({ health: 1, onFire: false, side });
     this.reset();
   }
 
   reset(): void {
     for (const z of HIT_ZONES) this.health.set(z, 1);
+    for (const eng of this.engines) {
+      eng.health = 1;
+      eng.onFire = false;
+    }
     this.destroyed = false;
     this.cause = null;
     this.onFire = false;
@@ -60,6 +79,17 @@ export class DamageModel {
     return this.zone('engine');
   }
 
+  /** Effective power factor (0..1) of a single engine. */
+  enginePower(index: number): number {
+    const e = this.engines[index]?.health ?? this.engine;
+    return e <= 0 ? 0 : 0.35 + 0.65 * e;
+  }
+
+  /** Effective power factors for every engine (used by ModelAnimator to stop dead propellers). */
+  enginePowers(): number[] {
+    return this.engines.map((_, i) => this.enginePower(i));
+  }
+
   /** 0 = fine, 1 = as badly wounded as you can be and still fly. */
   get pilotWound(): number {
     return Math.max(0, (HURT - this.zone('pilot')) / HURT);
@@ -72,22 +102,43 @@ export class DamageModel {
   /**
    * Apply one hit. `rng` (0..1) decides the luck of it: fires, jams.
    * `guns` is the aircraft's guns, which engine hits can jam.
+   * `engineIndex` targets a specific engine on multi-engine aircraft (defaults to 0).
    */
-  hit(zone: HitZone, damage: number, fm: FlightModel, rng: () => number, guns?: GunBattery | null): void {
+  hit(
+    zone: HitZone,
+    damage: number,
+    fm: FlightModel,
+    rng: () => number,
+    guns?: GunBattery | null,
+    engineIndex = 0,
+  ): void {
+    if (zone === 'engine') {
+      const idx = Math.max(0, Math.min(this.engines.length - 1, engineIndex));
+      const eng = this.engines[idx];
+      let after = eng.health - damage / ZONE_HP.engine;
+      if (after < 1e-6) after = 0;
+      eng.health = after;
+      // Multi-engine nacelles can catch fire independently without instantly killing the whole airframe.
+      if (this.engines.length > 1 && after > 0 && after < 0.55 && rng() < 0.18 * (1 - after)) {
+        eng.onFire = true;
+      }
+      if (guns && rng() < 0.08) guns.jamOne();
+      this.syncAggregateEngine();
+      this.applyTo(fm);
+      return;
+    }
+
     const before = this.zone(zone);
     let after = before - damage / ZONE_HP[zone];
     if (after < 1e-6) after = 0; // 7 x 1/7 must reach exactly zero
     this.health.set(zone, after);
 
-    if (zone === 'engine' && guns && rng() < 0.08) guns.jamOne();
     if (zone === 'fuel' && after < HURT && rng() < 0.3 * (1 - after)) this.ignite();
     if (zone === 'tail' && after < 0.4 && rng() < 0.15) this.elevatorJammed = true;
     this.applyTo(fm);
 
     if (after > 0 || before <= 0) return;
     switch (zone) {
-      case 'engine':
-        break; // glide home (or not)
       case 'pilot':
         this.destroy('pilot');
         break;
@@ -111,10 +162,27 @@ export class DamageModel {
     }
   }
 
+  private syncAggregateEngine(): void {
+    const avg = this.engines.reduce((sum, e) => sum + e.health, 0) / this.engines.length;
+    this.health.set('engine', avg < 1e-6 ? 0 : avg);
+  }
+
   /** Push the current damage into the flight model. */
   applyTo(fm: FlightModel): void {
-    const e = this.engine;
-    fm.powerFactor = e <= 0 ? 0 : 0.35 + 0.65 * e;
+    const n = this.engines.length;
+    let powerSum = 0;
+    let asymSum = 0;
+    let maxRough = 0;
+    for (let i = 0; i < n; i++) {
+      const p = this.enginePower(i);
+      const h = this.engines[i].health;
+      powerSum += p;
+      asymSum += this.engines[i].side * p;
+      if (h > 0 && h < HURT) {
+        maxRough = Math.max(maxRough, 0.6 * (1 - h / HURT));
+      }
+    }
+    fm.powerFactor = powerSum / n;
 
     const wl = this.zone('wing_L');
     const wr = this.zone('wing_R');
@@ -128,11 +196,24 @@ export class DamageModel {
     d.pitchAuthority = (0.45 + 0.55 * tail) * (this.elevatorJammed ? 0.35 : 1);
     d.yawAuthority = 0.4 + 0.6 * tail;
     d.extraDrag = 0.008 * (2 - wl - wr) + 0.005 * (1 - tail) + 0.014 * (1 - body);
-    d.engineRough = e > 0 && e < HURT ? 0.6 * (1 - e / HURT) : 0;
+    d.engineRough = maxRough;
+    // On a twin (sides -1, +1), losing the left engine gives asymSum = +1 -> asymmetricThrust = +1 (nose pulls left).
+    d.asymmetricThrust = n > 1 ? asymSum / (n * 0.5) : 0;
   }
 
-  update(dt: number): void {
+  update(dt: number, fm?: FlightModel): void {
     if (this.destroyed) this.destroyedTime += dt;
+    let burned = false;
+    for (const eng of this.engines) {
+      if (eng.onFire && eng.health > 0) {
+        eng.health = Math.max(0, eng.health - dt * 0.06);
+        burned = true;
+      }
+    }
+    if (burned) {
+      this.syncAggregateEngine();
+      if (fm) this.applyTo(fm);
+    }
   }
 
   /** Damaged zones worth showing to the player, worst first. */
@@ -144,8 +225,17 @@ export class DamageModel {
   statusLines(guns?: GunBattery | null): string[] {
     const out: string[] = [];
     if (this.onFire) out.push('ON FIRE');
-    if (this.engine <= 0) out.push('ENGINE DEAD');
-    else if (this.engine < HURT) out.push('ENGINE ROUGH');
+    if (this.engines.length > 1) {
+      this.engines.forEach((eng, i) => {
+        const tag = eng.side < 0 ? `ENG ${i + 1} (L)` : eng.side > 0 ? `ENG ${i + 1} (R)` : `ENG ${i + 1}`;
+        if (eng.onFire) out.push(`${tag} FIRE`);
+        if (eng.health <= 0) out.push(`${tag} DEAD`);
+        else if (eng.health < HURT) out.push(`${tag} ROUGH`);
+      });
+    } else {
+      if (this.engine <= 0) out.push('ENGINE DEAD');
+      else if (this.engine < HURT) out.push('ENGINE ROUGH');
+    }
     if (this.elevatorJammed) out.push('ELEVATOR JAMMED');
     if (this.pilotWound > 0) out.push('PILOT WOUNDED');
     if (this.fuelLeak) out.push('FUEL LEAK');

@@ -73,6 +73,7 @@ export const handleyPageO400: AircraftSpec = {
 
   cruiseSpeed: 38, // ~137 km/h
   guns: { rpm: 550, muzzleVelocity: 745, ammo: 388, damage: 10, dispersion: 0.003 },
+  bombs: { count: 16, massKg: 50, blastRadius: 42, blastDamage: 160, releaseCooldown: 0.4 },
 
   maxPitchRate: 0.90,
   maxRollRate: 0.80,

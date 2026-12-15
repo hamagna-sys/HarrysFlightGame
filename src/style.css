@@ -74,6 +74,96 @@ body {
   width: 2px;
 }
 
+.hud-bombsight {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 38px;
+  height: 38px;
+  border: 2px dashed rgba(255, 208, 96, 0.85);
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+}
+.hud-bombsight::before,
+.hud-bombsight::after {
+  content: '';
+  position: absolute;
+  background: rgba(255, 208, 96, 0.9);
+}
+.hud-bombsight::before {
+  left: 5px;
+  right: 5px;
+  top: 16px;
+  height: 2px;
+}
+.hud-bombsight::after {
+  top: 5px;
+  bottom: 5px;
+  left: 16px;
+  width: 2px;
+}
+.hud-bombsight.on-target {
+  border-color: #ff5a4f;
+  box-shadow: 0 0 12px rgba(255, 90, 79, 0.75);
+}
+.hud-bombsight.on-target::before,
+.hud-bombsight.on-target::after {
+  background: #ff5a4f;
+}
+
+.hud-gunner {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(200, 255, 208, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+}
+.hud-gunner::before,
+.hud-gunner::after {
+  content: '';
+  position: absolute;
+  background: rgba(200, 255, 208, 0.9);
+}
+.hud-gunner::before {
+  left: 10px;
+  right: 10px;
+  top: 20px;
+  height: 2px;
+}
+.hud-gunner::after {
+  top: 10px;
+  bottom: 10px;
+  left: 20px;
+  width: 2px;
+}
+.hud-gunner.out-of-arc {
+  border-color: rgba(255, 90, 79, 0.8);
+  opacity: 0.65;
+}
+.hud-gunner.out-of-arc::before,
+.hud-gunner.out-of-arc::after {
+  background: rgba(255, 90, 79, 0.8);
+}
+.hud-gunner-tag {
+  position: absolute;
+  left: 50%;
+  top: 54px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--hud);
+}
+.hud-gunner.out-of-arc .hud-gunner-tag {
+  color: var(--danger);
+}
+
 .hud-panel {
   position: absolute;
   bottom: 28px;

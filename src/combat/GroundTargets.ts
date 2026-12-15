@@ -283,6 +283,58 @@ export class GroundTargetSystem {
     return null;
   }
 
+  /** Apply bomb blast splash damage to all living AA guns and balloons within radius. */
+  applyBlast(
+    center: Vector3,
+    radius: number,
+    maxDamage: number,
+    effects: Effects,
+  ): { hits: number; aaDestroyed: number; balloonsDestroyed: number } {
+    let hits = 0;
+    let aaDestroyed = 0;
+    let balloonsDestroyed = 0;
+    if (radius <= 0 || maxDamage <= 0) return { hits, aaDestroyed, balloonsDestroyed };
+
+    for (const g of this.aaGuns) {
+      if (g.destroyed) continue;
+      const dist = g.position.distanceTo(center);
+      if (dist > radius) continue;
+      const dmg = maxDamage * (1 - dist / radius);
+      g.hp -= dmg;
+      hits++;
+      if (g.hp <= 0) {
+        g.destroyed = true;
+        g.smokeTimer = 28;
+        g.barrel.visible = false;
+        effects.explode(g.position);
+        aaDestroyed++;
+      } else {
+        effects.emit('dust', g.position);
+      }
+    }
+
+    for (const b of this.balloons) {
+      if (b.destroyed) continue;
+      const dist = Math.min(b.position.distanceTo(center), b.basePosition.distanceTo(center));
+      if (dist > radius) continue;
+      const dmg = maxDamage * (1 - dist / radius);
+      b.hp -= dmg;
+      hits++;
+      if (b.hp <= 0) {
+        b.destroyed = true;
+        b.burnTimer = 4.2;
+        b.cable.visible = false;
+        effects.explode(b.position);
+        for (let k = 0; k < 14; k++) effects.emit('fire', b.position);
+        balloonsDestroyed++;
+      } else {
+        effects.emit('smoke', b.position);
+      }
+    }
+
+    return { hits, aaDestroyed, balloonsDestroyed };
+  }
+
   /** Step burning balloons, AA gun tracking/firing, and flak shrapnel hits on the player. */
   step(
     dt: number,

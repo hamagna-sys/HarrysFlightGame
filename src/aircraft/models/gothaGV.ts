@@ -955,13 +955,29 @@ export function createGothaGV(): THREE.Group {
     root.add(box);
   };
 
-  addHitbox('hit_engine', 5.8, 1.2, 3.0, 0, 0.25, 0.35);
+  addHitbox('hit_engine_1', 1.4, 1.2, 3.0, -nacelleX, 0.25, 0.35);
+  addHitbox('hit_engine_2', 1.4, 1.2, 3.0, nacelleX, 0.25, 0.35);
   addHitbox('hit_pilot', 1.1, 1.1, 1.6, 0, 0.25, -2.0);
   addHitbox('hit_fuel', 1.1, 1.1, 2.2, 0, 0.12, 0.45);
   addHitbox('hit_wing_L', 11.2, 2.7, 3.0, -6.2, 0.75, 0.85);
   addHitbox('hit_wing_R', 11.2, 2.7, 3.0, 6.2, 0.75, 0.85);
   addHitbox('hit_tail', 5.4, 2.2, 2.8, 0, 0.85, 6.95);
   addHitbox('hit_fuselage', 1.2, 1.3, 11.5, 0, 0.12, 1.5);
+
+  // =========================================================================
+  // DEFENSIVE GUNNER MOUNTS
+  // =========================================================================
+  const gunner1 = new THREE.Object3D();
+  gunner1.name = 'gunner_1';
+  gunner1.position.set(0, 0.95, -3.55);
+  gunner1.userData = { label: 'Nose Gunner', facing: 'front', yawHalfArc: 85, pitchMin: -35, pitchMax: 70 };
+  root.add(gunner1);
+
+  const gunner2 = new THREE.Object3D();
+  gunner2.name = 'gunner_2';
+  gunner2.position.set(0, 1.05, 2.55);
+  gunner2.userData = { label: 'Dorsal Gunner', facing: 'rear', yawHalfArc: 110, pitchMin: -25, pitchMax: 80 };
+  root.add(gunner2);
 
   return root;
 }

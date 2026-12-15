@@ -10,6 +10,8 @@ export interface AnimationState {
   controls: ControlInputs;
   /** Engine throttle 0..1. */
   throttle: number;
+  /** Optional per-engine power multiplier (0..1) so dead propellers stop spinning independently. */
+  enginePower?: readonly number[];
   /** Flap setting 0..1. */
   flaps?: number;
   /** Landing gear down? */
@@ -37,15 +39,19 @@ export class ModelAnimator {
     this.setView('chase');
   }
 
-  setView(mode: 'chase' | 'cockpit'): void {
+  setView(mode: 'chase' | 'cockpit' | 'gunner'): void {
     const inCockpit = mode === 'cockpit';
     if (this.model.cockpit) this.model.cockpit.visible = inCockpit;
     for (const node of this.model.hiddenInCockpit) node.visible = !inCockpit;
   }
 
   animate(dt: number, state: AnimationState): void {
-    const spinRate = 20 + state.throttle * 45;
-    for (const p of this.model.propellers) {
+    const baseSpinRate = 20 + state.throttle * 45;
+    for (let i = 0; i < this.model.propellers.length; i++) {
+      const p = this.model.propellers[i];
+      const power = state.enginePower ? (state.enginePower[i] ?? 1) : 1;
+      // Dead engine windmills very slowly; healthy engine spins at full rate.
+      const spinRate = power <= 0 ? 1.5 : baseSpinRate * (0.25 + 0.75 * power);
       // Looking forward from the cockpit (down -Z), a negative Z rotation is clockwise.
       const spin = p.spin || this.defaultSpin;
       p.node.rotation.z -= spin * spinRate * dt;

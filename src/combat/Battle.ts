@@ -2,6 +2,7 @@ import { type Scene, Vector3 } from 'three';
 import type { AircraftSpec } from '../aircraft/types';
 import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import type { GroundProvider } from '../flight/FlightModel';
+import { BombSystem } from './Bombs';
 import { BulletSystem } from './Bullets';
 import { Combatant } from './Combatant';
 import { DebrisSystem } from './Debris';
@@ -39,9 +40,10 @@ const _p = new Vector3();
 const _fwd = new Vector3();
 const _drift = new Vector3();
 
-/** The fight: the player, the enemies, ground targets, every round in the air, debris and smoke. */
+/** The fight: the player, the enemies, ground targets, bombs, gunners, rounds, debris and smoke. */
 export class Battle {
   readonly bullets = new BulletSystem();
+  readonly bombs = new BombSystem();
   readonly effects = new Effects();
   readonly debris = new DebrisSystem();
   readonly groundTargets: GroundTargetSystem;
@@ -62,7 +64,7 @@ export class Battle {
     private readonly balloonSites: readonly BalloonSite[] = [],
   ) {
     this.groundTargets = new GroundTargetSystem(ground);
-    scene.add(this.bullets.mesh, this.effects.mesh, this.debris.group, this.groundTargets.group);
+    scene.add(this.bullets.mesh, this.bombs.mesh, this.effects.mesh, this.debris.group, this.groundTargets.group);
   }
 
   /** Living enemies, for markers and the minimap. */
@@ -82,6 +84,7 @@ export class Battle {
     for (const e of this.enemies) this.scene.remove(e.combatant.aircraft.model.root);
     this.enemies.length = 0;
     this.bullets.clear();
+    this.bombs.clear();
     this.effects.clear();
     this.debris.clear();
     if (this.balloonSites.length > 0) this.groundTargets.spawnBalloonSites(this.balloonSites);
@@ -129,14 +132,29 @@ export class Battle {
     }
   }
 
-  /** After the physics step: guns fire, rounds fly, hits land. */
-  fight(dt: number, playerTrigger: boolean): void {
+  /** After the physics step: guns fire, gunners engage, bombs fall, hits land. */
+  fight(
+    dt: number,
+    playerTrigger: boolean,
+    playerGunnerSeat = -1,
+    playerGunnerAim?: Vector3,
+  ): void {
     const player = this.player;
-    player.firing = playerTrigger && player.alive;
+    const inGunnerSeat = playerGunnerSeat >= 0;
+    // Fixed forward guns only fire when in pilot view (in a gunner seat, the trigger fires that turret).
+    player.firing = !inGunnerSeat && playerTrigger && player.alive;
+
     for (const c of this.all) {
-      c.damage.update(dt);
+      if (c.bombCooldown > 0) c.bombCooldown = Math.max(0, c.bombCooldown - dt);
+      c.damage.update(dt, c.fm);
       c.guns?.update(dt, c.firing && c.alive, c, this.bullets, Math.random);
+      if (c.gunners) {
+        const seat = c === player ? playerGunnerSeat : -1;
+        const trig = c === player && inGunnerSeat && playerTrigger;
+        c.gunners.update(dt, c, this.all, this.bullets, Math.random, seat, trig, c === player ? playerGunnerAim : undefined);
+      }
     }
+
     const hits = this.bullets.step(dt, this.all, this.ground, (p) => {
       if (Math.random() < 0.3) this.effects.emit('dust', p);
     });
@@ -144,12 +162,16 @@ export class Battle {
       const target = h.target;
       const wasAlive = !target.damage.destroyed;
       const beforeHealth = target.damage.zone(h.zone);
-      target.damage.hit(h.zone, h.bullet.damage, target.fm, Math.random, target.guns);
+      target.damage.hit(h.zone, h.bullet.damage, target.fm, Math.random, target.guns, h.engineIndex ?? 0);
 
       // Visible battle damage: bullet holes, engine oil streaks, and shot-off parts.
       target.visualDamage.addBulletHole(h.point, h.zone, target.hitBoxes, target.fm.position, target.fm.orientation);
-      if (h.zone === 'engine' && target.damage.engine < 0.65) {
-        target.visualDamage.addOilStreaks(target.enginePoint);
+      if (h.zone === 'engine') {
+        const eIdx = h.engineIndex ?? 0;
+        const eHealth = target.damage.engines[eIdx]?.health ?? target.damage.engine;
+        if (eHealth < 0.65) {
+          target.visualDamage.addOilStreaks(target.enginePoints[eIdx] ?? target.enginePoint);
+        }
       }
       const afterHealth = target.damage.zone(h.zone);
       for (const part of target.visualDamage.checkZoneBreak(h.zone, afterHealth)) {
@@ -177,6 +199,16 @@ export class Battle {
       if (e.combatant.fm.crashReason) this.countKill(e.combatant); // flew into the ground counts too
     }
 
+    // Step falling bombs & apply splash damage on ground impact.
+    if (this.bombs.bombs.length > 0) {
+      const impacts = this.bombs.step(dt, this.ground, this.groundTargets, this.effects);
+      for (const imp of impacts) {
+        if (imp.owner === player && imp.hits > 0) this.events.onPlayerHit?.();
+        for (let k = 0; k < imp.aaDestroyed; k++) this.events.onAADestroyed?.();
+        for (let k = 0; k < imp.balloonsDestroyed; k++) this.events.onBalloonDestroyed?.();
+      }
+    }
+
     // Check remaining player rounds against observation balloons & AA gun pits.
     if (this.groundTargets.balloonsTotal > 0 || this.groundTargets.aaTotal > 0) {
       for (let i = this.bullets.bullets.length - 1; i >= 0; i--) {
@@ -193,7 +225,8 @@ export class Battle {
         }
       }
       this.groundTargets.step(dt, player, this.effects, (zone, dmg, burstPoint) => {
-        player.damage.hit(zone, dmg, player.fm, Math.random, player.guns);
+        const eIdx = zone === 'engine' ? Math.floor(Math.random() * player.damage.engines.length) : 0;
+        player.damage.hit(zone, dmg, player.fm, Math.random, player.guns, eIdx);
         player.visualDamage.addBulletHole(burstPoint, zone, player.hitBoxes, player.fm.position, player.fm.orientation);
         this.events.onPlayerDamaged?.();
       });
@@ -202,7 +235,9 @@ export class Battle {
 
   /** Once per frame: smoke, fire, wrecks, debris, replacements, and the visuals. */
   update(dt: number, blend: number, running: boolean, camera?: Vector3): void {
-    for (const e of this.enemies) e.combatant.aircraft.syncVisual(running ? dt : 0, blend);
+    for (const e of this.enemies) {
+      e.combatant.aircraft.syncVisual(running ? dt : 0, blend, e.combatant.damage.enginePowers());
+    }
 
     if (running) {
       this.emitClock += dt;
@@ -239,6 +274,7 @@ export class Battle {
       this.effects.update(dt, camera);
     }
     this.bullets.sync();
+    this.bombs.sync();
   }
 
 
@@ -255,17 +291,31 @@ export class Battle {
     if (fm.crashReason) return;
     const d = c.damage;
     const a = c.aircraft;
-    _p.copy(c.enginePoint).applyQuaternion(a.renderOrientation).add(a.renderPosition);
     // Puffs keep a little of the aircraft's speed so the trail starts smoothly.
     _drift.copy(fm.velocity).multiplyScalar(0.15);
+
     if (d.onFire) {
+      _p.copy(c.enginePoint).applyQuaternion(a.renderOrientation).add(a.renderPosition);
       this.effects.emit('fire', _p, _drift);
       this.effects.emit('fire', _p, _drift);
       if (this.emitTick) this.effects.emit('blackSmoke', _p, _drift);
     } else if (d.destroyed) {
+      _p.copy(c.enginePoint).applyQuaternion(a.renderOrientation).add(a.renderPosition);
       if (this.emitTick) this.effects.emit('blackSmoke', _p, _drift);
-    } else if (d.engine < 0.6 && Math.random() < 0.9 - d.engine) {
-      this.effects.emit(d.engine < 0.25 ? 'blackSmoke' : 'smoke', _p, _drift);
+    } else {
+      // Per-engine smoke & independent engine fires at each nacelle's own position.
+      for (let i = 0; i < d.engines.length; i++) {
+        const eng = d.engines[i];
+        const pt = c.enginePoints[i] ?? c.enginePoint;
+        if (eng.onFire) {
+          _p.copy(pt).applyQuaternion(a.renderOrientation).add(a.renderPosition);
+          this.effects.emit('fire', _p, _drift);
+          if (this.emitTick) this.effects.emit('blackSmoke', _p, _drift);
+        } else if (eng.health < 0.6 && Math.random() < 0.9 - eng.health) {
+          _p.copy(pt).applyQuaternion(a.renderOrientation).add(a.renderPosition);
+          this.effects.emit(eng.health < 0.25 ? 'blackSmoke' : 'smoke', _p, _drift);
+        }
+      }
     }
     if (d.fuelLeak && !d.destroyed && this.emitTick) {
       // A thin mist of fuel from the tank, streaming behind.

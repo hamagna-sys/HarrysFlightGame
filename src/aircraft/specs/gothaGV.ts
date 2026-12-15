@@ -73,6 +73,7 @@ export const gothaGV: AircraftSpec = {
 
   cruiseSpeed: 34, // ~122 km/h
   guns: { rpm: 600, muzzleVelocity: 780, ammo: 500, damage: 10, dispersion: 0.003 },
+  bombs: { count: 10, massKg: 50, blastRadius: 38, blastDamage: 140, releaseCooldown: 0.45 },
 
   maxPitchRate: 0.95,
   maxRollRate: 0.85,

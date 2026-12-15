@@ -82,6 +82,8 @@ export interface AircraftSpec {
   gear?: GearSpec;
   /** Forward-firing guns. Without them the aircraft can't shoot. */
   guns?: GunSpec;
+  /** Internal or under-wing bomb load. Dropping bombs reduces live aircraft mass. */
+  bombs?: BombSpec;
 
   /** Typical cruise airspeed in m/s (used when spawning in the air). */
   cruiseSpeed: number;
@@ -239,4 +241,18 @@ export interface GunSpec {
   damage: number;
   /** Random spread of each round, radians (cone half-angle). */
   dispersion: number;
+}
+
+/** Bomb load carried by a bomber or ground-attack aircraft. */
+export interface BombSpec {
+  /** Number of bombs carried. */
+  count: number;
+  /** Mass per bomb in kg (subtracted from live aircraft mass when dropped). */
+  massKg: number;
+  /** Splash damage radius in metres on ground impact. */
+  blastRadius: number;
+  /** Peak blast damage at ground zero (falls off linearly to 0 at blastRadius). */
+  blastDamage: number;
+  /** Minimum seconds between consecutive bomb releases. */
+  releaseCooldown: number;
 }

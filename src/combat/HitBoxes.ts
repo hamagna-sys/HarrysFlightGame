@@ -4,27 +4,40 @@ import type { AircraftModel, HitZone } from '../aircraft/model/contract';
 /** A damage zone as an axis-aligned box in the aircraft's own frame (nose -Z, up +Y). */
 export interface HitBox {
   zone: HitZone;
+  /** For multi-engine aircraft: 0-based engine index (matches propeller_1/hit_engine_1, etc.). */
+  engineIndex?: number;
   box: Box3;
 }
 
 const _inv = new Matrix4();
 const _rel = new Matrix4();
 
-/** Read the model's hit_<zone> boxes into the aircraft frame. */
+function nodeBox(node: AircraftModel['root'] | import('three').Object3D): Box3 {
+  const box = new Box3();
+  if (node instanceof Mesh) {
+    node.geometry.computeBoundingBox();
+    box.copy(node.geometry.boundingBox!);
+    box.applyMatrix4(_rel.multiplyMatrices(_inv, node.matrixWorld));
+  } else {
+    box.setFromObject(node).applyMatrix4(_inv);
+  }
+  return box;
+}
+
+/** Read the model's hit_<zone> boxes (and per-engine hit_engine_N boxes) into the aircraft frame. */
 export function hitBoxesFromModel(model: AircraftModel): HitBox[] {
   model.root.updateWorldMatrix(true, true);
   _inv.copy(model.root.matrixWorld).invert();
   const boxes: HitBox[] = [];
-  for (const [zone, node] of model.hitZones) {
-    const box = new Box3();
-    if (node instanceof Mesh) {
-      node.geometry.computeBoundingBox();
-      box.copy(node.geometry.boundingBox!);
-      box.applyMatrix4(_rel.multiplyMatrices(_inv, node.matrixWorld));
-    } else {
-      box.setFromObject(node).applyMatrix4(_inv);
+  const hasPerEngine = model.engineHitZones.length > 0;
+  if (hasPerEngine) {
+    for (let i = 0; i < model.engineHitZones.length; i++) {
+      boxes.push({ zone: 'engine', engineIndex: i, box: nodeBox(model.engineHitZones[i]) });
     }
-    boxes.push({ zone, box });
+  }
+  for (const [zone, node] of model.hitZones) {
+    if (zone === 'engine' && hasPerEngine) continue;
+    boxes.push({ zone, box: nodeBox(node) });
   }
   return boxes;
 }
@@ -42,13 +55,17 @@ export function boundingRadius(boxes: HitBox[]): number {
 
 /**
  * First box a segment passes through, in the aircraft frame.
- * Returns the zone and how far along the segment (0..1) it entered, or null.
+ * Returns the zone, optional engineIndex, and how far along the segment (0..1) it entered, or null.
  */
-export function segmentHit(boxes: HitBox[], a: Vector3, b: Vector3): { zone: HitZone; t: number } | null {
-  let best: { zone: HitZone; t: number } | null = null;
+export function segmentHit(
+  boxes: HitBox[],
+  a: Vector3,
+  b: Vector3,
+): { zone: HitZone; engineIndex?: number; t: number } | null {
+  let best: { zone: HitZone; engineIndex?: number; t: number } | null = null;
   const d = [b.x - a.x, b.y - a.y, b.z - a.z];
   const o = [a.x, a.y, a.z];
-  for (const { zone, box } of boxes) {
+  for (const { zone, engineIndex, box } of boxes) {
     const min = [box.min.x, box.min.y, box.min.z];
     const max = [box.max.x, box.max.y, box.max.z];
     let t0 = 0;
@@ -66,7 +83,7 @@ export function segmentHit(boxes: HitBox[], a: Vector3, b: Vector3): { zone: Hit
       t1 = Math.min(t1, tb);
       if (t0 > t1) hit = false;
     }
-    if (hit && (!best || t0 < best.t)) best = { zone, t: t0 };
+    if (hit && (!best || t0 < best.t)) best = { zone, engineIndex, t: t0 };
   }
   return best;
 }

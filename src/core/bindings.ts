@@ -21,6 +21,10 @@ export const BINDINGS = {
   toggleMap: ['KeyN', 'Tab'],
   toggleUnits: ['KeyU'],
   airbrake: ['KeyB'],
+  /** Drop a bomb (for bombers / ground-attack aircraft). */
+  dropBomb: ['KeyG', 'KeyX'],
+  /** Cycle defensive gunner seats (returns to pilot after the last gunner). */
+  toggleGunner: ['KeyF'],
   /** Guns (the left mouse button fires too). */
   fire: ['Space'],
 } as const satisfies Record<string, readonly string[]>;

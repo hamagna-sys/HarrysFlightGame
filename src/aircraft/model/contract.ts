@@ -67,6 +67,8 @@ export const PART_PATTERNS = {
   muzzle: /^muzzle_([a-z0-9]+)_\d+$/i,
   exhaust: /^exhaust(_\d+)?$/,
   hit: /^hit_(.+)$/,
+  hitEngine: /^hit_engine_(\d+)$/,
+  gunner: /^gunner_(\d+)$/,
 } as const;
 
 export interface ControlSurface {
@@ -88,6 +90,21 @@ export interface Muzzle {
   weapon: string;
 }
 
+/** A defensive gunner station on a bomber or two-seater (node named `gunner_1`, `gunner_2`, ...). */
+export interface GunnerMount {
+  node: Object3D;
+  /** Human-readable seat label, e.g. "Nose Gunner" or "Dorsal Gunner". */
+  label: string;
+  /** Rest facing direction in aircraft local space: 'front' (-Z) or 'rear' (+Z). */
+  facing: 'front' | 'rear';
+  /** Maximum horizontal traverse half-angle from `facing`, in radians. */
+  yawHalfArc: number;
+  /** Minimum elevation angle, in radians (negative = below horizon). */
+  pitchMin: number;
+  /** Maximum elevation angle, in radians (positive = above horizon). */
+  pitchMax: number;
+}
+
 /** A model after its named parts have been found and checked. */
 export interface AircraftModel {
   root: Group;
@@ -102,6 +119,10 @@ export interface AircraftModel {
   muzzles: Muzzle[];
   exhausts: Object3D[];
   hitZones: Map<HitZone, Object3D>;
+  /** Optional per-engine hitboxes (`hit_engine_1`, `hit_engine_2`, ...), sorted by index. */
+  engineHitZones: Object3D[];
+  /** Optional defensive gunner mount nodes (`gunner_1`, `gunner_2`, ...), sorted by index. */
+  gunners: GunnerMount[];
   /** Measured from the exterior bounding box, in metres. */
   size: { length: number; wingspan: number; height: number };
   triangles: number;

@@ -63,7 +63,8 @@ pivot so its local X axis runs along the hinge line.
 | `gear` | Group with all landing gear (shown when the gear is down) |
 | `exhaust_1`, `exhaust_2`… | Empties at exhaust outlets (for smoke and flames) |
 | `canopy` | Canopy glass and frame seen from outside; hidden in cockpit view. Any node with `userData.hideInCockpit = true` is hidden too |
-| `hit_engine`, `hit_pilot`, `hit_fuel`, `hit_wing_L`, `hit_wing_R`, `hit_tail`, `hit_fuselage` | Box meshes covering each damage zone. The game hides them automatically |
+| `hit_engine` (or `hit_engine_1`, `hit_engine_2`…), `hit_pilot`, `hit_fuel`, `hit_wing_L`, `hit_wing_R`, `hit_tail`, `hit_fuselage` | Box meshes covering each damage zone. Multi-engine aircraft can supply `hit_engine_1`, `hit_engine_2`… matching `propeller_1`, `propeller_2`… so each engine smokes, burns and fails independently with asymmetric thrust. The game hides them automatically |
+| `gunner_1`, `gunner_2`… | Empty `Object3D` at each defensive gunner mount/ring (eye & gun pivot). Optional `userData`: `label` (string, e.g. `"Dorsal Gunner"`), `facing` (`"front"` = `-Z` or `"rear"` = `+Z`, default `"rear"`), `yawHalfArc` (degrees left/right from facing, default `80`), `pitchMin` (degrees, default `-20`), `pitchMax` (degrees, default `75`). Used by AI gunners and the player gunner seat (`F`) |
 
 Names are matched exactly (case-sensitive). Use `Object3D` (or `Group`) for empties.
 

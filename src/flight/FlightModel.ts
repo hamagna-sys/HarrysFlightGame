@@ -79,14 +79,33 @@ export interface AirframeDamage {
   stallLoss: number;
   /** 0..1: a shot-up engine misfires and surges. */
   engineRough: number;
+  /**
+   * Signed thrust imbalance across multi-engine nacelles (-1..+1):
+   * + = more thrust on the right (+X) side, pulling the nose left (toward the dead left engine).
+   * - = more thrust on the left (-X) side, pulling the nose right (toward the dead right engine).
+   */
+  asymmetricThrust: number;
 }
 
 export function undamagedAirframe(): AirframeDamage {
-  return { liftLeft: 1, liftRight: 1, extraDrag: 0, rollAuthority: 1, pitchAuthority: 1, yawAuthority: 1, stallLoss: 0, engineRough: 0 };
+  return {
+    liftLeft: 1,
+    liftRight: 1,
+    extraDrag: 0,
+    rollAuthority: 1,
+    pitchAuthority: 1,
+    yawAuthority: 1,
+    stallLoss: 0,
+    engineRough: 0,
+    asymmetricThrust: 0,
+  };
 }
 
 /** Roll rate (rad/s) a wing with no lift at all would cause, at full airflow. */
 const DAMAGE_ROLL_PULL = 1.2;
+/** Yaw & roll pull (rad/s) at full asymmetric thrust (one engine dead on a twin) and full throttle. */
+const ASYMMETRIC_YAW_PULL = 0.45;
+const ASYMMETRIC_ROLL_PULL = 0.22;
 
 export type CrashReason = 'terrain' | 'water' | 'hard-landing' | 'strike';
 
@@ -169,6 +188,8 @@ export class FlightModel {
   structuralFailure = false;
   /** Engine health from battle damage: multiplies thrust (1 = undamaged, 0 = dead engine). */
   powerFactor = 1;
+  /** Mass already dropped (e.g. released bombs), kg. Subtracted from spec.mass. */
+  droppedMass = 0;
   /** Battle damage to the wings, tail and fuselage (see AirframeDamage). */
   readonly damage: AirframeDamage = undamagedAirframe();
   private time = 0;
@@ -213,7 +234,7 @@ export class FlightModel {
   liftOffSpeed(): number {
     const s = this.spec;
     const cl = liftCoefficient(this.restPitch, s.clAlpha, s.stallAlpha);
-    return Math.sqrt((2 * s.mass * GRAVITY) / (airDensity(this.position.y) * s.wingArea * Math.max(cl, 0.1)));
+    return Math.sqrt((2 * this.currentMass * GRAVITY) / (airDensity(this.position.y) * s.wingArea * Math.max(cl, 0.1)));
   }
 
   /** Bank angle in radians, + = right wing down. */
@@ -252,10 +273,16 @@ export class FlightModel {
     this.buffet = 0;
     this.structuralFailure = false;
     this.powerFactor = 1;
+    this.droppedMass = 0;
     Object.assign(this.damage, undamagedAirframe());
     this.time = 0;
     this.onGround = false;
     this.crashReason = null;
+  }
+
+  /** Current live aircraft mass (kg), accounting for dropped bombs. */
+  get currentMass(): number {
+    return Math.max(this.spec.mass * 0.4, this.spec.mass - this.droppedMass);
   }
 
   /** Stall angle of attack, lowered by wing damage. */
@@ -485,7 +512,8 @@ export class FlightModel {
         _aero.addScaledVector(_sideDir.normalize(), -qbar * s.wingArea * s.sideForceCoef * this.beta);
       }
     }
-    this.gLoad = _aero.dot(_up) / (s.mass * GRAVITY);
+    const mass = this.currentMass;
+    this.gLoad = _aero.dot(_up) / (mass * GRAVITY);
 
     const boost = this.wepActive ? 1 + s.wep!.powerBoost : 1;
     const propThrust = (s.enginePower * boost * s.propEfficiency) / Math.max(speed, 1);
@@ -495,9 +523,9 @@ export class FlightModel {
       this.throttle * Math.min(s.staticThrust * boost, propThrust) * Math.sqrt(rho / SEA_LEVEL_DENSITY);
 
     _force.copy(_aero).addScaledVector(_fwd, thrust);
-    _force.y -= s.mass * GRAVITY;
+    _force.y -= mass * GRAVITY;
 
-    this.velocity.addScaledVector(_force, dt / s.mass);
+    this.velocity.addScaledVector(_force, dt / mass);
     this.position.addScaledVector(this.velocity, dt);
 
     // --- Rotation ---
@@ -566,11 +594,15 @@ export class FlightModel {
     // A spin holds the nose up against the airflow (autorotation), harder with the engine pulling.
     const spinHold = spinIntensity * alphaHold * (0.85 + 0.3 * this.throttle) * (sp ? 1 : 0);
     const pitchRate = this.noseRate + prop.pitch + spinHold;
-    const yawRate = this.rates.yaw + this.beta * s.yawStability * this.aeroAuthority(speed) + prop.yaw;
+    // Asymmetric thrust (multi-engine): a live engine on one side pulls the nose toward the dead engine.
+    const asym = broken ? 0 : dmg.asymmetricThrust * this.throttle;
+    const asymYaw = -asym * ASYMMETRIC_YAW_PULL;
+    const asymRoll = -asym * ASYMMETRIC_ROLL_PULL;
+    const yawRate = this.rates.yaw + this.beta * s.yawStability * this.aeroAuthority(speed) + prop.yaw + asymYaw;
     this.yawRateTotal = yawRate;
     // A weak wing drops: roll towards it, harder the faster we fly.
     const wingPull = broken ? 0 : (dmg.liftLeft - dmg.liftRight) * DAMAGE_ROLL_PULL * this.aeroAuthority(speed);
-    const rollRate = this.rates.roll + prop.roll + wingPull + this.spinRate;
+    const rollRate = this.rates.roll + prop.roll + wingPull + asymRoll + this.spinRate;
 
     // Local angular velocity: +X pitches up, +Y yaws left, +Z rolls left.
     _omega.set(pitchRate, -(yawRate + this.spinRate * 0.5), -rollRate);
@@ -613,9 +645,10 @@ export class FlightModel {
     // Rudder bites from the slipstream even when slow; nothing turns when standing still.
     this.noseRate = pitchRate;
     const prop = this.computePropEffect();
+    const asymYaw = -this.damage.asymmetricThrust * this.throttle * ASYMMETRIC_YAW_PULL * GROUND_SWING;
     const rudder = s.maxYawRate * clamp(this.controlEffectiveness(speed) + 0.35 * this.throttle, 0.2, 1);
     const rolling = clamp(speed / 4, 0, 1);
-    const targetYaw = (clamp(input.yaw, -1, 1) * rudder + prop.yaw * GROUND_SWING) * rolling;
+    const targetYaw = (clamp(input.yaw, -1, 1) * rudder + prop.yaw * GROUND_SWING + asymYaw) * rolling;
     const yawRate = this.rates.yaw + (targetYaw - this.rates.yaw) * Math.min(1, s.controlResponse * dt);
     this.yawRateTotal = yawRate;
 

@@ -1,7 +1,7 @@
 import { Euler, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { clamp, damp, smoothstep } from '../flight/math';
 
-export type ViewMode = 'chase' | 'cockpit';
+export type ViewMode = 'chase' | 'cockpit' | 'gunner';
 
 const WORLD_UP = new Vector3(0, 1, 0);
 const LOCAL_FORWARD = new Vector3(0, 0, -1);
@@ -21,7 +21,8 @@ const _axisX = new Vector3(1, 0, 0);
  *
  * The mouse rotates the *aim*, not the aircraft. In chase view the camera
  * looks along the aim and orbits the aircraft; the instructor then flies the
- * aircraft towards wherever the aim points.
+ * aircraft towards wherever the aim points. In gunner mode, the mouse aims
+ * the active defensive turret while the autopilot holds level flight.
  */
 export class CameraRig {
   /** Mouse-aim orientation (looks down its local -Z). */
@@ -36,6 +37,8 @@ export class CameraRig {
 
   private freeYaw = 0;
   private freePitch = 0;
+  private gunnerYaw = Math.PI;
+  private gunnerPitch = 0.08;
   private readonly head = new Quaternion();
 
   constructor(readonly camera: PerspectiveCamera) {}
@@ -46,8 +49,15 @@ export class CameraRig {
     this.head.identity();
   }
 
+  enterGunner(facing: 'front' | 'rear'): void {
+    this.mode = 'gunner';
+    this.gunnerYaw = facing === 'rear' ? Math.PI : 0;
+    this.gunnerPitch = 0.08;
+  }
+
   toggleMode(): ViewMode {
-    this.mode = this.mode === 'chase' ? 'cockpit' : 'chase';
+    if (this.mode === 'gunner') this.mode = 'chase';
+    else this.mode = this.mode === 'chase' ? 'cockpit' : 'chase';
     return this.mode;
   }
 
@@ -57,6 +67,11 @@ export class CameraRig {
 
   handleMouse(dx: number, dy: number, freeLook: boolean): void {
     const ySign = this.invertY ? -1 : 1;
+    if (this.mode === 'gunner') {
+      this.gunnerYaw -= dx * this.sensitivity;
+      this.gunnerPitch = clamp(this.gunnerPitch - dy * this.sensitivity * ySign, -1.2, 1.45);
+      return;
+    }
     if (freeLook) {
       this.freeYaw = clamp(this.freeYaw - dx * this.sensitivity, -2.8, 2.8);
       this.freePitch = clamp(this.freePitch - dy * this.sensitivity * ySign, -1.3, 1.3);
@@ -72,7 +87,20 @@ export class CameraRig {
     return out.copy(LOCAL_FORWARD).applyQuaternion(this.aim);
   }
 
-  update(dt: number, freeLookHeld: boolean, planePos: Vector3, planeQuat: Quaternion, eye: Vector3): void {
+  /** World-space direction the player gunner turret is currently aiming. */
+  gunnerDirection(planeQuat: Quaternion, out = new Vector3()): Vector3 {
+    _q.setFromEuler(_e.set(this.gunnerPitch, this.gunnerYaw, 0, 'YXZ'));
+    return out.copy(LOCAL_FORWARD).applyQuaternion(_q).applyQuaternion(planeQuat).normalize();
+  }
+
+  update(
+    dt: number,
+    freeLookHeld: boolean,
+    planePos: Vector3,
+    planeQuat: Quaternion,
+    eye: Vector3,
+    gunnerPos?: Vector3,
+  ): void {
     if (!freeLookHeld) {
       const k = damp(6, dt);
       this.freeYaw -= this.freeYaw * k;
@@ -90,7 +118,12 @@ export class CameraRig {
 
     const freeLook = _q2.setFromEuler(_e.set(this.freePitch, this.freeYaw, 0, 'YXZ'));
 
-    if (this.mode === 'chase') {
+    if (this.mode === 'gunner' && gunnerPos) {
+      _q.setFromEuler(_e.set(this.gunnerPitch, this.gunnerYaw, 0, 'YXZ'));
+      this.camera.quaternion.copy(planeQuat).multiply(_q);
+      _v.copy(gunnerPos).add(_f.set(0, 0.25, 0)).applyQuaternion(planeQuat).add(planePos);
+      this.camera.position.copy(_v);
+    } else if (this.mode === 'chase') {
       this.camera.quaternion.copy(this.aim).multiply(freeLook);
       _v.set(0, this.chaseHeight, this.chaseDistance).applyQuaternion(this.camera.quaternion);
       this.camera.position.copy(planePos).add(_v);
