@@ -117,6 +117,49 @@ export class EnemyPilot {
     c.airbrake = false;
   }
 
+  /** Fly close escort alongside a friendly bomber when no enemy is threatening it. */
+  escort(dt: number, protectee: Combatant, ground: GroundProvider | null): void {
+    this.time += dt;
+    const fm = this.self.fm;
+    const c = this.self.aircraft.controls;
+    this.self.firing = false;
+
+    if (ground && this.tooLow(ground)) {
+      this.mode = 'climb';
+      fm.forward(_fwd);
+      _flat.set(_fwd.x, 0, _fwd.z).normalize();
+      _want.copy(_flat).multiplyScalar(Math.cos(0.32)).setY(Math.sin(0.32));
+    } else {
+      this.mode = 'attack';
+      // Aim for a station slightly behind, to the right, and above the escorted bomber.
+      protectee.fm.forward(_fwd);
+      protectee.fm.right(_right);
+      _ahead
+        .copy(protectee.fm.position)
+        .addScaledVector(_right, 110)
+        .addScaledVector(_fwd, 60);
+      _ahead.y = protectee.fm.position.y + 65;
+
+      _toTarget.copy(_ahead).sub(fm.position);
+      const dist = _toTarget.length();
+      if (dist > 180) {
+        _want.copy(_toTarget).normalize();
+      } else {
+        // Blend smoothly onto the bomber's heading when in formation.
+        _want.copy(_fwd).addScaledVector(_toTarget.normalize(), 0.35).normalize();
+      }
+      // Throttle back when close so a fast fighter doesn't overshoot a slow bomber.
+      c.throttle = fm.spinning ? 0 : dist < 240 ? 0.62 : dist < 450 ? 0.8 : 1;
+    }
+
+    const rate = 2 + 4 * this.effectiveSkill;
+    this.aim.lerp(_want, Math.min(1, rate * dt)).normalize();
+    this.instructor.update(fm, this.aim, c, dt);
+    if (this.mode === 'climb') c.throttle = fm.spinning ? 0 : 1;
+    c.wep = false;
+    c.airbrake = false;
+  }
+
   private shoot(dt: number, dist: number, offAngle: number, target: Combatant): void {
     if (dist > FIRE_RANGE || !this.self.guns || this.self.guns.ammo <= 0) {
       this.burstTimer = 0;

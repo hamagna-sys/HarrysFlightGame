@@ -19,14 +19,15 @@ const WRECK_TIME = 5;
 /** Seconds before a downed Base Assault fighter or bomber scrambles a replacement. */
 const BASE_FIGHTER_RESPAWN_TIME = 18;
 const BASE_BOMBER_RESPAWN_TIME = 24;
-/** Minimum horizontal distance (m) an enemy reinforcement must spawn away from the player. */
-const MIN_RESPAWN_CLEARANCE = 1200;
+/** Distance (m) within which an escort fighter breaks formation to intercept threats to its bomber. */
+const ESCORT_ENGAGE_RANGE = 1150;
 /** How far away (m) a new enemy appears in Dogfight / Balloon Busting. */
 const SPAWN_DISTANCE = 1500;
 
 interface AiUnit {
   combatant: Combatant;
   role: 'fighter' | 'bomber';
+  escort?: boolean;
   fighterPilot?: EnemyPilot;
   bomberPilot?: BomberPilot;
   counted: boolean;
@@ -112,9 +113,10 @@ export class Battle {
 
     if (this.baseSites) {
       this.groundTargets.spawnBases(this.baseSites.friendly, this.baseSites.enemy);
-      // Spawn Allied squadron (2 escort fighters + 1 heavy bomber) & Enemy squadron (2 fighters + 1 heavy bomber).
-      this.spawnBaseUnit('player', 'fighter', se5a, -220);
-      this.spawnBaseUnit('player', 'fighter', se5a, 220);
+      // Spawn Allied squadron (1 dedicated bomber escort + 1 free-hunting fighter + 1 heavy bomber)
+      // & Enemy squadron (2 fighters + 1 heavy bomber).
+      this.spawnBaseUnit('player', 'fighter', se5a, -180, false, true);
+      this.spawnBaseUnit('player', 'fighter', se5a, 220, false, false);
       this.spawnBaseUnit('player', 'bomber', handleyPageO400, 0);
       for (let i = 0; i < Math.max(2, this.enemyCount); i++) {
         this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, (i % 2 === 0 ? -1 : 1) * 220);
@@ -160,8 +162,8 @@ export class Battle {
 
   /**
    * Spawn an Allied or Enemy fighter/bomber for Base Assault.
-   * Initial units launch near their base; reinforcements scramble from well behind their base
-   * at a lower climb-out altitude and always outside MIN_RESPAWN_CLEARANCE of the player.
+   * Initial units launch near their base at patrol height; reinforcements scramble low
+   * right off their home base at climb-out speed and have to climb to intercept.
    */
   private spawnBaseUnit(
     team: Team,
@@ -169,6 +171,7 @@ export class Battle {
     spec: AircraftSpec,
     lateralOffset: number,
     reinforcement = false,
+    escort = false,
   ): Combatant {
     const homeBase = this.groundTargets.baseFor(team)!;
     const enemyBase = this.groundTargets.baseFor(team === 'player' ? 'enemy' : 'player')!;
@@ -180,31 +183,22 @@ export class Battle {
     // Lateral right vector perpendicular to heading.
     const rx = Math.cos(heading);
     const rz = Math.sin(heading);
-    let forwardLead = reinforcement ? -1200 : role === 'bomber' ? 350 : 650;
-    let x = homeBase.position.x + fx * forwardLead + rx * lateralOffset;
-    let z = homeBase.position.z + fz * forwardLead + rz * lateralOffset;
-
-    // Never spawn an enemy reinforcement right on top of the player (e.g. during a bombing run over the enemy base).
-    if (reinforcement && team === 'enemy') {
-      const px = this.player.fm.position.x;
-      const pz = this.player.fm.position.z;
-      for (let attempt = 0; attempt < 4 && Math.hypot(x - px, z - pz) < MIN_RESPAWN_CLEARANCE; attempt++) {
-        forwardLead -= 600;
-        x = homeBase.position.x + fx * forwardLead + rx * lateralOffset;
-        z = homeBase.position.z + fz * forwardLead + rz * lateralOffset;
-      }
-    }
+    const forwardLead = reinforcement ? 80 : role === 'bomber' ? 350 : 650;
+    const lat = reinforcement ? Math.max(-140, Math.min(140, lateralOffset)) : lateralOffset;
+    const x = homeBase.position.x + fx * forwardLead + rx * lat;
+    const z = homeBase.position.z + fz * forwardLead + rz * lat;
 
     const gy = this.ground.heightAt(x, z);
-    const agl = reinforcement ? (role === 'bomber' ? 340 : 220) : role === 'bomber' ? 470 : 540;
+    const agl = reinforcement ? (role === 'bomber' ? 90 : 55) : role === 'bomber' ? 470 : 540;
     const y = gy + agl;
+    const speed = reinforcement ? spec.cruiseSpeed * 0.72 : spec.cruiseSpeed;
 
     const c = new Combatant(spec, team);
     if (team === 'enemy') {
       applyLivery(c.aircraft.model.root, ENEMY_LIVERIES[spec.modelId] ?? {});
     }
     c.fm.ground = this.ground;
-    c.fm.reset(_p.set(x, y, z), heading, c.spec.cruiseSpeed, 0.92);
+    c.fm.reset(_p.set(x, y, z), heading, speed, reinforcement ? 1 : 0.92);
     c.aircraft.savePrevious();
     c.aircraft.syncVisual(0);
     this.scene.add(c.aircraft.model.root);
@@ -212,6 +206,7 @@ export class Battle {
     const unit: AiUnit = {
       combatant: c,
       role,
+      escort,
       fighterPilot: role === 'fighter' ? new EnemyPilot(c, 0.5) : undefined,
       bomberPilot: role === 'bomber' ? new BomberPilot(c, homeBase.position, enemyBase.position) : undefined,
       counted: false,
@@ -231,10 +226,31 @@ export class Battle {
     for (const c of this.all) {
       if (c.team === self.team || !c.alive) continue;
       const d = c.fm.position.distanceTo(self.fm.position);
-      // Bias slightly toward intercepting heavy bombers.
       const score = c.spec.planeType === 'Bomber' ? d * 0.72 : d;
       if (score < bestScore) {
         bestScore = score;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  /** Pick the friendly bomber to escort (prioritises the player when flying a bomber). */
+  private pickEscortProtectee(): Combatant | null {
+    if (this.player.alive && this.player.spec.planeType === 'Bomber') return this.player;
+    const allyBomber = this.allies.find((a) => !a.exploded && a.role === 'bomber' && a.combatant.alive);
+    return allyBomber?.combatant ?? null;
+  }
+
+  /** Closest living enemy threatening `protectee` within ESCORT_ENGAGE_RANGE, or null. */
+  private pickThreatNear(protectee: Combatant): Combatant | null {
+    let best: Combatant | null = null;
+    let bestDist = ESCORT_ENGAGE_RANGE;
+    for (const c of this.all) {
+      if (c.team === protectee.team || !c.alive) continue;
+      const d = c.fm.position.distanceTo(protectee.fm.position);
+      if (d < bestDist) {
+        bestDist = d;
         best = c;
       }
     }
@@ -246,8 +262,19 @@ export class Battle {
     for (const list of [this.enemies, this.allies]) {
       for (const u of list) {
         if (!u.combatant.fm.crashReason) {
-          if (u.bomberPilot) u.bomberPilot.update(dt, this.ground, this.bombs);
-          else u.fighterPilot?.update(dt, this.baseSites ? this.pickTargetFor(u.combatant) : this.player, this.ground);
+          if (u.bomberPilot) {
+            u.bomberPilot.update(dt, this.ground, this.bombs);
+          } else if (u.fighterPilot) {
+            if (u.escort && this.baseSites) {
+              const protectee = this.pickEscortProtectee();
+              const threat = protectee ? this.pickThreatNear(protectee) : null;
+              if (threat) u.fighterPilot.update(dt, threat, this.ground);
+              else if (protectee) u.fighterPilot.escort(dt, protectee, this.ground);
+              else u.fighterPilot.update(dt, this.pickTargetFor(u.combatant), this.ground);
+            } else {
+              u.fighterPilot.update(dt, this.baseSites ? this.pickTargetFor(u.combatant) : this.player, this.ground);
+            }
+          }
         }
         u.combatant.applyDamageToControls();
       }
@@ -408,7 +435,7 @@ export class Battle {
                 const side = u.combatant.team;
                 const homeBase = this.groundTargets.baseFor(side);
                 if (homeBase && !homeBase.destroyed) {
-                  this.spawnBaseUnit(side, u.role, u.combatant.spec, (Math.random() - 0.5) * 400, true);
+                  this.spawnBaseUnit(side, u.role, u.combatant.spec, (Math.random() - 0.5) * 400, true, !!u.escort);
                 }
               } else if (list === this.enemies) {
                 this.spawnEnemy();

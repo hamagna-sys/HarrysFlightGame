@@ -115,7 +115,7 @@ describe('Base Assault game mode', () => {
     expect(friendlyBase.hp).toBeLessThan(friendlyHpBefore);
   });
 
-  it('scrambles enemy fighter reinforcements behind their base and well clear of a bombing player', () => {
+  it('scrambles enemy fighter reinforcements low from their home base at climb-out speed', () => {
     const scene = new Scene();
     const player = new Combatant(handleyPageO400, 'player');
     player.fm.ground = flatGround;
@@ -134,7 +134,7 @@ describe('Base Assault game mode', () => {
     );
     battle.reset();
 
-    // Place the player bomber right over the enemy base during a bombing run.
+    // Place the player bomber at bombing altitude over the enemy base.
     player.fm.reset(new Vector3(0, 500, -3000), 0, 38, 0.9);
     const enemyFighter = battle.enemies.find((e) => e.role === 'fighter')!;
     enemyFighter.combatant.fm.crashReason = 'terrain';
@@ -144,16 +144,45 @@ describe('Base Assault game mode', () => {
     battle.update(10, 1, true);
     expect(battle.enemies.filter((e) => e.role === 'fighter' && !e.exploded)).toHaveLength(1);
 
-    // After another 10 s (total > 18 s), a reinforcement scrambles from behind the enemy base & >= 1200 m away.
+    // After another 10 s (total > 18 s), replacement scrambles low (~55 m AGL) at climb-out speed from its base.
     battle.update(10, 1, true);
     const spawned = battle.enemies[battle.enemies.length - 1].combatant;
-    const horizDistToPlayer = Math.hypot(
-      spawned.fm.position.x - player.fm.position.x,
-      spawned.fm.position.z - player.fm.position.z,
+    expect(spawned.fm.position.y).toBeCloseTo(flatGround.heightAt() + 55, 0);
+    expect(spawned.fm.airspeed).toBeLessThan(spadXIII.cruiseSpeed * 0.85);
+    expect(Math.hypot(spawned.fm.position.x, spawned.fm.position.z - -3000)).toBeLessThan(250);
+  });
+
+  it('assigns an Allied escort fighter that sticks with a player bomber when no enemy is close', () => {
+    const scene = new Scene();
+    const player = new Combatant(handleyPageO400, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(0, 500, 2600), 0, 38, 0.9);
+
+    const battle = new Battle(
+      scene,
+      flatGround,
+      player,
+      spadXIII,
+      2,
+      {},
+      [],
+      {
+        friendly: { x: 0, z: 3000, name: 'Allied Base' },
+        enemy: { x: 0, z: -3000, name: 'Enemy Base' },
+      },
     );
-    expect(horizDistToPlayer).toBeGreaterThanOrEqual(1190);
-    // Behind enemy base (-Z direction, z < -3000) and climbing from low altitude (~220 m AGL).
-    expect(spawned.fm.position.z).toBeLessThan(-3800);
-    expect(spawned.fm.position.y).toBeLessThan(300);
+    battle.reset();
+
+    const escort = battle.allies.find((a) => a.escort);
+    expect(escort).toBeDefined();
+    // Place escort near the player bomber with enemies far away (> 4 km).
+    escort!.combatant.fm.reset(new Vector3(120, 560, 2550), 0, 40, 0.7);
+    for (let i = 0; i < 60; i++) {
+      battle.think(1 / 60);
+      battle.fly(1 / 60);
+    }
+    // Escort should throttle back and stay in formation rather than charging off at full throttle.
+    expect(escort!.combatant.aircraft.controls.throttle).toBeLessThan(0.95);
+    expect(escort!.combatant.fm.position.distanceTo(player.fm.position)).toBeLessThan(400);
   });
 });
