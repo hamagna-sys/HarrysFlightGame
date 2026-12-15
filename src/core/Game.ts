@@ -215,7 +215,8 @@ export class Game {
     saveUnitSystem(system);
   }
 
-  private respawn(): void {
+  /** Place the player at their starting position and reset aircraft controls & camera. */
+  private placePlayerAtSpawn(): void {
     const spawn = this.world.map.spawn;
     let heading: number;
     if (this.startMode === 'runway' && this.world.airfields.length > 0 && this.player.spec.gear) {
@@ -274,12 +275,25 @@ export class Game {
     this.accumulator = 0;
     this.hitMarker = this.hurt = 0;
     this.player.fm.forward(this.heldAim);
+  }
+
+  /** Full match restart. */
+  private respawn(): void {
+    this.placePlayerAtSpawn();
     this.message = null;
     this.missionComplete = null;
     this.sortieTime = 0;
     this.rearmCooldown = 0;
     this.battle.kills = 0;
     this.battle.reset();
+  }
+
+  /** Mid-match Base Assault respawn: relaunches only the player while the battle continues. */
+  private respawnPlayerOnly(): void {
+    this.placePlayerAtSpawn();
+    this.battle.respawnPlayer();
+    this.rearmCooldown = 0;
+    this.message = { text: 'NEW AIRCRAFT LAUNCHED', time: 2.5 };
   }
 
   private resize(): void {
@@ -312,7 +326,10 @@ export class Game {
         this.player.animator.setView(this.rig.toggleMode());
       }
     }
-    if (input.wasPressed('respawn')) this.respawn();
+    if (input.wasPressed('respawn')) {
+      if (this.mode.baseAssault && !this.missionComplete) this.respawnPlayerOnly();
+      else this.respawn();
+    }
     if (input.wasPressed('toggleHelp')) document.body.classList.toggle('show-help');
     if (input.wasPressed('minimapZoom')) this.minimap.cycleZoom();
     if (input.wasPressed('toggleMap')) this.minimap.toggleFullMap();

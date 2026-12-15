@@ -118,7 +118,7 @@ export class EnemyPilot {
   }
 
   /** Fly close escort alongside a friendly bomber when no enemy is threatening it. */
-  escort(dt: number, protectee: Combatant, ground: GroundProvider | null): void {
+  escort(dt: number, protectee: Combatant, ground: GroundProvider | null, slotSide: -1 | 1 = 1): void {
     this.time += dt;
     const fm = this.self.fm;
     const c = this.self.aircraft.controls;
@@ -131,14 +131,14 @@ export class EnemyPilot {
       _want.copy(_flat).multiplyScalar(Math.cos(0.32)).setY(Math.sin(0.32));
     } else {
       this.mode = 'attack';
-      // Aim for a station slightly behind, to the right, and above the escorted bomber.
+      // Aim for a wingman station on the left (-1) or right (+1) flank, slightly ahead and above the bomber.
       protectee.fm.forward(_fwd);
       protectee.fm.right(_right);
       _ahead
         .copy(protectee.fm.position)
-        .addScaledVector(_right, 110)
-        .addScaledVector(_fwd, 60);
-      _ahead.y = protectee.fm.position.y + 65;
+        .addScaledVector(_right, 115 * slotSide)
+        .addScaledVector(_fwd, 50);
+      _ahead.y = protectee.fm.position.y + 60;
 
       _toTarget.copy(_ahead).sub(fm.position);
       const dist = _toTarget.length();

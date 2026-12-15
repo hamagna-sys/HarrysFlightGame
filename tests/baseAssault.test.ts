@@ -152,7 +152,7 @@ describe('Base Assault game mode', () => {
     expect(Math.hypot(spawned.fm.position.x, spawned.fm.position.z - -3000)).toBeLessThan(250);
   });
 
-  it('assigns an Allied escort fighter that sticks with a player bomber when no enemy is close', () => {
+  it('assigns fighters on both sides to escort their bombers when no enemy is close', () => {
     const scene = new Scene();
     const player = new Combatant(handleyPageO400, 'player');
     player.fm.ground = flatGround;
@@ -173,16 +173,62 @@ describe('Base Assault game mode', () => {
     );
     battle.reset();
 
-    const escort = battle.allies.find((a) => a.escort);
-    expect(escort).toBeDefined();
-    // Place escort near the player bomber with enemies far away (> 4 km).
-    escort!.combatant.fm.reset(new Vector3(120, 560, 2550), 0, 40, 0.7);
+    const allyEscorts = battle.allies.filter((a) => a.role === 'fighter' && a.escort);
+    const enemyEscorts = battle.enemies.filter((e) => e.role === 'fighter' && e.escort);
+    expect(allyEscorts).toHaveLength(2);
+    expect(enemyEscorts).toHaveLength(2);
+
+    // Place an Allied escort near the player bomber with enemies far away (> 4 km).
+    allyEscorts[0].combatant.fm.reset(new Vector3(-120, 560, 2550), 0, 40, 0.7);
     for (let i = 0; i < 60; i++) {
       battle.think(1 / 60);
       battle.fly(1 / 60);
     }
-    // Escort should throttle back and stay in formation rather than charging off at full throttle.
-    expect(escort!.combatant.aircraft.controls.throttle).toBeLessThan(0.95);
-    expect(escort!.combatant.fm.position.distanceTo(player.fm.position)).toBeLessThan(400);
+    expect(allyEscorts[0].combatant.aircraft.controls.throttle).toBeLessThan(0.95);
+    expect(allyEscorts[0].combatant.fm.position.distanceTo(player.fm.position)).toBeLessThan(400);
+  });
+
+  it('respawns only the player mid-match without resetting base health, kills, or AI squadrons', () => {
+    const scene = new Scene();
+    const player = new Combatant(handleyPageO400, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(0, 500, 2600), 0, 38, 0.9);
+
+    const battle = new Battle(
+      scene,
+      flatGround,
+      player,
+      spadXIII,
+      2,
+      {},
+      [],
+      {
+        friendly: { x: 0, z: 3000, name: 'Allied Base' },
+        enemy: { x: 0, z: -3000, name: 'Enemy Base' },
+      },
+    );
+    battle.reset();
+
+    // Simulate match progress: enemy base damaged, 2 kills, player shot down & crashed.
+    const enemyBase = battle.groundTargets.baseFor('enemy')!;
+    enemyBase.hp = 420;
+    battle.kills = 2;
+    player.bombsRemaining = 3;
+    player.damage.hit('pilot', 100, player.fm, () => 0.5);
+    player.fm.crashReason = 'terrain';
+    battle.update(0.05, 1, true);
+    expect(battle.playerWreckPosition()).not.toBeNull();
+
+    // Mid-match respawn repairs player and detaches wreck while preserving match state.
+    player.fm.reset(new Vector3(0, 520, 2600), 0, 38, 0.8);
+    battle.respawnPlayer();
+
+    expect(player.alive).toBe(true);
+    expect(player.bombsRemaining).toBe(handleyPageO400.bombs!.count);
+    expect(battle.playerWreckPosition()).toBeNull();
+    expect(enemyBase.hp).toBe(420);
+    expect(battle.kills).toBe(2);
+    expect(battle.enemies).toHaveLength(3);
+    expect(battle.allies).toHaveLength(3);
   });
 });

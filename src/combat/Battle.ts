@@ -28,6 +28,7 @@ interface AiUnit {
   combatant: Combatant;
   role: 'fighter' | 'bomber';
   escort?: boolean;
+  escortSlot?: -1 | 1;
   fighterPilot?: EnemyPilot;
   bomberPilot?: BomberPilot;
   counted: boolean;
@@ -98,6 +99,14 @@ export class Battle {
     return this.debris.playerWreckPosition();
   }
 
+  /** Respawn only the player mid-match (Base Assault), keeping bases, squadrons, and scores intact. */
+  respawnPlayer(): void {
+    this.player.repair();
+    this.playerExploded = false;
+    this.debris.clearPlayerWreck();
+    this.refreshList();
+  }
+
   /** Start over: player repaired, squadrons & mission targets replaced, sky cleared. */
   reset(): void {
     this.player.repair();
@@ -113,13 +122,13 @@ export class Battle {
 
     if (this.baseSites) {
       this.groundTargets.spawnBases(this.baseSites.friendly, this.baseSites.enemy);
-      // Spawn Allied squadron (1 dedicated bomber escort + 1 free-hunting fighter + 1 heavy bomber)
-      // & Enemy squadron (2 fighters + 1 heavy bomber).
-      this.spawnBaseUnit('player', 'fighter', se5a, -180, false, true);
-      this.spawnBaseUnit('player', 'fighter', se5a, 220, false, false);
+      // Both sides launch 2 escort fighters (left & right wing) + 1 heavy bomber.
+      this.spawnBaseUnit('player', 'fighter', se5a, -180, false, true, -1);
+      this.spawnBaseUnit('player', 'fighter', se5a, 180, false, true, 1);
       this.spawnBaseUnit('player', 'bomber', handleyPageO400, 0);
       for (let i = 0; i < Math.max(2, this.enemyCount); i++) {
-        this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, (i % 2 === 0 ? -1 : 1) * 220);
+        const slot: -1 | 1 = i % 2 === 0 ? -1 : 1;
+        this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, slot * 180, false, true, slot);
       }
       this.spawnBaseUnit('enemy', 'bomber', gothaGV, 0);
     } else if (this.balloonSites.length > 0) {
@@ -172,6 +181,7 @@ export class Battle {
     lateralOffset: number,
     reinforcement = false,
     escort = false,
+    escortSlot: -1 | 1 = 1,
   ): Combatant {
     const homeBase = this.groundTargets.baseFor(team)!;
     const enemyBase = this.groundTargets.baseFor(team === 'player' ? 'enemy' : 'player')!;
@@ -207,6 +217,7 @@ export class Battle {
       combatant: c,
       role,
       escort,
+      escortSlot,
       fighterPilot: role === 'fighter' ? new EnemyPilot(c, 0.5) : undefined,
       bomberPilot: role === 'bomber' ? new BomberPilot(c, homeBase.position, enemyBase.position) : undefined,
       counted: false,
@@ -235,11 +246,15 @@ export class Battle {
     return best;
   }
 
-  /** Pick the friendly bomber to escort (prioritises the player when flying a bomber). */
-  private pickEscortProtectee(): Combatant | null {
-    if (this.player.alive && this.player.spec.planeType === 'Bomber') return this.player;
-    const allyBomber = this.allies.find((a) => !a.exploded && a.role === 'bomber' && a.combatant.alive);
-    return allyBomber?.combatant ?? null;
+  /** Pick the friendly bomber to escort for `team` (for Allied team, prioritises the player when flying a bomber). */
+  private pickEscortProtectee(team: Team): Combatant | null {
+    if (team === 'player') {
+      if (this.player.alive && this.player.spec.planeType === 'Bomber') return this.player;
+      const allyBomber = this.allies.find((a) => !a.exploded && a.role === 'bomber' && a.combatant.alive);
+      return allyBomber?.combatant ?? null;
+    }
+    const enemyBomber = this.enemies.find((e) => !e.exploded && e.role === 'bomber' && e.combatant.alive);
+    return enemyBomber?.combatant ?? null;
   }
 
   /** Closest living enemy threatening `protectee` within ESCORT_ENGAGE_RANGE, or null. */
@@ -266,10 +281,10 @@ export class Battle {
             u.bomberPilot.update(dt, this.ground, this.bombs);
           } else if (u.fighterPilot) {
             if (u.escort && this.baseSites) {
-              const protectee = this.pickEscortProtectee();
+              const protectee = this.pickEscortProtectee(u.combatant.team);
               const threat = protectee ? this.pickThreatNear(protectee) : null;
               if (threat) u.fighterPilot.update(dt, threat, this.ground);
-              else if (protectee) u.fighterPilot.escort(dt, protectee, this.ground);
+              else if (protectee) u.fighterPilot.escort(dt, protectee, this.ground, u.escortSlot ?? 1);
               else u.fighterPilot.update(dt, this.pickTargetFor(u.combatant), this.ground);
             } else {
               u.fighterPilot.update(dt, this.baseSites ? this.pickTargetFor(u.combatant) : this.player, this.ground);
@@ -435,7 +450,15 @@ export class Battle {
                 const side = u.combatant.team;
                 const homeBase = this.groundTargets.baseFor(side);
                 if (homeBase && !homeBase.destroyed) {
-                  this.spawnBaseUnit(side, u.role, u.combatant.spec, (Math.random() - 0.5) * 400, true, !!u.escort);
+                  this.spawnBaseUnit(
+                    side,
+                    u.role,
+                    u.combatant.spec,
+                    (Math.random() - 0.5) * 400,
+                    true,
+                    !!u.escort,
+                    u.escortSlot ?? 1,
+                  );
                 }
               } else if (list === this.enemies) {
                 this.spawnEnemy();

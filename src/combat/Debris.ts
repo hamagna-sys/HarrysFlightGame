@@ -365,6 +365,11 @@ export class DebrisSystem {
     return w ? w.position : null;
   }
 
+  /** Detach the camera from the player's previous wreck when respawning mid-match. */
+  clearPlayerWreck(): void {
+    for (const p of this.pieces) p.isPlayerWreck = false;
+  }
+
   /** Step rigid-body physics, ground bounce/sliding, and wreck smoke/fire. */
   update(dt: number, ground: GroundProvider, effects?: Effects): void {
     this.emitClock += dt;
