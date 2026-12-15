@@ -37,12 +37,12 @@ describe('Base Assault game mode', () => {
     expect(battle.groundTargets.aaGuns.filter((g) => g.team === 'player')).toHaveLength(2);
     expect(battle.groundTargets.aaGuns.filter((g) => g.team === 'enemy')).toHaveLength(2);
 
-    // 7v7 air battle (including player):
-    // Allied AI: 2 bombers + 4 fighters (6 AI). Enemy AI: 2 bombers + 5 fighters (7 AI).
-    expect(battle.allies).toHaveLength(6);
-    expect(battle.allies.filter((a) => a.role === 'bomber')).toHaveLength(2);
-    expect(battle.enemies).toHaveLength(7);
-    expect(battle.enemies.filter((e) => e.role === 'bomber')).toHaveLength(2);
+    // 10v10 air battle (including player):
+    // Allied AI: 3 bombers + 6 fighters (9 AI). Enemy AI: 3 bombers + 7 fighters (10 AI).
+    expect(battle.allies).toHaveLength(9);
+    expect(battle.allies.filter((a) => a.role === 'bomber')).toHaveLength(3);
+    expect(battle.enemies).toHaveLength(10);
+    expect(battle.enemies.filter((e) => e.role === 'bomber')).toHaveLength(3);
 
     // Step AI thinking, flight, and combat without error.
     for (let i = 0; i < 30; i++) {
@@ -90,9 +90,9 @@ describe('Base Assault game mode', () => {
     expect(friendlyBase.hp).toBe(friendlyHpBefore);
 
     // Drop a salvo of allied bombs directly onto the enemy base until it is destroyed.
-    for (let k = 0; k < 12; k++) {
+    for (let k = 0; k < 18; k++) {
       battle.bombs.spawn(
-        new Vector3(enemyBase.position.x + (k - 6) * 2, enemyBase.position.y + 15, enemyBase.position.z),
+        new Vector3(enemyBase.position.x + (k - 9) * 1.5, enemyBase.position.y + 15, enemyBase.position.z),
         new Vector3(0, -20, 0),
         player,
         handleyPageO400.bombs!,
@@ -177,8 +177,8 @@ describe('Base Assault game mode', () => {
 
     const allyEscorts = battle.allies.filter((a) => a.role === 'fighter' && a.escort);
     const enemyEscorts = battle.enemies.filter((e) => e.role === 'fighter' && e.escort);
-    expect(allyEscorts).toHaveLength(2);
-    expect(enemyEscorts).toHaveLength(2);
+    expect(allyEscorts).toHaveLength(3);
+    expect(enemyEscorts).toHaveLength(3);
 
     // Place an Allied escort near the player bomber with enemies far away (> 4 km).
     allyEscorts[0].combatant.fm.reset(new Vector3(-120, 560, 2550), 0, 40, 0.7);
@@ -230,7 +230,7 @@ describe('Base Assault game mode', () => {
     expect(battle.playerWreckPosition()).toBeNull();
     expect(enemyBase.hp).toBe(420);
     expect(battle.kills).toBe(2);
-    expect(battle.enemies).toHaveLength(7);
-    expect(battle.allies).toHaveLength(6);
+    expect(battle.enemies).toHaveLength(10);
+    expect(battle.allies).toHaveLength(9);
   });
 });

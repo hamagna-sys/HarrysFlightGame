@@ -2,11 +2,15 @@ import { type Scene, Vector3 } from 'three';
 import { albatrosDV } from '../aircraft/specs/albatrosDV';
 import { fokkerDr1 } from '../aircraft/specs/fokkerDr1';
 import { fokkerDVII } from '../aircraft/specs/fokkerDVII';
+import { fokkerDVIII } from '../aircraft/specs/fokkerDVIII';
 import { gothaGV } from '../aircraft/specs/gothaGV';
 import { handleyPageO400 } from '../aircraft/specs/handleyPageO400';
+import { junkersDI } from '../aircraft/specs/junkersDI';
+import { nieuport17 } from '../aircraft/specs/nieuport17';
 import { se5a } from '../aircraft/specs/se5a';
 import { sopwithCamel } from '../aircraft/specs/sopwithCamel';
 import { sopwithDolphin } from '../aircraft/specs/sopwithDolphin';
+import { sopwithTriplane } from '../aircraft/specs/sopwithTriplane';
 import { spadXIII } from '../aircraft/specs/spadXIII';
 import type { AircraftSpec } from '../aircraft/types';
 import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
@@ -128,26 +132,29 @@ export class Battle {
 
     if (this.baseSites) {
       this.groundTargets.spawnBases(this.baseSites.friendly, this.baseSites.enemy);
-      // 7v7 air battle (including player):
-      // Allied AI: 2 heavy bombers + 2 close escorts + 2 forward sweep fighters.
-      const alliedEscorts = [se5a, sopwithCamel];
-      const alliedSweep = [spadXIII, sopwithDolphin];
-      this.spawnBaseUnit('player', 'bomber', handleyPageO400, -135, false, false, -1, 0);
-      this.spawnBaseUnit('player', 'bomber', handleyPageO400, 135, false, false, 1, -110);
-      this.spawnBaseUnit('player', 'fighter', alliedEscorts[0], -230, false, true, -1, 60);
-      this.spawnBaseUnit('player', 'fighter', alliedEscorts[1], 230, false, true, 1, 60);
-      this.spawnBaseUnit('player', 'fighter', alliedSweep[0], -360, false, false, -1, 240);
-      this.spawnBaseUnit('player', 'fighter', alliedSweep[1], 360, false, false, 1, 240);
+      // 10v10 air battle (including player):
+      // Allied AI (9): 3 heavy bombers in V-formation + 3 close escorts + 3 forward sweep fighters.
+      this.spawnBaseUnit('player', 'bomber', handleyPageO400, 0, false, false, 1, 20);
+      this.spawnBaseUnit('player', 'bomber', handleyPageO400, -150, false, false, -1, -100);
+      this.spawnBaseUnit('player', 'bomber', handleyPageO400, 150, false, false, 1, -100);
+      this.spawnBaseUnit('player', 'fighter', se5a, -250, false, true, -1, 60);
+      this.spawnBaseUnit('player', 'fighter', sopwithCamel, 250, false, true, 1, 60);
+      this.spawnBaseUnit('player', 'fighter', sopwithTriplane, 0, false, true, -1, 120);
+      this.spawnBaseUnit('player', 'fighter', spadXIII, -380, false, false, -1, 260);
+      this.spawnBaseUnit('player', 'fighter', sopwithDolphin, 0, false, false, 1, 320);
+      this.spawnBaseUnit('player', 'fighter', nieuport17, 380, false, false, 1, 260);
 
-      // Enemy AI: 2 heavy bombers + 2 close escorts + 3 forward sweep/interceptor fighters.
-      const enemyFighters = [this.enemySpec, fokkerDVII, albatrosDV, fokkerDr1, this.enemySpec];
-      this.spawnBaseUnit('enemy', 'bomber', gothaGV, -135, false, false, -1, 0);
-      this.spawnBaseUnit('enemy', 'bomber', gothaGV, 135, false, false, 1, -110);
-      this.spawnBaseUnit('enemy', 'fighter', enemyFighters[0], -230, false, true, -1, 60);
-      this.spawnBaseUnit('enemy', 'fighter', enemyFighters[1], 230, false, true, 1, 60);
-      this.spawnBaseUnit('enemy', 'fighter', enemyFighters[2], -380, false, false, -1, 260);
-      this.spawnBaseUnit('enemy', 'fighter', enemyFighters[3], 0, false, false, 1, 320);
-      this.spawnBaseUnit('enemy', 'fighter', enemyFighters[4], 380, false, false, 1, 260);
+      // Enemy AI (10): 3 heavy bombers in V-formation + 3 close escorts + 4 forward sweep/interceptor fighters.
+      this.spawnBaseUnit('enemy', 'bomber', gothaGV, 0, false, false, 1, 20);
+      this.spawnBaseUnit('enemy', 'bomber', gothaGV, -150, false, false, -1, -100);
+      this.spawnBaseUnit('enemy', 'bomber', gothaGV, 150, false, false, 1, -100);
+      this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, -250, false, true, -1, 60);
+      this.spawnBaseUnit('enemy', 'fighter', fokkerDVII, 250, false, true, 1, 60);
+      this.spawnBaseUnit('enemy', 'fighter', albatrosDV, 0, false, true, -1, 120);
+      this.spawnBaseUnit('enemy', 'fighter', fokkerDr1, -420, false, false, -1, 260);
+      this.spawnBaseUnit('enemy', 'fighter', fokkerDVIII, -140, false, false, -1, 320);
+      this.spawnBaseUnit('enemy', 'fighter', junkersDI, 140, false, false, 1, 320);
+      this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, 420, false, false, 1, 260);
     } else if (this.balloonSites.length > 0) {
       this.groundTargets.spawnBalloonSites(this.balloonSites);
       for (let i = 0; i < this.enemyCount; i++) this.spawnEnemy(i === 0 ? 0.15 : (Math.random() - 0.5) * 2);
