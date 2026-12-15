@@ -84,6 +84,18 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0x1b3a7a: 0x141414, // roundel blue -> black
     0xa82424: 0x141414, // roundel red -> black
   },
+  // Gotha G.V: night-raider dark slate & charcoal enemy scheme.
+  'gotha-gv': {
+    0x99b3c2: 0x2f3b47, // sky blue upper -> dark slate
+    0xb4cad6: 0x45505c, // pale blue underside -> muted charcoal
+  },
+  // Handley Page O/400: dark midnight-blue enemy night-bomber scheme with black markings.
+  'handley-page-o400': {
+    0x353e2c: 0x222c3c, // NIVO dark green -> midnight blue
+    0x2b3324: 0x1a222f, // darker green trim -> deeper navy
+    0x1c3054: 0x141414, // roundel blue -> black
+    0x992424: 0x141414, // roundel red -> black
+  },
 };
 
 const _a = new Color();

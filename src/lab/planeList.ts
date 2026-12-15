@@ -91,8 +91,8 @@ export const PLANNED: PlannedPlane[] = [
   p('seaplane', 'Macchi M.5', 'Italy', 1917, 'Flying-boat fighter', ['macchim5', 'm5']),
   p('seaplane', 'Felixstowe F.2A', 'Britain', 1917, 'Big patrol flying boat', ['felixstowe']),
 
-  p('bomber', 'Gotha G.V', 'Germany', 1917, 'Raided London', ['gotha']),
-  p('bomber', 'Handley Page O/400', 'Britain', 1918, 'Heavy night bomber', ['handleypage', 'o400']),
+  p('bomber', 'Gotha G.V', 'Germany', 1917, 'Raided London', ['gotha'], 'gotha-gv'),
+  p('bomber', 'Handley Page O/400', 'Britain', 1918, 'Heavy night bomber', ['handleypage', 'o400'], 'handley-page-o400'),
   p('bomber', 'Zeppelin-Staaken R.VI', 'Germany', 1917, 'Giant four-engined bomber', ['staaken']),
   p('bomber', 'Caproni Ca.3', 'Italy', 1916, 'Three-engined bomber', ['caproni']),
   p('bomber', 'Sikorsky Ilya Muromets', 'Russia', 1914, 'The first four-engined bomber', ['muromets']),

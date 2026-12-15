@@ -47,6 +47,8 @@ force them with `?plane=` / `?enemy=` and `sopwith-camel`, `spad-xiii`, `fokker-
 | **Fokker D.VIII** (Germany) | ~202 km/h | ~8 m/s | ~84 km/h | "Flying Razor" parasol monoplane: clean, fast, climbs hard and rolls crisply. |
 | **Junkers D.I** (Germany) | ~222 km/h | ~8 m/s | ~90 km/h | All-metal low-wing monoplane with corrugated skin: fastest WW1 fighter and toughest diver. |
 | **Sopwith Dolphin** (UK) | ~209 km/h | ~8 m/s | ~78 km/h | Backward-staggered two-bay biplane with open top-wing cockpit: fast, nimble and climbs well. |
+| **Gotha G.V** (Germany) | ~140 km/h | ~2.2 m/s | ~72 km/h | Twin-engine pusher heavy bomber with huge swept biplane wings: slow and deliberate, famous for raiding London. |
+| **Handley Page O/400** (UK) | ~157 km/h | ~2.0 m/s | ~68 km/h | Massive twin-engine night bomber with a 30.5 m wingspan and biplane tail: heavy, slow-rolling and rock-steady. |
 
 You start in the Camel against a SPAD. Enemies always wear their own colours: a dark blue-grey SPAD,
 a red Camel with black-and-white markings, a red Fokker triplane, a yellow-and-dark-blue D.VII,

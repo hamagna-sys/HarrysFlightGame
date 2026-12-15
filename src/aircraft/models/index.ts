@@ -4,6 +4,8 @@ import { createFokkerDr1 } from './fokkerDr1';
 import { createFokkerDVII } from './fokkerDVII';
 import { createFokkerDVIII } from './fokkerDVIII';
 import { createFokkerEIII } from './fokkerEIII';
+import { createGothaGV } from './gothaGV';
+import { createHandleyPageO400 } from './handleyPageO400';
 import { createJunkersDI } from './junkersDI';
 import { createNieuport17 } from './nieuport17';
 import { createPlaceholderFighter } from './placeholderFighter';
@@ -32,4 +34,6 @@ export const MODELS: Record<string, AircraftModelFactory> = {
   'fokker-dviii': () => createFokkerDVIII(),
   'junkers-di': () => createJunkersDI(),
   'sopwith-dolphin': () => createSopwithDolphin(),
+  'gotha-gv': () => createGothaGV(),
+  'handley-page-o400': () => createHandleyPageO400(),
 };

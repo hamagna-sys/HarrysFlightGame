@@ -4,6 +4,8 @@ import { fokkerDr1 } from './fokkerDr1';
 import { fokkerDVII } from './fokkerDVII';
 import { fokkerDVIII } from './fokkerDVIII';
 import { fokkerEIII } from './fokkerEIII';
+import { gothaGV } from './gothaGV';
+import { handleyPageO400 } from './handleyPageO400';
 import { junkersDI } from './junkersDI';
 import { nieuport17 } from './nieuport17';
 import { se5a } from './se5a';
@@ -19,6 +21,7 @@ import { spadXIII } from './spadXIII';
 export const AIRCRAFT: readonly AircraftSpec[] = [
   sopwithCamel, spadXIII, fokkerDr1, fokkerDVII, se5a, albatrosDV, nieuport17,
   fokkerEIII, sopwithTriplane, fokkerDVIII, junkersDI, sopwithDolphin,
+  gothaGV, handleyPageO400,
 ];
 
 /** What you fly, and what you fight, until you pick something else. */

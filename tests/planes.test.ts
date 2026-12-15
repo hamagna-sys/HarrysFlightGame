@@ -14,6 +14,8 @@ import { sopwithTriplane } from '../src/aircraft/specs/sopwithTriplane';
 import { fokkerDVIII } from '../src/aircraft/specs/fokkerDVIII';
 import { junkersDI } from '../src/aircraft/specs/junkersDI';
 import { sopwithDolphin } from '../src/aircraft/specs/sopwithDolphin';
+import { gothaGV } from '../src/aircraft/specs/gothaGV';
+import { handleyPageO400 } from '../src/aircraft/specs/handleyPageO400';
 import { ENEMY_LIVERIES } from '../src/aircraft/livery';
 import { bindAircraftModel } from '../src/aircraft/model/bindModel';
 import { MODELS } from '../src/aircraft/models';
@@ -100,6 +102,7 @@ describe('plane line-up', () => {
     expect(AIRCRAFT.map((a) => a.id)).toEqual([
       'sopwith-camel', 'spad-xiii', 'fokker-dr1', 'fokker-dvii', 'se5a', 'albatros-dv', 'nieuport-17',
       'fokker-eiii', 'sopwith-triplane', 'fokker-dviii', 'junkers-di', 'sopwith-dolphin',
+      'gotha-gv', 'handley-page-o400',
     ]);
   });
 
@@ -282,5 +285,45 @@ describe('Nieuport 17', () => {
   it('stalls gently and turns tighter than the SPAD both ways', () => {
     expect(stallSpeed(nieuport17)).toBeLessThan(stallSpeed(spadXIII));
     for (const side of [1, -1]) expect(halfTurn(nieuport17, side).time).toBeLessThan(halfTurn(spadXIII, side).time);
+  });
+});
+
+describe.each([
+  ['Gotha G.V', gothaGV, { span: 23.65, length: [12.0, 13.0], ailerons: 2, muzzles: 2, props: 2, topKmh: [130, 150], stallKmh: [66, 80] }],
+  ['Handley Page O/400', handleyPageO400, { span: 30.48, length: [18.8, 20.0], ailerons: 2, muzzles: 2, props: 2, topKmh: [148, 166], stallKmh: [63, 76] }],
+] as const)('%s (heavy bomber)', (_name, spec, dims) => {
+  it('has a complete, valid twin-engine bomber model', () => {
+    const { model, report } = bindAircraftModel(MODELS[spec.modelId]());
+    expect(report.errors).toEqual([]);
+    // Pushers and wing-mounted nacelles behind the forward cockpit trigger only the expected aft-propeller warning.
+    const unexpectedWarnings = report.warnings.filter((w) => !w.includes('behind the pilot'));
+    expect(unexpectedWarnings).toEqual([]);
+    expect(model.size.wingspan).toBeCloseTo(dims.span, 1);
+    expect(model.size.length).toBeGreaterThan(dims.length[0]);
+    expect(model.size.length).toBeLessThan(dims.length[1]);
+    expect(model.propellers).toHaveLength(dims.props);
+    expect(model.surfaces.filter((s) => s.kind === 'aileronL' || s.kind === 'aileronR')).toHaveLength(dims.ailerons);
+    expect(model.muzzles).toHaveLength(dims.muzzles);
+    expect(model.hitZones.size).toBe(7);
+  });
+
+  it('flies straight and level and matches bomber speeds', () => {
+    const { minAlt, fm } = fly(spec, 1000, 125, 20, level);
+    expect(minAlt).toBeGreaterThan(950);
+    expect(fm.structuralFailure).toBe(false);
+    const kmh = topSpeed(spec);
+    expect(kmh).toBeGreaterThan(dims.topKmh[0]);
+    expect(kmh).toBeLessThan(dims.topKmh[1]);
+    expect(stallSpeed(spec)).toBeGreaterThan(dims.stallKmh[0]);
+    expect(stallSpeed(spec)).toBeLessThan(dims.stallKmh[1]);
+  });
+
+  it('turns both ways under mouse aim', () => {
+    for (const side of [1, -1]) {
+      const { time, fm } = halfTurn(spec, side, 130);
+      expect(time).toBeLessThan(20);
+      expect(fm.position.y).toBeGreaterThan(1200);
+      expect(fm.structuralFailure).toBe(false);
+    }
   });
 });
