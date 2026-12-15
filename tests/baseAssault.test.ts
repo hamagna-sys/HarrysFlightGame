@@ -37,11 +37,12 @@ describe('Base Assault game mode', () => {
     expect(battle.groundTargets.aaGuns.filter((g) => g.team === 'player')).toHaveLength(2);
     expect(battle.groundTargets.aaGuns.filter((g) => g.team === 'enemy')).toHaveLength(2);
 
-    // Allied AI: 2 fighters + 1 heavy bomber. Enemy AI: 2 fighters + 1 heavy bomber.
-    expect(battle.allies).toHaveLength(3);
-    expect(battle.allies.some((a) => a.role === 'bomber')).toBe(true);
-    expect(battle.enemies).toHaveLength(3);
-    expect(battle.enemies.some((e) => e.role === 'bomber')).toBe(true);
+    // 7v7 air battle (including player):
+    // Allied AI: 2 bombers + 4 fighters (6 AI). Enemy AI: 2 bombers + 5 fighters (7 AI).
+    expect(battle.allies).toHaveLength(6);
+    expect(battle.allies.filter((a) => a.role === 'bomber')).toHaveLength(2);
+    expect(battle.enemies).toHaveLength(7);
+    expect(battle.enemies.filter((e) => e.role === 'bomber')).toHaveLength(2);
 
     // Step AI thinking, flight, and combat without error.
     for (let i = 0; i < 30; i++) {
@@ -89,9 +90,9 @@ describe('Base Assault game mode', () => {
     expect(friendlyBase.hp).toBe(friendlyHpBefore);
 
     // Drop a salvo of allied bombs directly onto the enemy base until it is destroyed.
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < 12; k++) {
       battle.bombs.spawn(
-        new Vector3(enemyBase.position.x + (k - 4) * 3, enemyBase.position.y + 15, enemyBase.position.z),
+        new Vector3(enemyBase.position.x + (k - 6) * 2, enemyBase.position.y + 15, enemyBase.position.z),
         new Vector3(0, -20, 0),
         player,
         handleyPageO400.bombs!,
@@ -136,19 +137,20 @@ describe('Base Assault game mode', () => {
 
     // Place the player bomber at bombing altitude over the enemy base.
     player.fm.reset(new Vector3(0, 500, -3000), 0, 38, 0.9);
+    const initialEnemyFighters = battle.enemies.filter((e) => e.role === 'fighter').length;
     const enemyFighter = battle.enemies.find((e) => e.role === 'fighter')!;
     enemyFighter.combatant.fm.crashReason = 'terrain';
 
     // After 10 s, it should NOT have respawned yet (cooldown is 18 s).
     battle.update(0.1, 1, true);
     battle.update(10, 1, true);
-    expect(battle.enemies.filter((e) => e.role === 'fighter' && !e.exploded)).toHaveLength(1);
+    expect(battle.enemies.filter((e) => e.role === 'fighter' && !e.exploded)).toHaveLength(initialEnemyFighters - 1);
 
     // After another 10 s (total > 18 s), replacement scrambles low (~55 m AGL) at climb-out speed from its base.
     battle.update(10, 1, true);
     const spawned = battle.enemies[battle.enemies.length - 1].combatant;
     expect(spawned.fm.position.y).toBeCloseTo(flatGround.heightAt() + 55, 0);
-    expect(spawned.fm.airspeed).toBeLessThan(spadXIII.cruiseSpeed * 0.85);
+    expect(spawned.fm.airspeed).toBeLessThan(spawned.spec.cruiseSpeed * 0.85);
     expect(Math.hypot(spawned.fm.position.x, spawned.fm.position.z - -3000)).toBeLessThan(250);
   });
 
@@ -228,7 +230,7 @@ describe('Base Assault game mode', () => {
     expect(battle.playerWreckPosition()).toBeNull();
     expect(enemyBase.hp).toBe(420);
     expect(battle.kills).toBe(2);
-    expect(battle.enemies).toHaveLength(3);
-    expect(battle.allies).toHaveLength(3);
+    expect(battle.enemies).toHaveLength(7);
+    expect(battle.allies).toHaveLength(6);
   });
 });

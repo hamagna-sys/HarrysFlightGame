@@ -1,7 +1,13 @@
 import { type Scene, Vector3 } from 'three';
+import { albatrosDV } from '../aircraft/specs/albatrosDV';
+import { fokkerDr1 } from '../aircraft/specs/fokkerDr1';
+import { fokkerDVII } from '../aircraft/specs/fokkerDVII';
 import { gothaGV } from '../aircraft/specs/gothaGV';
 import { handleyPageO400 } from '../aircraft/specs/handleyPageO400';
 import { se5a } from '../aircraft/specs/se5a';
+import { sopwithCamel } from '../aircraft/specs/sopwithCamel';
+import { sopwithDolphin } from '../aircraft/specs/sopwithDolphin';
+import { spadXIII } from '../aircraft/specs/spadXIII';
 import type { AircraftSpec } from '../aircraft/types';
 import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import type { GroundProvider } from '../flight/FlightModel';
@@ -122,15 +128,26 @@ export class Battle {
 
     if (this.baseSites) {
       this.groundTargets.spawnBases(this.baseSites.friendly, this.baseSites.enemy);
-      // Both sides launch 2 escort fighters (left & right wing) + 1 heavy bomber.
-      this.spawnBaseUnit('player', 'fighter', se5a, -180, false, true, -1);
-      this.spawnBaseUnit('player', 'fighter', se5a, 180, false, true, 1);
-      this.spawnBaseUnit('player', 'bomber', handleyPageO400, 0);
-      for (let i = 0; i < Math.max(2, this.enemyCount); i++) {
-        const slot: -1 | 1 = i % 2 === 0 ? -1 : 1;
-        this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, slot * 180, false, true, slot);
-      }
-      this.spawnBaseUnit('enemy', 'bomber', gothaGV, 0);
+      // 7v7 air battle (including player):
+      // Allied AI: 2 heavy bombers + 2 close escorts + 2 forward sweep fighters.
+      const alliedEscorts = [se5a, sopwithCamel];
+      const alliedSweep = [spadXIII, sopwithDolphin];
+      this.spawnBaseUnit('player', 'bomber', handleyPageO400, -135, false, false, -1, 0);
+      this.spawnBaseUnit('player', 'bomber', handleyPageO400, 135, false, false, 1, -110);
+      this.spawnBaseUnit('player', 'fighter', alliedEscorts[0], -230, false, true, -1, 60);
+      this.spawnBaseUnit('player', 'fighter', alliedEscorts[1], 230, false, true, 1, 60);
+      this.spawnBaseUnit('player', 'fighter', alliedSweep[0], -360, false, false, -1, 240);
+      this.spawnBaseUnit('player', 'fighter', alliedSweep[1], 360, false, false, 1, 240);
+
+      // Enemy AI: 2 heavy bombers + 2 close escorts + 3 forward sweep/interceptor fighters.
+      const enemyFighters = [this.enemySpec, fokkerDVII, albatrosDV, fokkerDr1, this.enemySpec];
+      this.spawnBaseUnit('enemy', 'bomber', gothaGV, -135, false, false, -1, 0);
+      this.spawnBaseUnit('enemy', 'bomber', gothaGV, 135, false, false, 1, -110);
+      this.spawnBaseUnit('enemy', 'fighter', enemyFighters[0], -230, false, true, -1, 60);
+      this.spawnBaseUnit('enemy', 'fighter', enemyFighters[1], 230, false, true, 1, 60);
+      this.spawnBaseUnit('enemy', 'fighter', enemyFighters[2], -380, false, false, -1, 260);
+      this.spawnBaseUnit('enemy', 'fighter', enemyFighters[3], 0, false, false, 1, 320);
+      this.spawnBaseUnit('enemy', 'fighter', enemyFighters[4], 380, false, false, 1, 260);
     } else if (this.balloonSites.length > 0) {
       this.groundTargets.spawnBalloonSites(this.balloonSites);
       for (let i = 0; i < this.enemyCount; i++) this.spawnEnemy(i === 0 ? 0.15 : (Math.random() - 0.5) * 2);
@@ -182,6 +199,7 @@ export class Battle {
     reinforcement = false,
     escort = false,
     escortSlot: -1 | 1 = 1,
+    forwardOffset = 0,
   ): Combatant {
     const homeBase = this.groundTargets.baseFor(team)!;
     const enemyBase = this.groundTargets.baseFor(team === 'player' ? 'enemy' : 'player')!;
@@ -193,7 +211,7 @@ export class Battle {
     // Lateral right vector perpendicular to heading.
     const rx = Math.cos(heading);
     const rz = Math.sin(heading);
-    const forwardLead = reinforcement ? 80 : role === 'bomber' ? 350 : 650;
+    const forwardLead = reinforcement ? 80 : (role === 'bomber' ? 350 : 650) + forwardOffset;
     const lat = reinforcement ? Math.max(-140, Math.min(140, lateralOffset)) : lateralOffset;
     const x = homeBase.position.x + fx * forwardLead + rx * lat;
     const z = homeBase.position.z + fz * forwardLead + rz * lat;
