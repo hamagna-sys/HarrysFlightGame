@@ -1,6 +1,5 @@
 import { BoxGeometry, CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Object3D, Vector3 } from 'three';
 import { add, bar, mat, named, roundel } from './parts';
-import { buildPilot } from './biplaneParts';
 import {
   addNavLights,
   addRadioMastAndWire,
@@ -17,6 +16,7 @@ import {
   buildWingRootFillet,
   buildWW2Canopy,
   buildWW2Cockpit,
+  buildWW2Pilot,
   ww2Station,
   ww2UndersideEdge,
 } from './ww2Parts';
@@ -389,8 +389,8 @@ export function createA6M2Zero(): Group {
   // Dorsal radio antenna mast + taut wire back to fin tip.
   addRadioMastAndWire(exterior, [0, 0.72, 1.08], [0, 1.16, 1.20], [0, 1.50, 4.44], AME_IRO);
 
-  // --- Pilot, variant-specific bamboo-green cockpit, eye ---
-  exterior.add(buildPilot(EYE, 0x5c4b32));
+  // --- Low-profile WW2 pilot, variant-specific bamboo-green cockpit, eye ---
+  exterior.add(buildWW2Pilot(EYE, 0x5c4b32));
   buildWW2Cockpit(cockpit, EYE, interior, AME_IRO, 0.41, 'zero');
   const eye = named(new Object3D(), 'eye');
   eye.position.copy(EYE);

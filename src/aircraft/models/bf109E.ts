@@ -1,58 +1,302 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Object3D, Vector3 } from 'three';
-import { add, bar, mat, named } from './parts';
-import { balkenkreuz, buildPilot } from './biplaneParts';
 import {
-  addNavLights,
-  addRadioMastAndWire,
-  type AirfoilStation,
-  airfoilSurfaceY,
-  buildAirfoilWing,
-  buildControlSurface,
-  buildExhaustRow,
-  buildLoftMesh,
-  buildProp3Blade,
-  buildRadiatorPod,
-  buildRetractableGear,
-  buildTurtledeck,
-  buildVerticalAirfoil,
-  buildWingRootFillet,
-  buildWW2Canopy,
-  buildWW2Cockpit,
-  ww2Station,
-  ww2TopEdge,
-} from './ww2Parts';
+  BoxGeometry,
+  BufferGeometry,
+  CircleGeometry,
+  Color,
+  CylinderGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  LatheGeometry,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  PlaneGeometry,
+  RingGeometry,
+  SphereGeometry,
+  Vector2,
+  Vector3,
+} from 'three';
+import { add, bar, loft, type LoftStation, mat, named } from './parts';
 
 /**
- * Messerschmitt Bf 109 E-3 "Emil" (1939), following the model contract
- * (nose -Z, top +Y, right wing +X, metres).
+ * Messerschmitt Bf 109 E-3 "Emil" (Battle of Britain, 1940), built 100% from unique
+ * Messerschmitt-specific geometry (nose -Z, top +Y, right wing +X, metres).
  *
- * Real dimensions: wingspan 9.87 m (±4.935 m), length 8.64 m.
- * Slender inverted-V DB 601 nose tapering into a smooth yellow/black ogive spinner,
- * RLM 71 / RLM 02 Luftwaffe splinter upper over high-demarcation RLM 65 flanks with
- * side mottling, port supercharger scoop, 6-stub ejector exhausts, tapered NACA airfoil
- * wing with beveled squared tips, twin under-wing radiators, short 20 mm MG FF cannons,
- * diagonal tailplane bracing struts, angular flat-pane Emil canopy, and yellow rudder.
+ * Distinct Emil anatomy:
+ * - Narrow slab-sided trapezoidal fuselage with flat vertical flanks, boxy DB 601A
+ *   inverted-V cowling with twin MG 17 troughs, yellow nose, and integrated razor-slim spine.
+ * - Low-mounted DB 601A exhaust stubs with glare shields + port supercharger intake elbow.
+ * - Tapered straight-edge wing with BLUNT SQUARED wingtips, leading-edge slats, twin
+ *   underwing bath radiators, and protruding 20 mm MG FF wing cannons.
+ * - Iconic strut-braced horizontal tailplane (diagonal V-struts!) + tall yellow rudder.
+ * - Boxy flat-slab trapezoidal Emil greenhouse canopy with heavy RLM 71 mullions.
+ * - Fuselage-corner outward-splaying narrow-track undercarriage.
  */
 
-const RLM_71 = 0x444e3a; // dark green upper
-const RLM_02 = 0x6b7064; // grey-green splinter upper
-const RLM_65 = 0x8eb0c2; // light blue underside & high fuselage sides
-const YELLOW = 0xd4a428; // Battle of Britain nose cowling & rudder
-const STEEL = 0x26282a;
+// Exact enemy-livery keys in src/aircraft/livery.ts:
+// 0xd4a428 (Yellow), 0x444e3a (RLM 71), 0x6b7064 (RLM 02), 0x8eb0c2 (RLM 65)
+const YELLOW = 0xd4a428;
+const RLM_71 = 0x444e3a;
+const RLM_02 = 0x6b7064;
+const RLM_65 = 0x8eb0c2;
+const RLM_70 = 0x262c22;
+const RLM_66 = 0x30363c;
 
 const EYE = new Vector3(0, 0.84, 0.08);
-const WING_Y = -0.32;
-const DIHEDRAL = (6 * Math.PI) / 180;
-const NOSE_Y = 0.04;
-const CAMBER = 0.022;
+const WING_Y = -0.26;
+const DIHEDRAL = (6.5 * Math.PI) / 180;
 
-/** Geometric Luftwaffe splinter pattern across upper wing surfaces. */
-function splinterWing(x: number, z: number): number {
-  const ax = Math.abs(x);
-  const diag = ax * 0.42 + z * 0.95;
-  if (diag > 0.12 && ax < 3.45 && ax > 0.65) return RLM_02;
-  if (ax > 3.55 && z < -0.1) return RLM_02;
-  return RLM_71;
+// ---------------------------------------------------------------------------
+// Bf 109 E-only procedural geometry builders
+// ---------------------------------------------------------------------------
+
+/**
+ * 10-point slab-sided trapezoidal Bf 109 cross-section (anticlockwise seen from +Z).
+ * Distinctly flat vertical sides, flat belly, and angular crowned upper deck.
+ */
+function emilSection(
+  z: number,
+  hw: number,
+  yBot: number,
+  yTop: number,
+  crownRatio = 0.60,
+): LoftStation {
+  const yMidBot = yBot + (yTop - yBot) * 0.14;
+  const yMidTop = yBot + (yTop - yBot) * 0.72;
+  const yShoulder = yBot + (yTop - yBot) * 0.92;
+  const cHw = hw * crownRatio;
+  const bHw = hw * 0.74;
+  return {
+    z,
+    points: [
+      [bHw, yBot],        // 0: starboard keel corner
+      [hw, yMidBot],      // 1: starboard lower slab edge
+      [hw, yMidTop],      // 2: starboard upper slab edge (dead-flat vertical flank!)
+      [cHw, yShoulder],   // 3: starboard crown shoulder
+      [cHw * 0.35, yTop], // 4: starboard spine crest
+      [-cHw * 0.35, yTop],// 5: port spine crest
+      [-cHw, yShoulder],  // 6: port crown shoulder
+      [-hw, yMidTop],     // 7: port upper slab edge
+      [-hw, yMidBot],     // 8: port lower slab edge
+      [-bHw, yBot],       // 9: port keel corner
+    ],
+  };
+}
+
+/** Crisp Luftwaffe geometric splinter camouflage on the Emil wing. */
+function emilSplinter(x: number, z: number): number {
+  const band = Math.floor((Math.abs(x) * 0.55 + z * 0.85 + 2.2) * 1.15);
+  return band % 2 === 0 ? RLM_71 : RLM_02;
+}
+
+/** Tapered straight-edge Bf 109 E wing/tail loft with squared-off tips. */
+function buildEmilWing(
+  stations: { span: number; leZ: number; teZ: number; thick: number; yOff: number; teThick?: number }[],
+  side: 1 | -1,
+  camber: number,
+  colorFn: (x: number, z: number, isUpper: boolean) => number,
+): Mesh {
+  const T = [0.0, 0.10, 0.28, 0.52, 0.78, 1.0];
+  const naca = (t: number, th: number) => {
+    const ct = Math.max(0.0001, t);
+    return 5 * th * (0.2969 * Math.sqrt(ct) - 0.126 * ct - 0.3516 * ct * ct + 0.2843 * ct ** 3 - 0.1015 * ct ** 4);
+  };
+  const ringOf = (st: typeof stations[0], x: number): [number, number, number][] => {
+    const chord = Math.max(0.05, st.teZ - st.leZ);
+    const teH = Math.max(0.005, (st.teThick ?? 0.014) * 0.5);
+    const pts: [number, number, number][] = [[x, st.yOff, st.leZ]];
+    for (let i = 1; i < T.length - 1; i++) {
+      const t = T[i];
+      const yc = camber * chord * 4 * t * (1 - t);
+      pts.push([x, st.yOff + yc + naca(t, st.thick), st.leZ + t * chord]);
+    }
+    pts.push([x, st.yOff + teH, st.teZ], [x, st.yOff - teH, st.teZ]);
+    for (let i = T.length - 2; i >= 1; i--) {
+      const t = T[i];
+      const yc = camber * chord * 4 * t * (1 - t);
+      pts.push([x, st.yOff + yc - naca(t, st.thick) * 0.72, st.leZ + t * chord]);
+    }
+    return pts;
+  };
+  const ordered =
+    side === 1
+      ? stations.map((st) => ({ st, x: st.span }))
+      : [...stations].reverse().map((st) => ({ st, x: -st.span }));
+  const rings = ordered.map(({ st, x }) => ringOf(st, x));
+  const rl = rings[0].length;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const c3 = new Color();
+  const tri = (a: [number, number, number], b: [number, number, number], c: [number, number, number], hex: number) => {
+    pos.push(...a, ...b, ...c);
+    c3.setHex(hex);
+    for (let k = 0; k < 3; k++) col.push(c3.r, c3.g, c3.b);
+  };
+  for (let i = 0; i < rings.length - 1; i++) {
+    const r0 = rings[i], r1 = rings[i + 1];
+    const midX = (ordered[i].x + ordered[i + 1].x) * 0.5;
+    for (let j = 0; j < rl; j++) {
+      const jn = (j + 1) % rl;
+      const a = r0[j], b = r0[jn], c = r1[jn], d = r1[j];
+      const midZ = (a[2] + b[2] + c[2] + d[2]) * 0.25;
+      const hex = colorFn(midX, midZ, j <= 4);
+      tri(a, b, c, hex);
+      tri(a, c, d, hex);
+    }
+  }
+  for (const [ring, flip, xEnd] of [
+    [rings[0], true, ordered[0].x],
+    [rings[rings.length - 1], false, ordered[ordered.length - 1].x],
+  ] as const) {
+    const cx = ring.reduce((acc, p) => acc + p[0], 0) / rl;
+    const cy = ring.reduce((acc, p) => acc + p[1], 0) / rl;
+    const cz = ring.reduce((acc, p) => acc + p[2], 0) / rl;
+    const hex = colorFn(xEnd, cz, true);
+    for (let j = 0; j < rl; j++) {
+      const jn = (j + 1) % rl;
+      if (flip) tri([cx, cy, cz], ring[jn], ring[j], hex);
+      else tri([cx, cy, cz], ring[j], ring[jn], hex);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  return new Mesh(geo, mat(0xffffff, { vertexColors: true, roughness: 0.74, metalness: 0.1 }));
+}
+
+function buildEmilControl(
+  name: string,
+  inPt: [number, number],
+  outPt: [number, number],
+  depthIn: number,
+  depthOut: number,
+  thickIn: number,
+  thickOut: number,
+  yIn: number,
+  yOut: number,
+  topColor: number,
+  botColor: number,
+): Group {
+  const pivot = named(new Group(), name);
+  const hx = (inPt[0] + outPt[0]) * 0.5;
+  const hz = (inPt[1] + outPt[1]) * 0.5;
+  const hy = (yIn + yOut) * 0.5;
+  pivot.position.set(hx, hy, hz);
+  const mkRing = (x: number, y: number, z: number, d: number, th: number): [number, number, number][] => [
+    [x, y, z - th * 0.25],
+    [x, y + th * 0.48, z + d * 0.10],
+    [x, y + 0.005, z + d],
+    [x, y - 0.005, z + d],
+    [x, y - th * 0.44, z + d * 0.10],
+  ];
+  const rIn = mkRing(inPt[0] - hx, yIn - hy, inPt[1] - hz, depthIn, thickIn);
+  const rOut = mkRing(outPt[0] - hx, yOut - hy, outPt[1] - hz, depthOut, thickOut);
+  const [r0, r1] = inPt[0] < outPt[0] ? [rIn, rOut] : [rOut, rIn];
+  const n = r0.length;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const c3 = new Color();
+  const tri = (a: [number, number, number], b: [number, number, number], c: [number, number, number], hex: number) => {
+    pos.push(...a, ...b, ...c);
+    c3.setHex(hex);
+    for (let k = 0; k < 3; k++) col.push(c3.r, c3.g, c3.b);
+  };
+  for (let j = 0; j < n; j++) {
+    const jn = (j + 1) % n;
+    const hex = j <= 1 ? topColor : botColor;
+    tri(r0[j], r0[jn], r1[jn], hex);
+    tri(r0[j], r1[jn], r1[j], hex);
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  pivot.add(new Mesh(geo, mat(0xffffff, { vertexColors: true, roughness: 0.74, metalness: 0.1 })));
+  return pivot;
+}
+
+function buildEmilFin(
+  stations: { y: number; leZ: number; teZ: number; thick: number; teThick?: number }[],
+  color: number,
+): Mesh {
+  const T = [0, 0.18, 0.50, 1.0];
+  const half = (t: number, th: number) =>
+    5 * th * (0.2969 * Math.sqrt(Math.max(0.0001, t)) - 0.126 * t - 0.3516 * t * t + 0.2843 * t ** 3 - 0.1015 * t ** 4);
+  const rings = stations.map((st) => {
+    const ch = Math.max(0.04, st.teZ - st.leZ);
+    const teH = Math.max(0.005, (st.teThick ?? 0.012) * 0.5);
+    const pts: [number, number, number][] = [[0, st.y, st.leZ]];
+    for (let i = 1; i < T.length - 1; i++) pts.push([half(T[i], st.thick), st.y, st.leZ + T[i] * ch]);
+    pts.push([teH, st.y, st.teZ], [-teH, st.y, st.teZ]);
+    for (let i = T.length - 2; i >= 1; i--) pts.push([-half(T[i], st.thick), st.y, st.leZ + T[i] * ch]);
+    return pts;
+  });
+  const rl = rings[0].length;
+  const pos: number[] = [];
+  const tri = (a: [number, number, number], b: [number, number, number], c: [number, number, number]) => pos.push(...a, ...b, ...c);
+  for (let i = 0; i < rings.length - 1; i++) {
+    const r0 = rings[i], r1 = rings[i + 1];
+    for (let j = 0; j < rl; j++) {
+      const jn = (j + 1) % rl;
+      tri(r0[j], r0[jn], r1[jn]);
+      tri(r0[j], r1[jn], r1[j]);
+    }
+  }
+  const top = rings[rings.length - 1];
+  const cz = top.reduce((s, p) => s + p[2], 0) / rl;
+  for (let j = 0; j < rl; j++) tri([0, top[0][1], cz], top[j], top[(j + 1) % rl]);
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return new Mesh(geo, mat(color, { roughness: 0.74, metalness: 0.1 }));
+}
+
+/** Crisp Luftwaffe Balkenkreuz (white border + black cross, facing +Z). */
+function emilBalkenkreuz(size: number): Group {
+  const g = new Group();
+  const layers: [number, number, number][] = [
+    [size, size * 0.34, 0xf2f0e8],
+    [size * 0.84, size * 0.18, 0x141414],
+  ];
+  layers.forEach(([l, w, hex], i) => {
+    const m = mat(hex, { polygonOffset: true, polygonOffsetFactor: -1 - i, polygonOffsetUnits: -4 - i * 4 });
+    for (const [a, b] of [[l, w], [w, l]]) {
+      const arm = new Mesh(new PlaneGeometry(a, b), m);
+      arm.position.z = 0.002 * (i + 1);
+      g.add(arm);
+    }
+  });
+  return g;
+}
+
+function quadPane(
+  g: Group,
+  a: [number, number, number],
+  b: [number, number, number],
+  c: [number, number, number],
+  d: [number, number, number],
+  m: MeshStandardMaterial,
+) {
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3));
+  geo.computeVertexNormals();
+  g.add(new Mesh(geo, m));
+}
+
+function triPane(
+  g: Group,
+  a: [number, number, number],
+  b: [number, number, number],
+  c: [number, number, number],
+  m: MeshStandardMaterial,
+) {
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute([...a, ...b, ...c], 3));
+  geo.computeVertexNormals();
+  g.add(new Mesh(geo, m));
 }
 
 export function createBf109E(): Group {
@@ -61,328 +305,395 @@ export function createBf109E(): Group {
   const exterior = named(new Group(), 'exterior');
   const cockpit = named(new Group(), 'cockpit');
 
-  const steel = mat(STEEL, { roughness: 0.48, metalness: 0.52 });
-  const interior = 0x464b4e; // RLM 02/66 dark cockpit slate
+  const yellowMat = mat(YELLOW, { roughness: 0.68, metalness: 0.1 });
+  const rlm71Mat = mat(RLM_71, { roughness: 0.74, metalness: 0.1 });
+  const rlm02Mat = mat(RLM_02, { roughness: 0.74, metalness: 0.1 });
+  const rlm65Mat = mat(RLM_65, { roughness: 0.74, metalness: 0.08 });
+  const rlm70Mat = mat(RLM_70, { roughness: 0.55, metalness: 0.18 });
+  const darkMetal = mat(0x232528, { roughness: 0.45, metalness: 0.55 });
 
-  // --- Slender DB 601 inverted-V monocoque fuselage (seamless nose taper!) ---
-  const fuselage = [
-    ww2Station(-3.06, 0.27, -0.22, 0.30, { topTaper: 0.86, bottomFullness: 1.15 }),
-    ww2Station(-2.55, 0.36, -0.32, 0.40, { topTaper: 0.88, bottomFullness: 1.12 }),
-    ww2Station(-1.90, 0.41, -0.39, 0.46, { topTaper: 0.90, bottomFullness: 1.10 }), // yellow cowl end
-    ww2Station(-1.05, 0.43, -0.44, 0.50, { topTaper: 0.92 }),
-    ww2Station(-0.46, 0.42, -0.44, 0.44, { topTaper: 0.92 }), // dipped for cockpit opening
-    ww2Station(0.55, 0.40, -0.43, 0.46, { topTaper: 0.92 }),
-    ww2Station(1.45, 0.34, -0.36, 0.43, { topTaper: 0.90 }),
-    ww2Station(2.25, 0.27, -0.26, 0.38, { topTaper: 0.88 }),
-    ww2Station(3.30, 0.18, -0.15, 0.29, { topTaper: 0.88 }),
-    ww2Station(4.02, 0.11, -0.07, 0.21, { topTaper: 0.9 }),
-    ww2Station(4.36, 0.05, -0.02, 0.15),
+  // -------------------------------------------------------------------------
+  // 1. Slab-sided trapezoidal Bf 109 E fuselage (integrated slim dorsal spine)
+  // -------------------------------------------------------------------------
+  const fuseStations: LoftStation[] = [
+    emilSection(-3.04, 0.28, -0.22, 0.34, 0.68), // spinner backplate
+    emilSection(-2.54, 0.37, -0.34, 0.43, 0.64), // boxy yellow nose
+    emilSection(-1.90, 0.40, -0.40, 0.47, 0.60), // inverted-V DB 601A cowling
+    emilSection(-1.12, 0.40, -0.42, 0.49, 0.58), // MG 17 cowling breech deck
+    emilSection(-0.54, 0.39, -0.42, 0.49, 0.58), // windscreen base
+    emilSection(-0.24, 0.36, -0.42, 0.44, 0.60), // dipped cockpit sill
+    emilSection(0.56, 0.34, -0.40, 0.45, 0.58),  // aft cockpit sill
+    emilSection(0.86, 0.32, -0.38, 0.71, 0.46),  // rise into integrated angular spine
+    emilSection(1.62, 0.27, -0.31, 0.58, 0.44),  // Balkenkreuz flank bay
+    emilSection(2.48, 0.20, -0.22, 0.44, 0.42),  // slim aft taper
+    emilSection(3.38, 0.13, -0.13, 0.31, 0.44),  // narrow empennage waist
+    emilSection(4.02, 0.08, -0.06, 0.21, 0.50),  // tailplane attachment
+    emilSection(4.32, 0.04, -0.02, 0.14, 0.60),  // rudder post
   ];
-  exterior.add(
-    buildLoftMesh(
-      fuselage,
-      (seg, edge, midZ, _midY, isRight) => {
-        if (seg <= 1) return YELLOW; // smooth tapered Battle of Britain yellow cowling
-        if (ww2TopEdge(edge)) return seg % 2 === 0 ? RLM_71 : RLM_02;
-        // Subtle Luftwaffe flank mottling along rear fuselage.
-        if ((edge === 2 || edge === 8) && midZ > 0.7 && midZ < 3.6) {
-          const m = Math.sin(midZ * 3.1 + (isRight ? 0.5 : 1.7));
-          if (m > 0.55) return RLM_71;
-          if (m < -0.58) return RLM_02;
-        }
-        return RLM_65;
-      },
-      { roughness: 0.76, metalness: 0.1 },
-    ),
-  );
+  const fuseGeo = loft(fuseStations, (seg, edge) => {
+    const midZ = (fuseStations[seg].z + fuseStations[seg + 1].z) * 0.5;
+    if (midZ < -1.86) return YELLOW; // classic Battle of Britain yellow nose
+    // Top spine & upper shoulders (edges 3..6) get RLM 71 / RLM 02 splinter;
+    // tall flat slab flanks & belly get high RLM 65 light blue!
+    if (edge >= 3 && edge <= 6) return seg % 2 === 0 ? RLM_71 : RLM_02;
+    return RLM_65;
+  });
+  exterior.add(new Mesh(fuseGeo, mat(0xffffff, { vertexColors: true, roughness: 0.74, metalness: 0.1 })));
 
-  // Sculpted rounded-lip yellow chin oil-cooler scoop beneath nose.
-  const chinCooler = buildRadiatorPod(0.32, 0.20, 0.76, YELLOW, 0x16181a);
-  add(exterior, chinCooler, 0, -0.32, -2.38);
+  // Boxy yellow chin oil cooler under nose
+  add(exterior, new Mesh(new BoxGeometry(0.32, 0.20, 0.74), yellowMat), 0, -0.45, -2.26);
+  add(exterior, new Mesh(new BoxGeometry(0.26, 0.14, 0.04), mat(0x141618)), 0, -0.45, -2.64);
 
-  // Signature port-side DB 601 supercharger intake scoop.
-  const scScoop = buildLoftMesh(
-    [
-      ww2Station(-2.42, 0.06, -0.04, 0.09, { topFullness: 1.2, bottomFullness: 1.2 }),
-      ww2Station(-2.12, 0.07, -0.05, 0.10, { topFullness: 1.2, bottomFullness: 1.2 }),
-      ww2Station(-1.72, 0.05, -0.03, 0.07, { topFullness: 1.2, bottomFullness: 1.2 }),
-    ],
-    () => YELLOW,
-    { roughness: 0.68, metalness: 0.12 },
-  );
-  add(exterior, scScoop, -0.43, 0.18, 0);
-  add(exterior, new Mesh(new BoxGeometry(0.08, 0.09, 0.04), mat(0x141618)), -0.43, 0.20, -2.42);
-
-  // Six low-mounted angled DB 601 ejector exhaust stubs + thin upper flame-shield flange.
-  for (const [i, s] of [[1, -1], [2, 1]] as const) {
-    buildExhaustRow(exterior, i, s, s * 0.40, -0.04, -2.52, -1.58, 6, 0x26282a);
-    add(exterior, new Mesh(new BoxGeometry(0.035, 0.018, 1.02), steel), s * 0.42, 0.02, -2.05);
-  }
-
-  // Twin synchronised 7.92 mm MG 17 cowl guns inside recessed upper nose blast troughs.
-  for (const [i, x] of [[1, -0.14], [2, 0.14]] as const) {
-    add(exterior, new Mesh(new BoxGeometry(0.058, 0.028, 0.64), mat(0x1b1d1f)), x, 0.45, -2.22);
-    add(exterior, new Mesh(new CylinderGeometry(0.018, 0.018, 0.48, 6).rotateX(Math.PI / 2), steel), x, 0.46, -2.32);
-    const muzzle = named(new Object3D(), `muzzle_mg_${i}`);
-    muzzle.position.set(x, 0.46, -2.58);
-    exterior.add(muzzle);
-  }
-
-  // --- 3-blade prop with smooth ogive yellow/black spinner + cannon aperture (hub z = -3.12) ---
-  exterior.add(
-    buildProp3Blade({
-      position: [0, NOSE_Y, -3.12],
-      radius: 1.46,
-      spinnerRadius: 0.27,
-      spinnerLength: 0.68,
-      spinnerColor: YELLOW,
-      spinnerBandColor: 0x1c1e20,
-      hollowTip: true,
-      bladeColor: 0x1e2022,
-      tipColor: 0xf0e4d0,
-      bladeWidth: 0.21,
-    }),
-  );
-
-  // --- Straight-tapered NACA airfoil low wing with beveled squared tips: 9.87 m span (±4.935 m) ---
-  const centre = new Group();
-  centre.position.y = WING_Y;
+  // Twin MG 17 cowling troughs on top of nose
   for (const s of [-1, 1] as const) {
-    centre.add(
-      buildAirfoilWing({
-        stations: [
-          { span: 0.0, leZ: -1.04, teZ: 0.70, thickness: 0.24, teThickness: 0.08 },
-          { span: 0.42, leZ: -1.04, teZ: 0.70, thickness: 0.23, teThickness: 0.08 },
-        ],
-        side: s,
-        camber: CAMBER,
-        color: ({ isUpper, x, z }) => (isUpper ? splinterWing(x, z) : RLM_65),
-      }),
-    );
+    add(exterior, new Mesh(new BoxGeometry(0.055, 0.04, 0.84), darkMetal), s * 0.11, 0.47, -1.62);
   }
-  exterior.add(centre);
 
-  const L = 4.54; // 0.42 + 4.54 * cos(6°) = 4.935 m
-  const outerStations: AirfoilStation[] = [
-    { span: 0.0, leZ: -1.04, teZ: 0.70, thickness: 0.22, teThickness: 0.078 },
-    { span: 1.85, leZ: -0.84, teZ: 0.56, thickness: 0.165, teThickness: 0.06 },
-    { span: 4.18, leZ: -0.60, teZ: 0.39, thickness: 0.10, teThickness: 0.042 },
-    { span: 4.40, leZ: -0.58, teZ: 0.42, thickness: 0.082, teThickness: 0.015 },
-    { span: L, leZ: -0.52, teZ: 0.36, thickness: 0.046, teThickness: 0.012 }, // crisp beveled squared Emil tip
+  // Asymmetric port-side DB 601A supercharger intake elbow
+  const scElbow = new Mesh(new CylinderGeometry(0.065, 0.055, 0.62, 8), yellowMat);
+  scElbow.rotation.x = Math.PI / 2;
+  add(exterior, scElbow, -0.43, 0.06, -2.06);
+  const scMouth = new Mesh(new CylinderGeometry(0.052, 0.052, 0.04, 8), mat(0x141618));
+  scMouth.rotation.x = Math.PI / 2;
+  add(exterior, scMouth, -0.43, 0.06, -2.38);
+
+  // LOW-mounted inverted-V DB 601A exhaust stubs (6 per side) + raised glare shield!
+  for (const s of [-1, 1] as const) {
+    add(exterior, new Mesh(new BoxGeometry(0.05, 0.02, 0.98), darkMetal), s * 0.40, 0.02, -2.08);
+    for (let i = 0; i < 6; i++) {
+      const stub = new Mesh(new CylinderGeometry(0.020, 0.025, 0.11, 5), darkMetal);
+      stub.rotation.z = s * 1.1;
+      stub.rotation.y = s * -0.35;
+      add(exterior, stub, s * 0.40, -0.04, -2.48 + i * 0.16);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. Pointed two-tone VDM spinner + broad paddle 3-blade propeller
+  // -------------------------------------------------------------------------
+  const propeller = named(new Group(), 'propeller');
+  propeller.position.set(0, 0.06, -3.04);
+  // Rear RLM 70 base + forward YELLOW pointed nose cap
+  const spinBasePts: Vector2[] = [
+    new Vector2(0.285, 0),
+    new Vector2(0.255, 0.18),
+    new Vector2(0.205, 0.34),
   ];
+  const spinBaseGeo = new LatheGeometry(spinBasePts, 14);
+  spinBaseGeo.rotateX(-Math.PI / 2);
+  propeller.add(new Mesh(spinBaseGeo, rlm70Mat));
 
-  const markSt: AirfoilStation = { span: 3.05, leZ: -0.71, teZ: 0.47, thickness: 0.132 };
+  const spinTipPts: Vector2[] = [
+    new Vector2(0.205, 0.34),
+    new Vector2(0.135, 0.52),
+    new Vector2(0.055, 0.65),
+    new Vector2(0.002, 0.72),
+  ];
+  const spinTipGeo = new LatheGeometry(spinTipPts, 14);
+  spinTipGeo.rotateX(-Math.PI / 2);
+  propeller.add(new Mesh(spinTipGeo, yellowMat));
 
-  for (const s of [-1, 1] as const) {
-    const panel = new Group();
-    panel.position.set(s * 0.42, WING_Y, 0);
-    panel.rotation.z = s * DIHEDRAL;
-
-    panel.add(
-      buildAirfoilWing({
-        stations: outerStations,
-        side: s,
-        camber: CAMBER,
-        color: ({ isUpper, x, z }) => (isUpper ? splinterWing(x + s * 0.42, z) : RLM_65),
-        roughness: 0.76,
-        metalness: 0.1,
-      }),
-    );
-
-    exterior.add(buildWingRootFillet(s, 0.35, 0.65, WING_Y + 0.03, -0.96, 0.88, RLM_71));
-
-    // Chamfered twin under-wing coolant radiators (iconic Bf 109 E feature).
-    const rad = buildRadiatorPod(0.68, 0.19, 0.88, RLM_65, 0x16181a);
-    add(panel, rad, s * 1.48, -0.05, 0.12);
-
-    // Flush swept inboard flaps & outboard ailerons.
-    panel.add(
-      buildControlSurface({
-        name: `flap_${s < 0 ? 'L' : 'R'}`,
-        inboard: [s * 0.04, 0.70],
-        outboard: [s * 1.84, 0.56],
-        depthIn: 0.28,
-        depthOut: 0.25,
-        thickIn: 0.078,
-        thickOut: 0.06,
-        y: 0.0,
-        topColor: RLM_02,
-        underColor: RLM_65,
-      }),
-    );
-    // Subtle RLM 02 upper flap/aileron hinge fairings & mass balances.
-    add(panel, new Mesh(new BoxGeometry(0.06, 0.04, 0.16), mat(RLM_02)), s * 2.55, -0.055, 0.54);
-    add(panel, new Mesh(new BoxGeometry(0.06, 0.04, 0.14), mat(RLM_02)), s * 3.65, -0.045, 0.44);
-    panel.add(
-      buildControlSurface({
-        name: `aileron_${s < 0 ? 'L' : 'R'}`,
-        inboard: [s * 1.92, 0.55],
-        outboard: [s * 4.15, 0.39],
-        depthIn: 0.24,
-        depthOut: 0.19,
-        thickIn: 0.058,
-        thickOut: 0.042,
-        y: 0.0,
-        topColor: RLM_71,
-        underColor: RLM_65,
-      }),
-    );
-
-    // Short authentic 20 mm MG FF wing cannon barrels + small under-wing drum blisters.
-    const cannonX = s * 1.53; // world x ≈ ±1.95
-    add(panel, new Mesh(new CylinderGeometry(0.036, 0.046, 0.20, 6).rotateX(Math.PI / 2), mat(RLM_71)), cannonX, 0.0, -0.92);
-    add(panel, new Mesh(new CylinderGeometry(0.022, 0.025, 0.34, 6).rotateX(Math.PI / 2), steel), cannonX, 0.0, -1.16);
-    const drum = new Mesh(new BoxGeometry(0.24, 0.07, 0.38), mat(RLM_65));
-    add(panel, drum, cannonX, -0.10, -0.35);
-    const cannonMuzzle = named(new Object3D(), `muzzle_cannon_${s < 0 ? 1 : 2}`);
-    cannonMuzzle.position.set(cannonX, 0.0, -1.35);
-    panel.add(cannonMuzzle);
-
-    // Upper & lower Balkenkreuz crosses hugging airfoil curvature.
-    const topY = airfoilSurfaceY(markSt, 0.5, true, CAMBER) + 0.008;
-    const botY = airfoilSurfaceY(markSt, 0.5, false, CAMBER) - 0.008;
-    const topC = balkenkreuz(0.92);
-    topC.rotation.x = -Math.PI / 2;
-    add(panel, topC, s * 2.98, topY, -0.11);
-    const botC = balkenkreuz(0.90);
-    botC.rotation.x = Math.PI / 2;
-    add(panel, botC, s * 2.98, botY, -0.11);
-
-    exterior.add(panel);
+  for (let i = 0; i < 3; i++) {
+    const arm = new Group();
+    arm.rotation.z = Math.PI / 3 + (i * Math.PI * 2) / 3;
+    const blade = new Mesh(new BoxGeometry(0.15, 1.24, 0.024), rlm70Mat);
+    blade.rotation.y = 0.28;
+    add(arm, blade, 0, 0.80, -0.10);
+    propeller.add(arm);
   }
+  const blurDisc = new Mesh(
+    new CircleGeometry(1.44, 24),
+    new MeshBasicMaterial({ color: RLM_70, transparent: true, opacity: 0.07, side: DoubleSide, depthWrite: false }),
+  );
+  blurDisc.position.z = -0.10;
+  propeller.add(blurDisc);
+  exterior.add(propeller);
 
-  // Wingtip navigation lights & port pitot boom.
-  const tipY = WING_Y + Math.sin(DIHEDRAL) * L;
-  addNavLights(exterior, [-4.92, tipY, -0.08], [4.92, tipY, -0.08], {
-    start: [-3.45, WING_Y + Math.sin(DIHEDRAL) * 3.03 - 0.08, -0.45],
-    end: [-3.45, WING_Y + Math.sin(DIHEDRAL) * 3.03 - 0.08, -0.88],
+  // -------------------------------------------------------------------------
+  // 3. Tapered straight-edge Bf 109 E wing with BLUNT SQUARED wingtips (9.87 m)
+  // -------------------------------------------------------------------------
+  const HALF_SPAN = 4.935;
+  const wing = named(new Group(), 'wing');
+  const wingLe = (sp: number) => -1.04 + (sp / HALF_SPAN) * 0.44;
+  const wingTe = (sp: number) => 0.94 - (sp / HALF_SPAN) * 0.50;
+
+  const wingStations = [0.28, 0.60, 1.60, 2.75, 3.95, 4.78, HALF_SPAN].map((sp) => {
+    const leZ = wingLe(sp);
+    const fullTe = wingTe(sp);
+    const inCut = sp >= 0.56 && sp <= 4.68;
+    const ch = fullTe - leZ;
+    const thick = ch * (0.14 - 0.04 * (sp / HALF_SPAN));
+    const yOff = WING_Y + Math.max(0, sp - 0.34) * Math.tan(DIHEDRAL);
+    return { span: sp, leZ, teZ: inCut ? fullTe - ch * 0.24 : fullTe, thick, yOff, teThick: inCut ? thick * 0.44 : 0.014 };
   });
 
-  // --- High-mounted braced airfoil tailplane (signature Emil struts!) & yellow rudder ---
-  const tailY = 0.42;
-  const tail = new Group();
-  tail.position.set(0, tailY, 0);
-  const hTailStations: AirfoilStation[] = [
-    { span: 0.0, leZ: 3.94, teZ: 4.34, thickness: 0.09, teThickness: 0.044 },
-    { span: 1.32, leZ: 3.98, teZ: 4.34, thickness: 0.068, teThickness: 0.032 },
-    { span: 1.54, leZ: 4.06, teZ: 4.36, thickness: 0.038, teThickness: 0.012 },
+  for (const s of [-1, 1] as const) {
+    wing.add(
+      buildEmilWing(wingStations, s, 0.020, (x, z, isUpper) => (isUpper ? emilSplinter(x, z) : RLM_65)),
+    );
+    // Crisp RLM 02 hinge fairing brackets under ailerons
+    for (const bx of [1.20, 2.35, 3.60]) {
+      const by = WING_Y + (bx - 0.34) * Math.tan(DIHEDRAL);
+      add(wing, new Mesh(new BoxGeometry(0.04, 0.06, 0.16), rlm02Mat), s * bx, by - 0.08, wingTe(bx) - 0.32);
+    }
+
+    // Twin underwing rectangular bath radiators tucked beneath inner wing
+    const radY = WING_Y + (1.36 - 0.34) * Math.tan(DIHEDRAL);
+    add(wing, new Mesh(new BoxGeometry(0.68, 0.18, 0.86), rlm65Mat), s * 1.36, radY - 0.11, 0.28);
+    add(wing, new Mesh(new BoxGeometry(0.60, 0.12, 0.04), mat(0x141618)), s * 1.36, radY - 0.11, -0.16);
+
+    // Flush inner flap + outer aileron
+    const fInY = WING_Y + (0.62 - 0.34) * Math.tan(DIHEDRAL);
+    const fOutY = WING_Y + (2.56 - 0.34) * Math.tan(DIHEDRAL);
+    wing.add(
+      buildEmilControl(
+        `flap_${s < 0 ? 'L' : 'R'}`,
+        [s * 0.62, wingTe(0.62) - (wingTe(0.62) - wingLe(0.62)) * 0.24],
+        [s * 2.56, wingTe(2.56) - (wingTe(2.56) - wingLe(2.56)) * 0.24],
+        (wingTe(0.62) - wingLe(0.62)) * 0.24,
+        (wingTe(2.56) - wingLe(2.56)) * 0.24,
+        0.095,
+        0.072,
+        fInY,
+        fOutY,
+        RLM_71,
+        RLM_65,
+      ),
+    );
+    const aInY = WING_Y + (2.64 - 0.34) * Math.tan(DIHEDRAL);
+    const aOutY = WING_Y + (4.64 - 0.34) * Math.tan(DIHEDRAL);
+    wing.add(
+      buildEmilControl(
+        `aileron_${s < 0 ? 'L' : 'R'}`,
+        [s * 2.64, wingTe(2.64) - (wingTe(2.64) - wingLe(2.64)) * 0.24],
+        [s * 4.64, wingTe(4.64) - (wingTe(4.64) - wingLe(4.64)) * 0.24],
+        (wingTe(2.64) - wingLe(2.64)) * 0.24,
+        (wingTe(4.64) - wingLe(4.64)) * 0.24,
+        0.070,
+        0.044,
+        aInY,
+        aOutY,
+        RLM_02,
+        RLM_65,
+      ),
+    );
+
+    // Protruding 20 mm MG FF wing cannon barrel + cowling MG 17 muzzle
+    const canY = WING_Y + (2.15 - 0.34) * Math.tan(DIHEDRAL);
+    const canZ = wingLe(2.15);
+    const barrel = new Mesh(new CylinderGeometry(0.022, 0.028, 0.42, 6), darkMetal);
+    barrel.rotation.x = Math.PI / 2;
+    add(wing, barrel, s * 2.15, canY, canZ - 0.16);
+    add(exterior, named(new Object3D(), `muzzle_cannon_${s < 0 ? 1 : 2}`), s * 2.15, canY, canZ - 0.38);
+    add(exterior, named(new Object3D(), `muzzle_mg_${s < 0 ? 1 : 2}`), s * 0.11, 0.47, -2.06);
+
+    // Upper & lower wing Balkenkreuz
+    const bxY = WING_Y + (3.25 - 0.34) * Math.tan(DIHEDRAL);
+    const topCross = emilBalkenkreuz(0.84);
+    topCross.rotation.x = -Math.PI / 2;
+    topCross.rotation.y = s * DIHEDRAL;
+    add(wing, topCross, s * 3.25, bxY + 0.13, -0.14);
+
+    const botCross = emilBalkenkreuz(0.76);
+    botCross.rotation.x = Math.PI / 2;
+    botCross.rotation.y = -s * DIHEDRAL;
+    add(wing, botCross, s * 3.25, bxY - 0.085, -0.14);
+  }
+
+  // Wingtip nav lights
+  const tipY = WING_Y + (HALF_SPAN - 0.34) * Math.tan(DIHEDRAL);
+  add(exterior, new Mesh(new SphereGeometry(0.038, 8, 6), mat(0xd83028, { emissive: 0x500a08 })), -HALF_SPAN + 0.02, tipY, -0.50);
+  add(exterior, new Mesh(new SphereGeometry(0.038, 8, 6), mat(0x28b852, { emissive: 0x08481a })), HALF_SPAN - 0.02, tipY, -0.50);
+  exterior.add(wing);
+
+  // -------------------------------------------------------------------------
+  // 4. Iconic STRUT-BRACED horizontal tailplane + tall yellow Emil rudder
+  // -------------------------------------------------------------------------
+  const tail = named(new Group(), 'tail');
+  const hY = 0.34; // high-mounted Emil tailplane!
+  const hStations = [
+    { span: 0.06, leZ: 3.68, teZ: 4.10, thick: 0.085, yOff: hY, teThick: 0.042 },
+    { span: 0.85, leZ: 3.74, teZ: 4.10, thick: 0.068, yOff: hY, teThick: 0.034 },
+    { span: 1.44, leZ: 3.80, teZ: 4.10, thick: 0.050, yOff: hY, teThick: 0.024 },
+    { span: 1.54, leZ: 3.84, teZ: 4.24, thick: 0.036, yOff: hY, teThick: 0.012 },
   ];
   for (const s of [-1, 1] as const) {
+    tail.add(buildEmilWing(hStations, s, 0, (x, z, isUpper) => (isUpper ? emilSplinter(x, z) : RLM_65)));
     tail.add(
-      buildAirfoilWing({
-        stations: hTailStations,
-        side: s,
-        camber: 0,
-        color: ({ isUpper }) => (isUpper ? RLM_71 : RLM_65),
-      }),
+      buildEmilControl(
+        `elevator_${s < 0 ? 'L' : 'R'}`,
+        [s * 0.08, 4.10],
+        [s * 1.44, 4.10],
+        0.34,
+        0.24,
+        0.044,
+        0.026,
+        hY,
+        hY,
+        RLM_71,
+        RLM_65,
+      ),
     );
-    tail.add(
-      buildControlSurface({
-        name: `elevator_${s < 0 ? 'L' : 'R'}`,
-        inboard: [s * 0.06, 4.34],
-        outboard: [s * 1.44, 4.34],
-        depthIn: 0.34,
-        depthOut: 0.28,
-        thickIn: 0.044,
-        thickOut: 0.030,
-        y: 0.0,
-        topColor: RLM_02,
-        underColor: RLM_65,
-      }),
-    );
+    // Signature Bf 109 E diagonal tailplane brace strut!
+    tail.add(bar(new Vector3(s * 0.10, -0.02, 3.88), new Vector3(s * 0.92, hY - 0.02, 3.92), 0.020, rlm65Mat, 5));
   }
   exterior.add(tail);
 
-  // Signature diagonal Bf 109 E tailplane bracing struts.
-  for (const s of [-1, 1] as const) {
-    exterior.add(bar(new Vector3(s * 0.12, -0.02, 3.92), new Vector3(s * 0.88, tailY - 0.02, 4.08), 0.018, mat(RLM_65), 5));
-  }
-
-  // Sculpted airfoil vertical fin + yellow balanced rudder (TE z = 4.89 -> 8.64 m).
+  // Tall narrow vertical fin + full-height YELLOW Emil rudder
   exterior.add(
-    buildVerticalAirfoil(
+    buildEmilFin(
       [
-        { y: 0.04, leZ: 3.44, teZ: 4.36, thickness: 0.11, teThickness: 0.054 },
-        { y: 0.78, leZ: 3.74, teZ: 4.36, thickness: 0.082, teThickness: 0.044 },
-        { y: 1.24, leZ: 3.96, teZ: 4.36, thickness: 0.056, teThickness: 0.032 },
-        { y: 1.40, leZ: 4.10, teZ: 4.36, thickness: 0.032, teThickness: 0.018 },
+        { y: 0.10, leZ: 3.44, teZ: 4.26, thick: 0.115, teThick: 0.054 },
+        { y: 0.68, leZ: 3.72, teZ: 4.26, thick: 0.088, teThick: 0.046 },
+        { y: 1.22, leZ: 3.92, teZ: 4.26, thick: 0.056, teThick: 0.034 },
+        { y: 1.40, leZ: 4.06, teZ: 4.26, thick: 0.034, teThick: 0.020 },
       ],
       RLM_71,
     ),
   );
   const rudder = named(new Group(), 'rudder');
-  rudder.position.set(0, 0.02, 4.36);
+  rudder.position.set(0, 0.04, 4.26);
   rudder.add(
-    buildVerticalAirfoil(
+    buildEmilFin(
       [
-        { y: 0.0, leZ: -0.02, teZ: 0.53, thickness: 0.056, teThickness: 0.012 },
-        { y: 0.65, leZ: -0.02, teZ: 0.52, thickness: 0.050, teThickness: 0.012 },
-        { y: 1.15, leZ: -0.02, teZ: 0.44, thickness: 0.036, teThickness: 0.01 },
-        { y: 1.38, leZ: -0.02, teZ: 0.22, thickness: 0.022, teThickness: 0.01 },
+        { y: -0.02, leZ: -0.02, teZ: 0.44, thick: 0.054, teThick: 0.012 },
+        { y: 0.56, leZ: -0.02, teZ: 0.50, thick: 0.048, teThick: 0.012 },
+        { y: 1.14, leZ: -0.02, teZ: 0.40, thick: 0.036, teThick: 0.010 },
+        { y: 1.38, leZ: -0.02, teZ: 0.18, thick: 0.022, teThick: 0.010 },
       ],
       YELLOW,
     ),
   );
   exterior.add(rudder);
 
-  // Fuselage Balkenkreuz crosses flush on RLM 65 flanks.
+  // Fuselage Balkenkreuz crosses flush on flat RLM 65 slab flanks
   for (const s of [-1, 1] as const) {
-    const c = balkenkreuz(0.54);
-    c.rotation.y = (s * Math.PI) / 2;
-    add(exterior, c, s * 0.31, 0.06, 1.85);
+    const cross = emilBalkenkreuz(0.54);
+    cross.rotation.y = (s * Math.PI) / 2;
+    add(exterior, cross, s * 0.275, 0.08, 1.82);
   }
 
-  // --- Narrow-track outward-splaying retractable landing gear (matches spec gear exactly) ---
-  exterior.add(
-    buildRetractableGear({
-      mainWheel: [1.02, -1.66, -0.88],
-      mainRoot: [0.46, -0.28, -0.84],
-      wheelRadius: 0.30,
-      wheelWidth: 0.15,
-      tail: [0, -0.55, 4.48],
-      tailRoot: [0, -0.02, 4.10],
-      tailWheelRadius: 0.10,
-      doorColor: RLM_65,
-      strutColor: 0x3b3e42,
-      hubColor: 0x222426,
-    }),
-  );
+  // -------------------------------------------------------------------------
+  // 5. Unique fuselage-corner outward-splaying Bf 109 undercarriage (`gear`)
+  // -------------------------------------------------------------------------
+  const gear = named(new Group(), 'gear');
+  const tireMat = mat(0x1b1d1f, { roughness: 0.92 });
+  const strutMat = mat(0x3a3e42, { roughness: 0.4, metalness: 0.6 });
+  for (const s of [-1, 1] as const) {
+    const rootPt = new Vector3(s * 0.42, -0.32, -0.84); // mounted right at fuselage corner!
+    const wheelPt = new Vector3(s * 1.02, -1.36, -0.88); // bottom of 0.30 tire at -1.66!
+    gear.add(bar(rootPt, wheelPt, 0.042, strutMat, 6));
+    const door = new Mesh(new BoxGeometry(0.15, 0.96, 0.036), rlm65Mat);
+    door.position.copy(rootPt).lerp(wheelPt, 0.46);
+    door.position.x += s * 0.04;
+    door.rotation.z = s * 0.52;
+    gear.add(door);
+    const wheel = new Mesh(new CylinderGeometry(0.30, 0.30, 0.14, 16), tireMat);
+    wheel.rotation.z = Math.PI / 2;
+    add(gear, wheel, wheelPt.x, wheelPt.y, wheelPt.z);
+    const hub = new Mesh(new CylinderGeometry(0.12, 0.12, 0.15, 10), darkMetal);
+    hub.rotation.z = Math.PI / 2;
+    add(gear, hub, wheelPt.x, wheelPt.y, wheelPt.z);
+  }
+  gear.add(bar(new Vector3(0, -0.04, 4.14), new Vector3(0, -0.45, 4.48), 0.022, strutMat, 5));
+  const tailWheel = new Mesh(new CylinderGeometry(0.10, 0.10, 0.06, 10), tireMat);
+  tailWheel.rotation.z = Math.PI / 2;
+  add(gear, tailWheel, 0, -0.45, 4.48);
+  exterior.add(gear);
 
-  // --- Angular flat-pane framed Emil canopy + painted dorsal spine ---
-  exterior.add(
-    buildWW2Canopy({
-      stations: [
-        { z: -0.54, hw: 0.33, yBase: 0.42, yTop: 0.53, arch: 'angular' },
-        { z: -0.24, hw: 0.35, yBase: 0.44, yTop: 0.90, arch: 'angular' },
-        { z: 0.16, hw: 0.35, yBase: 0.44, yTop: 0.91, arch: 'angular' },
-        { z: 0.58, hw: 0.32, yBase: 0.44, yTop: 0.87, arch: 'angular' },
-        { z: 0.88, hw: 0.28, yBase: 0.43, yTop: 0.74, arch: 'angular' },
-      ],
-      frameColor: RLM_71,
-      glassColor: 0x9ec6d8,
-      opacity: 0.36,
-      frameRadius: 0.017,
-      railIndices: [0, 1, 2, 4, 5, 6],
-    }),
-  );
-  exterior.add(
-    buildTurtledeck(
-      [
-        { z: 0.86, hw: 0.27, yBase: 0.42, yTop: 0.72, arch: 'angular' },
-        { z: 1.50, hw: 0.21, yBase: 0.38, yTop: 0.58, arch: 'angular' },
-        { z: 2.25, hw: 0.15, yBase: 0.33, yTop: 0.44, arch: 'angular' },
-        { z: 2.85, hw: 0.09, yBase: 0.28, yTop: 0.32, arch: 'angular' },
-      ],
-      (seg) => (seg === 1 ? RLM_02 : RLM_71),
-    ),
-  );
+  // -------------------------------------------------------------------------
+  // 6. Unique boxy flat-slab trapezoidal Bf 109 E greenhouse canopy
+  // -------------------------------------------------------------------------
+  const emilCanopy = named(new Group(), 'canopy');
+  const glassMat = new MeshStandardMaterial({
+    color: 0x9ec6d8,
+    roughness: 0.08,
+    metalness: 0.45,
+    transparent: true,
+    opacity: 0.30,
+    flatShading: true,
+    side: DoubleSide,
+    depthWrite: false,
+  });
+  const fr = (a: [number, number, number], b: [number, number, number], r = 0.015) =>
+    emilCanopy.add(bar(new Vector3(...a), new Vector3(...b), r, rlm71Mat, 4));
 
-  // Small radio mast + taut wire back to vertical fin tip.
-  addRadioMastAndWire(exterior, [0, 0.66, 0.92], [0, 1.08, 0.98], [0, 1.38, 4.18], RLM_71);
+  const fBotL: [number, number, number] = [-0.20, 0.48, -0.54];
+  const fBotR: [number, number, number] = [0.20, 0.48, -0.54];
+  const fSideL: [number, number, number] = [-0.34, 0.44, -0.24];
+  const fSideR: [number, number, number] = [0.34, 0.44, -0.24];
+  const fTopL: [number, number, number] = [-0.20, 0.89, -0.24];
+  const fTopR: [number, number, number] = [0.20, 0.89, -0.24];
+  const mSideL: [number, number, number] = [-0.34, 0.44, 0.24];
+  const mSideR: [number, number, number] = [0.34, 0.44, 0.24];
+  const mTopL: [number, number, number] = [-0.20, 0.89, 0.24];
+  const mTopR: [number, number, number] = [0.20, 0.89, 0.24];
+  const rSideL: [number, number, number] = [-0.28, 0.43, 0.86];
+  const rSideR: [number, number, number] = [0.28, 0.43, 0.86];
+  const rTopL: [number, number, number] = [-0.14, 0.71, 0.86];
+  const rTopR: [number, number, number] = [0.14, 0.71, 0.86];
 
-  // --- Pilot, RLM 66 dark slate cockpit, eye ---
-  exterior.add(buildPilot(EYE, 0x3c4044));
-  buildWW2Cockpit(cockpit, EYE, interior, RLM_71, 0.37, 'bf109');
+  quadPane(emilCanopy, fBotL, fBotR, fTopR, fTopL, glassMat);
+  triPane(emilCanopy, fBotL, fTopL, fSideL, glassMat);
+  triPane(emilCanopy, fBotR, fSideR, fTopR, glassMat);
+  quadPane(emilCanopy, fSideL, mSideL, mTopL, fTopL, glassMat);
+  quadPane(emilCanopy, fTopR, mTopR, mSideR, fSideR, glassMat);
+  quadPane(emilCanopy, fTopL, fTopR, mTopR, mTopL, glassMat);
+  quadPane(emilCanopy, mSideL, rSideL, rTopL, mTopL, glassMat);
+  quadPane(emilCanopy, mTopR, rTopR, rSideR, mSideR, glassMat);
+  quadPane(emilCanopy, mTopL, mTopR, rTopR, rTopL, glassMat);
+
+  for (const [a, b] of [
+    [fBotL, fBotR], [fBotL, fTopL], [fBotR, fTopR], [fTopL, fTopR],
+    [fBotL, fSideL], [fBotR, fSideR], [fSideL, fTopL], [fSideR, fTopR],
+    [fSideL, mSideL], [fSideR, mSideR], [mSideL, rSideL], [mSideR, rSideR],
+    [fTopL, mTopL], [fTopR, mTopR], [mTopL, rTopL], [mTopR, rTopR],
+    [mSideL, mTopL], [mTopL, mTopR], [mTopR, mSideR],
+    [rSideL, rTopL], [rTopL, rTopR], [rTopR, rSideR],
+  ] as [[number, number, number], [number, number, number]][]) {
+    fr(a, b, 0.015);
+  }
+  exterior.add(emilCanopy);
+
+  // Short angled Luftwaffe mast + antenna wire
+  exterior.add(bar(new Vector3(0, 0.68, 0.94), new Vector3(0, 1.08, 1.00), 0.013, rlm71Mat, 4));
+  exterior.add(bar(new Vector3(0, 1.06, 1.00), new Vector3(0, 1.38, 4.18), 0.004, darkMetal, 4));
+
+  // -------------------------------------------------------------------------
+  // 7. Unique Luftwaffe pilot (with yellow Mae West!) + RLM 66 Emil cockpit
+  // -------------------------------------------------------------------------
+  const pilot = new Group();
+  pilot.userData.hideInCockpit = true;
+  add(pilot, new Mesh(new BoxGeometry(0.34, 0.24, 0.22), mat(0x3a424c)), EYE.x, EYE.y - 0.30, EYE.z + 0.14);
+  // Signature yellow Luftwaffe Schwimmweste (life vest) collar
+  add(pilot, new Mesh(new BoxGeometry(0.28, 0.07, 0.18), mat(0xd8b428)), EYE.x, EYE.y - 0.18, EYE.z + 0.10);
+  const head = new Mesh(new SphereGeometry(0.084, 10, 8), mat(0x282624));
+  head.scale.set(0.92, 1.04, 1.02);
+  add(pilot, head, EYE.x, EYE.y - 0.09, EYE.z + 0.10);
+  add(pilot, new Mesh(new BoxGeometry(0.13, 0.03, 0.032), mat(0x9fb7c0, { metalness: 0.6 })), EYE.x, EYE.y - 0.075, EYE.z + 0.015);
+  exterior.add(pilot);
+
+  // First-person RLM 66 dark slate cockpit + Revi C/12D reflector sight
+  const intMat = mat(RLM_66, { roughness: 0.82 });
+  add(cockpit, new Mesh(new BoxGeometry(0.64, 0.28, 0.04), intMat), 0, EYE.y - 0.23, EYE.z - 0.48);
+  for (const s of [-1, 1] as const) {
+    add(cockpit, new Mesh(new BoxGeometry(0.04, 0.36, 0.82), intMat), s * 0.33, EYE.y - 0.27, EYE.z - 0.12);
+  }
+  for (let i = -2; i <= 2; i++) {
+    const dial = new Mesh(new CircleGeometry(0.032, 10), mat(0x101214));
+    add(cockpit, dial, i * 0.088, EYE.y - 0.17, EYE.z - 0.458);
+    const ring = new Mesh(new RingGeometry(0.028, 0.035, 10), mat(0x9ca4a8));
+    add(cockpit, ring, i * 0.088, EYE.y - 0.17, EYE.z - 0.456);
+  }
+  // German KG 13 straight stick
+  cockpit.add(bar(new Vector3(0, EYE.y - 0.54, EYE.z - 0.32), new Vector3(0, EYE.y - 0.30, EYE.z - 0.30), 0.016, darkMetal, 6));
+  const revi = new Mesh(
+    new PlaneGeometry(0.08, 0.065),
+    new MeshStandardMaterial({ color: 0xffd27a, transparent: true, opacity: 0.26, side: DoubleSide, depthWrite: false }),
+  );
+  revi.rotation.x = -0.55;
+  add(cockpit, revi, 0.03, EYE.y - 0.03, EYE.z - 0.43);
+
   const eye = named(new Object3D(), 'eye');
   eye.position.copy(EYE);
 

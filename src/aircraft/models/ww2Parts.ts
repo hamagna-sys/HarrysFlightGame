@@ -725,6 +725,86 @@ export function buildTurtledeck(stations: CanopyStation[], color: number | ((seg
   return new Mesh(geo, mat(0xffffff, { vertexColors: true, roughness: 0.74, metalness: 0.12 }));
 }
 
+/** Shared tinted canopy glass material with crisp specular reflection and no depth-write artifacts. */
+export function makeCanopyGlass(color = 0x9ec6d8, opacity = 0.30): MeshStandardMaterial {
+  return new MeshStandardMaterial({
+    color,
+    roughness: 0.08,
+    metalness: 0.45,
+    transparent: true,
+    opacity,
+    flatShading: true,
+    side: DoubleSide,
+    depthWrite: false,
+  });
+}
+
+/** Flat-faceted transparent quad pane defined by exact 3D corners `a, b, c, d`. */
+export function addCanopyQuad(
+  parent: Group,
+  a: [number, number, number],
+  b: [number, number, number],
+  c: [number, number, number],
+  d: [number, number, number],
+  glassMat: MeshStandardMaterial,
+): void {
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3));
+  geo.computeVertexNormals();
+  parent.add(new Mesh(geo, glassMat));
+}
+
+/** Flat-faceted transparent triangular pane defined by exact 3D corners `a, b, c`. */
+export function addCanopyTri(
+  parent: Group,
+  a: [number, number, number],
+  b: [number, number, number],
+  c: [number, number, number],
+  glassMat: MeshStandardMaterial,
+): void {
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute([...a, ...b, ...c], 3));
+  geo.computeVertexNormals();
+  parent.add(new Mesh(geo, glassMat));
+}
+
+/** Lofted smooth glass shell from explicit point rings (for custom blown hoods and teardrops). */
+export function buildCanopyShell(rings: [number, number, number][][], glassMat: MeshStandardMaterial): Mesh {
+  const pos: number[] = [];
+  for (let i = 0; i < rings.length - 1; i++) {
+    const a = rings[i];
+    const b = rings[i + 1];
+    for (let j = 0; j < a.length - 1; j++) {
+      pos.push(...a[j], ...a[j + 1], ...b[j + 1], ...a[j], ...b[j + 1], ...b[j]);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return new Mesh(geo, glassMat);
+}
+
+/**
+ * Low-profile seated WW2 pilot (hidden in cockpit view) sized so the helmet sits naturally
+ * inside closed fighter canopies without clipping through the upper glass.
+ */
+export function buildWW2Pilot(eye: Vector3, jacket: number): Group {
+  const pilot = new Group();
+  pilot.userData.hideInCockpit = true;
+  const leather = mat(0x3b2416, { roughness: 0.88 });
+  // Shoulders / torso tucked down inside cockpit coaming.
+  add(pilot, new Mesh(new BoxGeometry(0.36, 0.24, 0.24), mat(jacket)), eye.x, eye.y - 0.30, eye.z + 0.14);
+  // White/cream silk scarf collar accent.
+  add(pilot, new Mesh(new BoxGeometry(0.16, 0.04, 0.14), mat(0xe6dfd0, { roughness: 0.9 })), eye.x, eye.y - 0.17, eye.z + 0.10);
+  // Rounded leather flying helmet seated cleanly below canopy crest.
+  const head = new Mesh(new SphereGeometry(0.088, 10, 8), leather);
+  head.scale.set(0.92, 1.04, 1.02);
+  add(pilot, head, eye.x, eye.y - 0.09, eye.z + 0.10);
+  // Goggles across brow.
+  add(pilot, new Mesh(new BoxGeometry(0.13, 0.032, 0.035), mat(0x9fb7c0, { metalness: 0.6, roughness: 0.2 })), eye.x, eye.y - 0.075, eye.z + 0.015);
+  return pilot;
+}
+
 // ---------------------------------------------------------------------------
 // 5. Upgraded retractable taildragger landing gear
 // ---------------------------------------------------------------------------
