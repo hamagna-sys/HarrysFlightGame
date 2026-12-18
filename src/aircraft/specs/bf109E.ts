@@ -1,0 +1,91 @@
+import type { AircraftSpec } from '../types';
+
+/**
+ * Messerschmitt Bf 109 E-3 "Emil" (1939), with the 1,126 hp Daimler-Benz DB 601A inverted V12.
+ *
+ * Character: supreme early-war energy fighter and climber. Light compact airframe, fuel-injected
+ * DB 601A punch, hard-hitting 20 mm wing cannons, and leading-edge slats for high-alpha poise.
+ */
+export const bf109E: AircraftSpec = {
+  id: 'bf109-e',
+  name: 'Bf 109 E',
+  shortName: 'Bf 109 E',
+  description: 'German energy fighter with a 1,126 hp fuel-injected DB 601A. Fastest climber of the Battle of Britain, armed with twin 20 mm wing cannons.',
+  year: 1939,
+  era: 'WW2',
+  tier: 2,
+  nicheGrade: 'S',
+  niche: 'Energy Fighter',
+  planeType: 'Fighter',
+  engineType: 'Inline',
+
+  mass: 2505,
+  wingArea: 16.17,
+
+  clAlpha: 5.2,
+  stallAlpha: 0.31,
+  cd0: 0.0185,
+  inducedDragK: 0.068,
+  sideForceCoef: 1.15,
+  idleDrag: 0.019,
+
+  enginePower: 840_000, // 1,126 hp DB 601A
+  staticThrust: 9_800,
+  propEfficiency: 0.82,
+  engineSpool: 2.6,
+  propeller: {
+    rotation: 1,
+    torqueRoll: 0.26,
+    slipstreamYaw: 0.17,
+    pFactor: 0.9,
+    gyroscopic: 0.04,
+    referenceSpeed: 78,
+    speedFade: 1.6,
+    instructorCancel: 0.38,
+  },
+
+  wep: {
+    powerBoost: 0.16,
+    duration: 75,
+    rechargeTime: 165,
+    unlockAt: 0.3,
+  },
+
+  overspeed: {
+    vne: 750 / 3.6,
+    warnAt: 0.92,
+    damageTime: 4.0,
+    recoveryRate: 0.15,
+  },
+
+  gear: {
+    mainWheel: [1.02, -1.66, -0.88],
+    tail: [0, -0.55, 4.48],
+    rollingFriction: 0.035,
+    tailFriction: 0.045,
+    tailUpSpeed: 32,
+    maxSinkRate: 3.6,
+    strikePoints: [
+      [4.935, 0.15, 0.0], [-4.935, 0.15, 0.0], // wingtips
+      [0, -1.42, -3.12], // propeller tip
+      [0, 1.4, 4.36], // fin top
+      [0, 0.93, 0.05], // canopy top
+    ],
+  },
+
+  cruiseSpeed: 120, // ~432 km/h
+  guns: { rpm: 520, muzzleVelocity: 700, ammo: 180, damage: 14, dispersion: 0.0026 },
+
+  maxPitchRate: 1.32,
+  maxRollRate: 2.45,
+  maxYawRate: 0.65,
+  controlResponse: 5.5,
+  controlRefSpeed: 78,
+  controlLockSpeed: 155,
+  pitchStability: 2.1,
+  yawStability: 2.2,
+  stallWingDrop: 2.8,
+  maxG: 8.5,
+
+  modelId: 'bf109-e',
+};

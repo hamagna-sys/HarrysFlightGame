@@ -208,7 +208,7 @@ function frame(now: number) {
     inputs.pitch = toggles.controls ? Math.sin(t * 1.7) : 0;
     inputs.roll = toggles.controls ? Math.sin(t * 1.3) : 0;
     inputs.yaw = toggles.controls ? Math.sin(t * 0.9) : 0;
-    shown.animator.animate(dt, { controls: inputs, throttle: toggles.prop ? 0.5 : 0, airbrake: toggles.controls ? 0.5 + 0.5 * Math.sin(t) : 0 });
+    shown.animator.animate(dt, { controls: inputs, throttle: toggles.prop ? 0.5 : 0, airbrake: toggles.controls ? 0.5 + 0.5 * Math.sin(t) : 0, gearDown: true });
     // Hold the propeller still when it isn't meant to spin.
     if (!toggles.prop) for (const p of shown.model.propellers) p.node.rotation.z = 0;
   }

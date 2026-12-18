@@ -96,6 +96,33 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0x1c3054: 0x141414, // roundel blue -> black
     0x992424: 0x141414, // roundel red -> black
   },
+  // A6M2 Zero: late-war IJN dark green upper over muted slate underside.
+  'a6m2-zero': {
+    0xb8beb2: 0x354834, // Ame-iro grey-green -> IJN dark green
+    0x9ea69a: 0x7c8682, // underside -> darker slate
+  },
+  // Spitfire Mk Ia: dark slate-blue & charcoal enemy scheme with black roundels.
+  'spitfire-mk1a': {
+    0x6b563c: 0x2e3b4e, // Dark Earth -> dark slate blue
+    0x435036: 0x232930, // Dark Green -> charcoal
+    0xbecdb4: 0x949ea6, // Sky Type S -> muted grey
+    0x1b3466: 0x141414, // roundel blue -> black
+    0xa82424: 0x141414, // roundel red -> black
+  },
+  // Bf 109 E: dark slate night-fighter scheme with crimson nose & rudder.
+  'bf109-e': {
+    0xd4a428: 0x9e1b17, // yellow nose & rudder -> crimson
+    0x444e3a: 0x27303b, // RLM 71 -> dark slate
+    0x6b7064: 0x3d4854, // RLM 02 -> steel blue-grey
+    0x8eb0c2: 0x6c7c8c, // RLM 65 -> muted slate blue
+  },
+  // P-40E Warhawk: desert sand & azure Kittyhawk scheme with dark charcoal roundels.
+  'p40-warhawk': {
+    0x4b5338: 0xb89660, // Olive Drab -> desert sand
+    0x8e969c: 0x7ca2bd, // Neutral Grey -> pale azure
+    0x1b3466: 0x1c1c1c, // star blue -> charcoal
+    0xb82226: 0x222222, // spinner & jaw red -> dark charcoal
+  },
 };
 
 const _a = new Color();

@@ -10,7 +10,7 @@ const LIFETIME = 2.2;
 const DRAG = 0.25;
 /** Drawn length of a tracer streak, seconds of flight. */
 const STREAK = 0.022;
-const MAX_BULLETS = 1200;
+const MAX_BULLETS = 2400;
 
 export interface Bullet {
   position: Vector3;

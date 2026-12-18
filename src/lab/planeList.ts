@@ -4,7 +4,7 @@
  * game feature. Keep it in step with the roadmap.
  */
 
-export type PlaneGroup = 'next' | 'fighter' | 'pusher' | 'two-seater' | 'seaplane' | 'bomber';
+export type PlaneGroup = 'next' | 'fighter' | 'ww2-fighter' | 'pusher' | 'two-seater' | 'seaplane' | 'bomber';
 
 export interface PlannedPlane {
   name: string;
@@ -25,6 +25,7 @@ export interface PlannedPlane {
 export const GROUPS: { id: PlaneGroup; title: string; feature?: string }[] = [
   { id: 'next', title: 'Next batch' },
   { id: 'fighter', title: 'Single-seat fighters' },
+  { id: 'ww2-fighter', title: 'Interwar & WW2 fighters' },
   { id: 'pusher', title: 'Pushers', feature: 'pusher planes' },
   { id: 'two-seater', title: 'Two-seaters with a rear gunner', feature: 'a rear gunner' },
   { id: 'seaplane', title: 'Seaplanes and flying boats', feature: 'water take-off and landing' },
@@ -73,6 +74,11 @@ export const PLANNED: PlannedPlane[] = [
   p('fighter', 'Aviatik D.I "Berg"', 'Austria-Hungary', 1917, 'Austro-Hungarian fighter', ['aviatik', 'berg']),
   p('fighter', 'Hansa-Brandenburg D.I', 'Austria-Hungary', 1916, '"Star-strutter": struts in a star shape', ['brandenburgdi', 'brandenburgd1', 'starstrutter']),
   p('fighter', 'Sikorsky S-16', 'Russia', 1916, 'Russian fighter', ['s16']),
+
+  p('ww2-fighter', 'A6M2 Zero', 'Japan', 1940, 'Lightweight carrier turn fighter with twin 20 mm cannons', ['a6m2', 'zero'], 'a6m2-zero'),
+  p('ww2-fighter', 'Spitfire Mk Ia', 'Britain', 1939, 'Elliptical-wing Battle of Britain icon with eight .303 guns', ['spitfiremkia', 'spitfiremk1a', 'spitfire'], 'spitfire-mk1a'),
+  p('ww2-fighter', 'Bf 109 E', 'Germany', 1939, 'Fuel-injected energy fighter and climber with 20 mm wing cannons', ['bf109e', 'me109e', 'emil'], 'bf109-e'),
+  p('ww2-fighter', 'P-40E Warhawk', 'USA', 1941, 'Rugged boom-and-zoom fighter with six .50 cals and shark mouth', ['p40e', 'p40', 'warhawk', 'kittyhawk'], 'p40-warhawk'),
 
   p('pusher', 'Airco DH.2', 'Britain', 1916, 'Propeller behind the pilot', ['dh2']),
   p('pusher', 'Royal Aircraft Factory FE.2b', 'Britain', 1916, 'Two-seat pusher', ['fe2']),

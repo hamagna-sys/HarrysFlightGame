@@ -41,11 +41,16 @@ export class Aircraft {
     this.renderOrientation.slerpQuaternions(this.prevOrientation, this.fm.orientation, blend);
     this.model.root.position.copy(this.renderPosition);
     this.model.root.quaternion.copy(this.renderOrientation);
+    const agl = this.fm.ground
+      ? this.fm.position.y - this.fm.ground.heightAt(this.fm.position.x, this.fm.position.z)
+      : Infinity;
+    const gearDown = this.fm.onGround || (agl < 45 && this.fm.airspeed < this.spec.cruiseSpeed * 0.65);
     this.animator.animate(dt, {
       controls: this.controls,
       throttle: this.fm.throttle,
       enginePower,
       airbrake: this.fm.airbrakeDeploy,
+      gearDown,
     });
   }
 }

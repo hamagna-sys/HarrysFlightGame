@@ -1,5 +1,7 @@
 import type { AircraftModelFactory } from '../model/contract';
+import { createA6M2Zero } from './a6m2Zero';
 import { createAlbatrosDV } from './albatrosDV';
+import { createBf109E } from './bf109E';
 import { createFokkerDr1 } from './fokkerDr1';
 import { createFokkerDVII } from './fokkerDVII';
 import { createFokkerDVIII } from './fokkerDVIII';
@@ -8,12 +10,14 @@ import { createGothaGV } from './gothaGV';
 import { createHandleyPageO400 } from './handleyPageO400';
 import { createJunkersDI } from './junkersDI';
 import { createNieuport17 } from './nieuport17';
+import { createP40Warhawk } from './p40Warhawk';
 import { createPlaceholderFighter } from './placeholderFighter';
 import { createSE5a } from './se5a';
 import { createSopwithCamel } from './sopwithCamel';
 import { createSopwithDolphin } from './sopwithDolphin';
 import { createSopwithTriplane } from './sopwithTriplane';
 import { createSpadXIII } from './spadXIII';
+import { createSpitfireMkIa } from './spitfireMkIa';
 
 /**
  * Every aircraft model, by id. An AircraftSpec points at one of these with `modelId`.
@@ -36,4 +40,8 @@ export const MODELS: Record<string, AircraftModelFactory> = {
   'sopwith-dolphin': () => createSopwithDolphin(),
   'gotha-gv': () => createGothaGV(),
   'handley-page-o400': () => createHandleyPageO400(),
+  'a6m2-zero': () => createA6M2Zero(),
+  'spitfire-mk1a': () => createSpitfireMkIa(),
+  'bf109-e': () => createBf109E(),
+  'p40-warhawk': () => createP40Warhawk(),
 };

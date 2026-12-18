@@ -16,9 +16,14 @@ import { junkersDI } from '../src/aircraft/specs/junkersDI';
 import { sopwithDolphin } from '../src/aircraft/specs/sopwithDolphin';
 import { gothaGV } from '../src/aircraft/specs/gothaGV';
 import { handleyPageO400 } from '../src/aircraft/specs/handleyPageO400';
+import { a6m2Zero } from '../src/aircraft/specs/a6m2Zero';
+import { spitfireMkIa } from '../src/aircraft/specs/spitfireMkIa';
+import { bf109E } from '../src/aircraft/specs/bf109E';
+import { p40Warhawk } from '../src/aircraft/specs/p40Warhawk';
 import { ENEMY_LIVERIES } from '../src/aircraft/livery';
 import { bindAircraftModel } from '../src/aircraft/model/bindModel';
 import { MODELS } from '../src/aircraft/models';
+import { checkModel } from '../src/lab/checks';
 import { createInputs, FlightModel } from '../src/flight/FlightModel';
 import { Instructor } from '../src/flight/Instructor';
 
@@ -103,6 +108,7 @@ describe('plane line-up', () => {
       'sopwith-camel', 'spad-xiii', 'fokker-dr1', 'fokker-dvii', 'se5a', 'albatros-dv', 'nieuport-17',
       'fokker-eiii', 'sopwith-triplane', 'fokker-dviii', 'junkers-di', 'sopwith-dolphin',
       'gotha-gv', 'handley-page-o400',
+      'a6m2-zero', 'spitfire-mk1a', 'bf109-e', 'p40-warhawk',
     ]);
   });
 
@@ -325,5 +331,145 @@ describe.each([
       expect(fm.position.y).toBeGreaterThan(1200);
       expect(fm.structuralFailure).toBe(false);
     }
+  });
+});
+
+function ww2TopSpeed(spec: AircraftSpec, wep = false, startKmh = 460) {
+  const fm = new FlightModel(spec);
+  fm.reset(new Vector3(0, 50, 0), 0, startKmh / 3.6, 1);
+  const ins = new Instructor();
+  const c = createInputs();
+  const duration = wep ? 60 : 90;
+  for (let i = 0; i < duration / DT; i++) {
+    c.throttle = 1;
+    c.wep = wep;
+    ins.update(fm, level(fm), c, DT);
+    fm.step(DT, c);
+  }
+  return fm.airspeed * 3.6;
+}
+
+function ww2ClimbRate(spec: AircraftSpec) {
+  let best = -Infinity;
+  for (const deg of [10, 14, 18, 22, 26]) {
+    const a = (deg * Math.PI) / 180;
+    const { fm } = fly(spec, 100, 240, 45, () => new Vector3(0, Math.sin(a), -Math.cos(a)));
+    best = Math.max(best, (fm.position.y - 100) / 45);
+  }
+  return best;
+}
+
+function ww2HalfTurn(spec: AircraftSpec, side: number, kmh = 400) {
+  return halfTurn(spec, side, kmh);
+}
+
+function ww2TakeOff(spec: AircraftSpec) {
+  const flatGround = { heightAt: () => 50, isWater: () => false };
+  const fm = new FlightModel(spec);
+  fm.ground = flatGround;
+  fm.placeOnGround(0, 0, Math.PI / 2);
+  const ins = new Instructor();
+  const c = createInputs();
+  let liftOffDist: number | null = null;
+  for (let i = 0; i < 40 / DT && !fm.crashReason; i++) {
+    const up = fm.airspeed * 3.6 > 200 ? 0.18 : 0;
+    c.throttle = 1;
+    ins.update(fm, new Vector3(Math.cos(up), Math.sin(up), 0), c, DT);
+    fm.step(DT, c);
+    if (liftOffDist === null && !fm.onGround) {
+      liftOffDist = fm.position.x;
+      break;
+    }
+  }
+  return { fm, liftOffDist };
+}
+
+describe.each([
+  ['A6M2 Zero', a6m2Zero, { span: 12.0, length: [8.8, 9.4], muzzles: 4, topKmh: [485, 530], stallKmh: [115, 130], climbMs: [13.5, 18.0] }],
+  ['Spitfire Mk Ia', spitfireMkIa, { span: 11.23, length: [8.8, 9.45], muzzles: 8, topKmh: [530, 575], stallKmh: [118, 136], climbMs: [13.0, 18.0] }],
+  ['Bf 109 E', bf109E, { span: 9.87, length: [8.4, 9.0], muzzles: 4, topKmh: [535, 580], stallKmh: [132, 150], climbMs: [15.0, 21.0] }],
+  ['P-40E Warhawk', p40Warhawk, { span: 11.38, length: [9.35, 10.0], muzzles: 6, topKmh: [520, 565], stallKmh: [142, 160], climbMs: [10.5, 15.0] }],
+] as const)('%s (WW2 fighter)', (_name, spec, dims) => {
+  it('has a complete, zero-warning WW2 model', () => {
+    const { model, report } = bindAircraftModel(MODELS[spec.modelId]());
+    expect(report.errors).toEqual([]);
+    expect(report.warnings).toEqual([]);
+    expect(checkModel(model, report, null).filter((c) => c.level !== 'pass')).toEqual([]);
+    expect(Math.abs(model.size.wingspan - dims.span)).toBeLessThanOrEqual(0.15);
+    expect(model.size.length).toBeGreaterThan(dims.length[0]);
+    expect(model.size.length).toBeLessThan(dims.length[1]);
+    expect(model.surfaces.filter((s) => s.kind === 'aileronL' || s.kind === 'aileronR')).toHaveLength(2);
+    expect(model.surfaces.filter((s) => s.kind === 'flapL' || s.kind === 'flapR')).toHaveLength(2);
+    expect(model.muzzles).toHaveLength(dims.muzzles);
+    expect(model.hitZones.size).toBe(7);
+    expect(model.gear).not.toBeNull();
+    expect(model.hiddenInCockpit.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('flies level, turns both ways, and boosts with WEP', () => {
+    const { minAlt, fm } = fly(spec, 1000, 400, 20, level);
+    expect(minAlt).toBeGreaterThan(950);
+    expect(fm.structuralFailure).toBe(false);
+
+    for (const side of [1, -1]) {
+      const turn = ww2HalfTurn(spec, side, 400);
+      expect(turn.time).toBeLessThan(12);
+      expect(turn.fm.structuralFailure).toBe(false);
+    }
+
+    const dry = ww2TopSpeed(spec, false);
+    const wet = ww2TopSpeed(spec, true, dry);
+    expect(dry).toBeGreaterThan(dims.topKmh[0]);
+    expect(dry).toBeLessThan(dims.topKmh[1]);
+    expect(wet - dry).toBeGreaterThanOrEqual(15);
+
+    const stall = stallSpeed(spec);
+    expect(stall).toBeGreaterThan(dims.stallKmh[0]);
+    expect(stall).toBeLessThan(dims.stallKmh[1]);
+
+    const climb = ww2ClimbRate(spec);
+    expect(climb).toBeGreaterThan(dims.climbMs[0]);
+    expect(climb).toBeLessThan(dims.climbMs[1]);
+  });
+
+  it('takes off cleanly from a flat runway within 700 m without prop-strike', () => {
+    const { fm, liftOffDist } = ww2TakeOff(spec);
+    expect(fm.crashReason).toBeNull();
+    expect(liftOffDist).not.toBeNull();
+    expect(liftOffDist!).toBeLessThan(700);
+  });
+});
+
+describe('WW2 fighter head-to-head character', () => {
+  it('Zero turns tightest, stalls slowest, and has the lowest dive limit', () => {
+    const zTurn = ww2HalfTurn(a6m2Zero, 1, 350).time;
+    expect(zTurn).toBeLessThan(ww2HalfTurn(spitfireMkIa, 1, 350).time);
+    expect(zTurn).toBeLessThan(ww2HalfTurn(bf109E, 1, 350).time);
+    expect(zTurn).toBeLessThan(ww2HalfTurn(p40Warhawk, 1, 350).time);
+    expect(stallSpeed(a6m2Zero)).toBeLessThan(stallSpeed(spitfireMkIa));
+    expect(stallSpeed(a6m2Zero)).toBeLessThan(stallSpeed(bf109E));
+    expect(stallSpeed(a6m2Zero)).toBeLessThan(stallSpeed(p40Warhawk));
+    expect(a6m2Zero.overspeed!.vne).toBeLessThan(spitfireMkIa.overspeed!.vne);
+    expect(a6m2Zero.overspeed!.vne).toBeLessThan(bf109E.overspeed!.vne);
+    expect(a6m2Zero.overspeed!.vne).toBeLessThan(p40Warhawk.overspeed!.vne);
+  });
+
+  it('Spitfire Mk Ia and Bf 109 E out-run the Zero at sea level', () => {
+    const z = ww2TopSpeed(a6m2Zero);
+    expect(ww2TopSpeed(spitfireMkIa)).toBeGreaterThan(z + 20);
+    expect(ww2TopSpeed(bf109E)).toBeGreaterThan(z + 20);
+  });
+
+  it('Bf 109 E out-climbs the P-40E Warhawk', () => {
+    expect(ww2ClimbRate(bf109E)).toBeGreaterThan(ww2ClimbRate(p40Warhawk) + 2);
+  });
+
+  it('P-40E Warhawk has the highest dive limit and control lock speed', () => {
+    expect(p40Warhawk.overspeed!.vne * 3.6).toBeCloseTo(800, 0);
+    expect(p40Warhawk.overspeed!.vne).toBeGreaterThan(bf109E.overspeed!.vne);
+    expect(p40Warhawk.overspeed!.vne).toBeGreaterThan(spitfireMkIa.overspeed!.vne);
+    expect(p40Warhawk.controlLockSpeed).toBeGreaterThan(bf109E.controlLockSpeed);
+    expect(p40Warhawk.controlLockSpeed).toBeGreaterThan(spitfireMkIa.controlLockSpeed);
+    expect(p40Warhawk.controlLockSpeed).toBeGreaterThan(a6m2Zero.controlLockSpeed);
   });
 });

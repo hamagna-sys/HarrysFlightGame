@@ -106,8 +106,17 @@ describe('game modes', () => {
     const camel = planes.find((p) => p.id === 'sopwith-camel')!;
     const spad = planes.find((p) => p.id === 'spad-xiii')!;
     const d7 = planes.find((p) => p.id === 'fokker-dvii')!;
+    const spitfire = planes.find((p) => p.id === 'spitfire-mk1a')!;
+    const bf109 = planes.find((p) => p.id === 'bf109-e')!;
     expect(matchupSummary(camel, spad).tone).toBe('fair');
     expect(matchupSummary(e3, d7).tone).toBe('hard');
     expect(matchupSummary(d7, e3).tone).toBe('easy');
+    expect(matchupSummary(spitfire, camel).tone).toBe('easy');
+    expect(matchupSummary(camel, spitfire).tone).toBe('hard');
+    expect(matchupSummary(spitfire, bf109).tone).toBe('fair');
+
+    const byEra = groupAircraft(planes, 'era');
+    expect(byEra.map((g) => g.heading)).toContain('WW1');
+    expect(byEra.map((g) => g.heading)).toContain('WW2');
   });
 });

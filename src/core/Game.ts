@@ -251,7 +251,7 @@ export class Game {
       // In the air, flying level at cruise power.
       heading = spawn.heading;
       const y = this.world.heightAt(spawn.x, spawn.z) + spawn.altitude;
-      this.player.fm.reset(_tmp.set(spawn.x, y, spawn.z), heading, spawn.speed, AIR_START_THROTTLE);
+      this.player.fm.reset(_tmp.set(spawn.x, y, spawn.z), heading, Math.max(spawn.speed, this.player.spec.cruiseSpeed), AIR_START_THROTTLE);
       this.throttle.set(AIR_START_THROTTLE);
     } else {
       // Air start on a runway-default map (e.g. Island) or aircraft without landing gear.

@@ -27,7 +27,7 @@ function saveSortMode(mode: PlaneSortMode): void {
   }
 }
 
-function eraOf(spec: AircraftSpec): AircraftEra {
+export function eraOf(spec: AircraftSpec): AircraftEra {
   if (spec.era) return spec.era;
   if (!spec.year) return 'WW1';
   if (spec.year <= 1918) return 'WW1';
@@ -61,8 +61,13 @@ export function nicheGradeOf(spec: AircraftSpec): NicheGrade {
   return spec.nicheGrade ?? 'B';
 }
 
-/** Compare player vs enemy Combat Tier for the start-screen matchup badge. */
+/** Compare player vs enemy era first, then Combat Tier within the same era. */
 export function matchupSummary(player: AircraftSpec, enemy: AircraftSpec): { label: string; tone: 'fair' | 'hard' | 'easy' } {
+  const playerEra = eraOf(player);
+  const enemyEra = eraOf(enemy);
+  const eraDiff = ERA_ORDER.indexOf(enemyEra) - ERA_ORDER.indexOf(playerEra);
+  if (eraDiff > 0) return { label: `Outmatched (${enemyEra} vs ${playerEra})`, tone: 'hard' };
+  if (eraDiff < 0) return { label: `Advantage (${playerEra} vs ${enemyEra})`, tone: 'easy' };
   const diff = tierOf(enemy) - tierOf(player);
   if (diff === 0) return { label: 'Fair match', tone: 'fair' };
   if (diff > 0) return { label: `Outmatched (+${diff} tier${diff > 1 ? 's' : ''})`, tone: 'hard' };
@@ -166,8 +171,13 @@ export function bindPlanePicker(overlay: HTMLElement, player: AircraftSpec, enem
       labelEl.after(badge);
 
       if (m.tone !== 'fair') {
-        const sameTier = allAircraft().filter((a) => tierOf(a) === tierOf(player) && a.id !== player.id);
-        const pick = sameTier[0] ?? allAircraft().find((a) => tierOf(a) === tierOf(player));
+        const all = allAircraft();
+        const playerEra = eraOf(player);
+        const playerTier = tierOf(player);
+        const sameEraTier = all.filter((a) => eraOf(a) === playerEra && tierOf(a) === playerTier && a.id !== player.id);
+        const sameEra = all.filter((a) => eraOf(a) === playerEra && a.id !== player.id);
+        const sameTier = all.filter((a) => tierOf(a) === playerTier && a.id !== player.id);
+        const pick = sameEraTier[0] ?? sameEra[0] ?? sameTier[0] ?? all.find((a) => tierOf(a) === playerTier);
         if (pick) {
           const btn = document.createElement('button');
           btn.type = 'button';
@@ -244,7 +254,7 @@ function computeMetrics(spec: AircraftSpec): PlaneMetrics {
   const rho = 1.225;
   const g = 9.81;
   const hp = Math.round(spec.enginePower / 745.7);
-  const engineKind = (spec.propeller?.gyroscopic ?? 0) >= 0.12 ? 'Rotary' : 'Inline';
+  const engineKind = spec.engineType ?? ((spec.propeller?.gyroscopic ?? 0) >= 0.12 ? 'Rotary' : 'Inline');
   const clMax = spec.clAlpha * spec.stallAlpha;
   const denom = rho * spec.wingArea * clMax;
   const vStall = denom > 0 ? Math.sqrt((2 * spec.mass * g) / denom) : NaN;
@@ -264,23 +274,27 @@ function computeMetrics(spec: AircraftSpec): PlaneMetrics {
   }
   const topKmh = Number.isFinite(v) ? v * 3.6 : NaN;
 
-  // Sea-level climb rate at ~1.4x stall speed.
+  // Sea-level climb rate at ~1.4x stall speed, capped by static thrust.
   let climbMs = NaN;
   if (Number.isFinite(vStall) && vStall > 5 && spec.mass > 0 && spec.wingArea > 0) {
     const vc = vStall * 1.4;
     const qS = 0.5 * rho * spec.wingArea;
     const dragC = qS * spec.cd0 * vc * vc + (spec.inducedDragK * (spec.mass * g) ** 2) / (qS * vc * vc);
-    climbMs = Math.max(0.5, (pAvail - dragC * vc) / (spec.mass * g));
+    const pClimb = Math.min(pAvail, spec.staticThrust * vc);
+    climbMs = Math.max(0.5, (pClimb - dragC * vc) / (spec.mass * g));
   }
 
-  // Agility score combining low wing loading, pitch/roll rates, low turn drag, and low-speed authority.
+  // Era-aware agility score combining low wing loading, pitch/roll rates, low turn drag, and low-speed authority.
+  const era = eraOf(spec);
+  const eraIdx = ERA_ORDER.indexOf(era);
+  const [wlScale, refBase] = eraIdx <= 0 ? [30, 38] : eraIdx === 1 ? [55, 60] : [95, 84];
   const rawAgility =
     spec.mass > 0
       ? (spec.wingArea / spec.mass) *
-        30 *
+        wlScale *
         ((spec.maxPitchRate + spec.maxRollRate * 0.35) / 1.85) *
         Math.sqrt(0.095 / Math.max(0.04, spec.inducedDragK)) *
-        (38 / Math.max(25, spec.controlRefSpeed))
+        (refBase / Math.max(25, spec.controlRefSpeed))
       : 0.5;
   const agility = clampPct(rawAgility, 0.38, 1.48);
 
@@ -340,6 +354,15 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
     meta.appendChild(legend);
   }
 
+  // Pick bar scale bounds from the higher era between player and enemy.
+  const maxEraIdx = Math.max(
+    ERA_ORDER.indexOf(eraOf(spec)),
+    enemy ? ERA_ORDER.indexOf(eraOf(enemy)) : 0,
+  );
+  const topRange: [number, number] = maxEraIdx <= 0 ? [125, 232] : maxEraIdx === 1 ? [200, 460] : [300, 660];
+  const climbRange: [number, number] = maxEraIdx <= 0 ? [3.0, 9.5] : maxEraIdx === 1 ? [6.0, 15.0] : [8.0, 21.0];
+  const diveRange: [number, number] = maxEraIdx <= 0 ? [200, 350] : maxEraIdx === 1 ? [350, 620] : [450, 820];
+
   // Horizontal stat bars.
   const bars = document.createElement('div');
   bars.className = 'stat-bars';
@@ -347,17 +370,17 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
   if (Number.isFinite(m.topKmh)) {
     rows.push({
       label: 'Top speed',
-      pct: clampPct(m.topKmh, 125, 232),
+      pct: clampPct(m.topKmh, topRange[0], topRange[1]),
       value: `${Math.round(m.topKmh)} km/h`,
-      enemyPct: em && Number.isFinite(em.topKmh) ? clampPct(em.topKmh, 125, 232) : undefined,
+      enemyPct: em && Number.isFinite(em.topKmh) ? clampPct(em.topKmh, topRange[0], topRange[1]) : undefined,
     });
   }
   if (Number.isFinite(m.climbMs)) {
     rows.push({
       label: 'Climb',
-      pct: clampPct(m.climbMs, 3.0, 9.5),
+      pct: clampPct(m.climbMs, climbRange[0], climbRange[1]),
       value: `${m.climbMs.toFixed(1)} m/s`,
-      enemyPct: em && Number.isFinite(em.climbMs) ? clampPct(em.climbMs, 3.0, 9.5) : undefined,
+      enemyPct: em && Number.isFinite(em.climbMs) ? clampPct(em.climbMs, climbRange[0], climbRange[1]) : undefined,
     });
   }
   rows.push({
@@ -369,9 +392,9 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
   if (Number.isFinite(m.diveKmh)) {
     rows.push({
       label: 'Dive limit',
-      pct: clampPct(m.diveKmh, 200, 350),
+      pct: clampPct(m.diveKmh, diveRange[0], diveRange[1]),
       value: `${Math.round(m.diveKmh)} km/h`,
-      enemyPct: em && Number.isFinite(em.diveKmh) ? clampPct(em.diveKmh, 200, 350) : undefined,
+      enemyPct: em && Number.isFinite(em.diveKmh) ? clampPct(em.diveKmh, diveRange[0], diveRange[1]) : undefined,
     });
   }
 

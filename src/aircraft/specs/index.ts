@@ -1,5 +1,7 @@
 import type { AircraftSpec } from '../types';
+import { a6m2Zero } from './a6m2Zero';
 import { albatrosDV } from './albatrosDV';
+import { bf109E } from './bf109E';
 import { fokkerDr1 } from './fokkerDr1';
 import { fokkerDVII } from './fokkerDVII';
 import { fokkerDVIII } from './fokkerDVIII';
@@ -8,11 +10,13 @@ import { gothaGV } from './gothaGV';
 import { handleyPageO400 } from './handleyPageO400';
 import { junkersDI } from './junkersDI';
 import { nieuport17 } from './nieuport17';
+import { p40Warhawk } from './p40Warhawk';
 import { se5a } from './se5a';
 import { sopwithCamel } from './sopwithCamel';
 import { sopwithDolphin } from './sopwithDolphin';
 import { sopwithTriplane } from './sopwithTriplane';
 import { spadXIII } from './spadXIII';
+import { spitfireMkIa } from './spitfireMkIa';
 
 /**
  * All flyable aircraft, in start-screen order. Add new specs here.
@@ -22,6 +26,7 @@ export const AIRCRAFT: readonly AircraftSpec[] = [
   sopwithCamel, spadXIII, fokkerDr1, fokkerDVII, se5a, albatrosDV, nieuport17,
   fokkerEIII, sopwithTriplane, fokkerDVIII, junkersDI, sopwithDolphin,
   gothaGV, handleyPageO400,
+  a6m2Zero, spitfireMkIa, bf109E, p40Warhawk,
 ];
 
 /** What you fly, and what you fight, until you pick something else. */

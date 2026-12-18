@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Scene, Vector3 } from 'three';
+import { bf109E } from '../src/aircraft/specs/bf109E';
 import { gothaGV } from '../src/aircraft/specs/gothaGV';
 import { handleyPageO400 } from '../src/aircraft/specs/handleyPageO400';
 import { se5a } from '../src/aircraft/specs/se5a';
 import { spadXIII } from '../src/aircraft/specs/spadXIII';
+import { spitfireMkIa } from '../src/aircraft/specs/spitfireMkIa';
 import { Battle } from '../src/combat/Battle';
 import { Combatant, type Team } from '../src/combat/Combatant';
 
@@ -232,5 +234,41 @@ describe('Base Assault game mode', () => {
     expect(battle.kills).toBe(2);
     expect(battle.enemies).toHaveLength(10);
     expect(battle.allies).toHaveLength(9);
+  });
+
+  it('spawns WW2 fighter squadrons when either player or enemy is WW2 era', () => {
+    const scene = new Scene();
+    const player = new Combatant(spitfireMkIa, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(0, 500, 2600), 0, spitfireMkIa.cruiseSpeed, 0.8);
+
+    const battle = new Battle(
+      scene,
+      flatGround,
+      player,
+      bf109E,
+      2,
+      {},
+      [],
+      {
+        friendly: { x: 0, z: 3000, name: 'Allied Base' },
+        enemy: { x: 0, z: -3000, name: 'Enemy Base' },
+      },
+    );
+    battle.reset();
+
+    expect(battle.allies).toHaveLength(9);
+    expect(battle.allies.filter((a) => a.role === 'bomber')).toHaveLength(3);
+    expect(battle.allies.filter((a) => a.role === 'fighter').every((a) => a.combatant.spec.era === 'WW2')).toBe(true);
+    expect(battle.enemies).toHaveLength(10);
+    expect(battle.enemies.filter((e) => e.role === 'bomber')).toHaveLength(3);
+    expect(battle.enemies.filter((e) => e.role === 'fighter').every((e) => e.combatant.spec.era === 'WW2')).toBe(true);
+
+    for (let i = 0; i < 30; i++) {
+      battle.think(1 / 60);
+      battle.fly(1 / 60);
+      battle.fight(1 / 60, false);
+    }
+    battle.update(1 / 60, 1, true);
   });
 });

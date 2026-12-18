@@ -22,6 +22,8 @@ export interface AircraftSpec {
   era?: AircraftEra;
   /** Aircraft role (Fighter, Attack, Bomber, Recon, Seaplane), used for sorting. */
   planeType?: AircraftPlaneType;
+  /** Engine layout label shown on the start screen (inferred from gyroscopic precession if omitted). */
+  engineType?: 'Rotary' | 'Inline' | 'Radial' | 'Jet';
   /** Head-to-head Combat Tier within its era (1 = earliest/lightest .. 4 = top late-era). */
   tier?: AircraftTier;
   /** How strong the aircraft was in its own niche & period (S = benchmark, A = strong, B = solid, C = outclassed). */

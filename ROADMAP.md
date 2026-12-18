@@ -20,6 +20,10 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- First WW2 fighter batch: A6M2 Zero (1940), Spitfire Mk Ia (1939), Bf 109 E (1939), and P-40E Warhawk (1941),
+  with automatic retractable landing gear, framed canopies, enclosed cockpits, WEP/overspeed/compression
+  tuning, enemy liveries, era-aware start-screen matchup badges and stat scaling, cruise-speed air starts,
+  and WW2 Base Assault fighter squadrons.
 - Crash damage with physics & visible battle damage: bullet hits leave holes/scorch patches on the
   airframe, damaged engines streak oil, heavily damaged wings/tails shed control surfaces and wing
   chunks as tumbling debris, and crashes physically break the aircraft apart (snapped wings, detached
@@ -109,3 +113,13 @@ Most unusual-looking, good tests for Gemini: Junkers D.I and Sopwith Dolphin.
   Felixstowe F.2A.
 - **Bombers** (multiple engines and gunners; also great targets): Gotha G.V, Handley Page O/400, Zeppelin-Staaken R.VI,
   Caproni Ca.3, Sikorsky Ilya Muromets.
+
+## WW2 & Interwar planes
+Already in the game (first WW2 batch):
+- **A6M2 Zero** (Japan, 1940) — Tier II Turn Fighter
+- **Spitfire Mk Ia** (Britain, 1939) — Tier II All-Rounder
+- **Bf 109 E** (Germany, 1939) — Tier II Energy Fighter
+- **P-40E Warhawk** (USA, 1941) — Tier II Boom & Zoom
+
+Good next batches: Interwar biplanes/monoplanes (Hawker Fury, Gloster Gladiator, Polikarpov I-16, P-26),
+early WW2 (Hurricane Mk I, F4F Wildcat, Yak-1), and mid/late WW2 (P-51D, Fw 190 A, F4U Corsair, Yak-3).

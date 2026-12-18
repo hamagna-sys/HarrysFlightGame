@@ -118,3 +118,15 @@ describe('airbrake parts', () => {
     expect(brakes[0].node.rotation.x).toBeGreaterThan(1);
   });
 });
+
+describe('retractable gear', () => {
+  it('hides gear in flight and shows it when gearDown is true', () => {
+    const { model } = bindAircraftModel(MODELS['spitfire-mk1a']());
+    expect(model.gear).not.toBeNull();
+    const animator = new ModelAnimator(model);
+    animator.animate(0.016, { controls: createInputs(), throttle: 1, gearDown: false });
+    expect(model.gear!.visible).toBe(false);
+    animator.animate(0.016, { controls: createInputs(), throttle: 0.2, gearDown: true });
+    expect(model.gear!.visible).toBe(true);
+  });
+});
