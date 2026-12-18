@@ -3,76 +3,166 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Harry's Flight Game — browser-based WW1 and WW2 arcade flight combat simulator with mouse-aim controls, historical aircraft, and Base Assault battles." />
     <title>Harry's Flight Game</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 26'%3E%3Cpath d='M2 8 L18 11 L22 4 L26 11 L42 8 L38 14 L25 14 L22 22 L19 14 L6 14 Z' fill='%23e0b354'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="app"></div>
-    <div id="hud"></div>
+    <div id="hud" class="hud-hidden"></div>
 
-    <div id="overlay">
-      <div class="overlay-card">
-        <header class="start-header">
-          <div class="start-title">
-            <h1>Harry's Flight Game</h1>
-            <p class="subtitle">Prototype build</p>
+    <div id="overlay" data-view="hangar">
+      <!-- ======== LIVE 3D HANGAR SHOWCASE ======== -->
+      <div class="hangar-view">
+        <div class="hangar-stage" aria-label="Drag to orbit aircraft"></div>
+
+        <header class="top-bar">
+          <div class="brand">
+            <svg class="brand-emblem" viewBox="0 0 44 26" aria-hidden="true">
+              <path d="M2 8 L18 11 L22 4 L26 11 L42 8 L38 14 L25 14 L22 22 L19 14 L6 14 Z" fill="currentColor" />
+            </svg>
+            <div class="brand-text">
+              <h1>Harry's Flight Game</h1>
+              <p class="subtitle">Loading aircraft…</p>
+            </div>
           </div>
-          <a class="lab-btn" href="./lab.html" onclick="event.stopPropagation()" title="Create or inspect planes with Gemini">
-            Model Lab <span aria-hidden="true">→</span>
-          </a>
+          <nav class="top-actions" aria-label="Utilities">
+            <button type="button" class="top-btn" data-popover="controls">Controls</button>
+            <button type="button" class="top-btn" data-popover="settings">Settings</button>
+            <a class="top-btn lab-btn" href="./lab.html" title="Create or inspect planes with Gemini">
+              Model Lab <span aria-hidden="true">→</span>
+            </a>
+          </nav>
         </header>
 
-        <section class="hangar-section">
-          <div class="section-head">
-            <span class="section-label">Map</span>
-            <span class="map-blurb"></span>
+        <aside class="hangar-dock" aria-label="Aircraft and mission selection">
+          <div class="dock-tabs" role="tablist">
+            <button type="button" class="dock-tab active" role="tab" aria-selected="true" data-tab="aircraft">Aircraft</button>
+            <button type="button" class="dock-tab" role="tab" aria-selected="false" data-tab="mission">Mission</button>
           </div>
-          <div class="maps"></div>
-        </section>
 
-        <section class="hangar-section">
-          <div class="section-head">
-            <span class="section-label">Game mode</span>
-            <div class="start-toggle" onclick="event.stopPropagation()"></div>
-          </div>
-          <div class="maps modes"></div>
-          <p class="mode-blurb"></p>
-        </section>
+          <div class="tab-pane active" data-pane="aircraft">
+            <div class="role-switch">
+              <button type="button" class="role-btn role-player active" data-role="player">
+                <span class="role-k">Your Plane</span>
+                <span class="role-name" data-role-name="player">—</span>
+              </button>
+              <button type="button" class="role-btn role-enemy" data-role="enemy">
+                <span class="role-k">Enemy</span>
+                <span class="role-name" data-role-name="enemy">—</span>
+              </button>
+            </div>
 
-        <section class="hangar-section">
-          <div class="section-head">
-            <span class="section-label">Your plane</span>
-            <div class="plane-sort" onclick="event.stopPropagation()"></div>
+            <div class="matchup-strip">
+              <span class="matchup-slot"></span>
+              <div class="enemy-count"></div>
+            </div>
+
+            <div class="roster-toolbar">
+              <div class="era-filter"></div>
+              <div class="plane-sort"></div>
+            </div>
+
+            <div class="roster-scroll">
+              <div class="maps planes active"></div>
+              <div class="maps enemies"></div>
+            </div>
           </div>
-          <div class="maps planes"></div>
-          <div class="plane-card" onclick="event.stopPropagation()">
+
+          <div class="tab-pane" data-pane="mission">
+            <div class="mission-section">
+              <div class="section-head">
+                <span class="section-label">Map</span>
+              </div>
+              <div class="maps map-list"></div>
+              <p class="map-blurb"></p>
+            </div>
+
+            <div class="mission-section">
+              <div class="section-head">
+                <span class="section-label">Game mode</span>
+              </div>
+              <div class="maps modes"></div>
+              <p class="mode-blurb"></p>
+            </div>
+
+            <div class="mission-section">
+              <div class="section-head">
+                <span class="section-label">Start position</span>
+              </div>
+              <div class="start-toggle"></div>
+            </div>
+          </div>
+        </aside>
+
+        <aside class="dossier-dock" aria-label="Selected aircraft dossier">
+          <div class="dossier-head">
+            <div class="dossier-badges"></div>
+            <h2 class="dossier-name">Aircraft</h2>
             <p class="plane-blurb"></p>
-            <div class="plane-stats"></div>
           </div>
-        </section>
+          <div class="plane-stats"></div>
+        </aside>
 
-        <section class="hangar-section enemy-row">
-          <div class="section-head">
-            <span class="section-label enemy-label">Enemy</span>
-            <div class="enemy-count" onclick="event.stopPropagation()"></div>
+        <footer class="launch-dock">
+          <button type="button" class="mission-pill" title="Switch to Mission tab">—</button>
+          <div class="launch-center">
+            <button type="button" class="fly-btn">Fly Sortie</button>
+            <p class="takeoff">Throttle up with <kbd>Shift</kbd>, keep the circle on the horizon while the tail lifts, then raise it to climb out.</p>
           </div>
-          <div class="maps enemies"></div>
-        </section>
+          <div class="orbit-hint">Drag sky to orbit · Scroll to zoom</div>
+        </footer>
+      </div>
 
-        <div class="launch-bar">
-          <button type="button" class="fly-btn">Click to fly</button>
-          <p class="takeoff">You start on the grass strip. Throttle up with <kbd>Shift</kbd>, keep the circle on the horizon
-            while the tail comes up, then raise it to lift off. Land gently with a little power.</p>
+      <!-- ======== COMPACT PAUSE OVERLAY ======== -->
+      <div class="pause-view">
+        <div class="pause-backdrop">
+          <div class="pause-card" role="dialog" aria-modal="true" aria-label="Flight paused">
+            <span class="pause-eyebrow">Flight Paused</span>
+            <h2 class="pause-title">In The Air</h2>
+            <p class="pause-context">—</p>
+
+            <button type="button" class="resume-btn">Resume Flight</button>
+
+            <div class="pause-actions">
+              <button type="button" class="pause-btn pause-restart-btn">Restart Sortie</button>
+              <button type="button" class="pause-btn pause-hangar-btn">Aircraft Hangar</button>
+              <button type="button" class="pause-btn" data-popover="controls">Controls</button>
+            </div>
+
+            <div class="pause-settings">
+              <label class="setting-row">
+                <span class="setting-label">Sensitivity</span>
+                <span class="setting-control">
+                  <input data-setting="sensitivity" type="range" step="0.05" />
+                  <span data-setting="sensitivity-value">1.00×</span>
+                </span>
+              </label>
+              <div class="pause-settings-bottom">
+                <label class="setting-check">
+                  <input data-setting="invert-y" type="checkbox" />
+                  <span>Invert Y</span>
+                </label>
+                <div class="unit-toggle">
+                  <button type="button" data-unit="imperial">mph/ft</button>
+                  <button type="button" data-unit="metric">km/h/m</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
+      </div>
 
-        <div class="settings">
-          <label>Mouse sensitivity
-            <input id="sensitivity" type="range" step="0.05" />
-            <span id="sensitivity-value"></span></label>
-          <label><input id="invert-y" type="checkbox" /> Invert mouse Y</label>
-        </div>
-
-        <details class="controls-drawer" onclick="event.stopPropagation()">
-          <summary>Flight controls</summary>
+      <!-- ======== FLOATING POPOVERS (SHARED BY HANGAR & PAUSE) ======== -->
+      <div class="popover-modal hidden" data-modal="controls" role="dialog" aria-modal="true" aria-label="Flight controls">
+        <div class="popover-card">
+          <div class="popover-head">
+            <h3>Flight Controls</h3>
+            <button type="button" class="popover-close" aria-label="Close controls">✕</button>
+          </div>
           <div class="controls-grid">
             <div class="ctrl-item"><kbd>Mouse</kbd><span>Aim nose &amp; guns at circle</span></div>
             <div class="ctrl-item"><kbd>LMB / Space</kbd><span>Fire guns</span></div>
@@ -92,7 +182,36 @@
             <div class="ctrl-item"><kbd>R / Enter</kbd><span>Restart</span></div>
             <div class="ctrl-item"><kbd>Esc</kbd><span>Pause</span></div>
           </div>
-        </details>
+        </div>
+      </div>
+
+      <div class="popover-modal hidden" data-modal="settings" role="dialog" aria-modal="true" aria-label="Settings">
+        <div class="popover-card popover-card-sm">
+          <div class="popover-head">
+            <h3>Settings</h3>
+            <button type="button" class="popover-close" aria-label="Close settings">✕</button>
+          </div>
+          <div class="settings">
+            <label class="setting-row">
+              <span class="setting-label">Mouse sensitivity</span>
+              <span class="setting-control">
+                <input id="sensitivity" data-setting="sensitivity" type="range" step="0.05" />
+                <span id="sensitivity-value" data-setting="sensitivity-value">1.00×</span>
+              </span>
+            </label>
+            <label class="setting-check">
+              <input id="invert-y" data-setting="invert-y" type="checkbox" />
+              <span>Invert mouse Y axis</span>
+            </label>
+            <div class="setting-row">
+              <span class="setting-label">Display units</span>
+              <div class="unit-toggle">
+                <button type="button" data-unit="imperial">Imperial (mph/ft)</button>
+                <button type="button" data-unit="metric">Metric (km/h/m)</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 

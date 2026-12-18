@@ -119,4 +119,30 @@ describe('game modes', () => {
     expect(byEra.map((g) => g.heading)).toContain('WW1');
     expect(byEra.map((g) => g.heading)).toContain('WW2');
   });
+
+  it('filters aircraft by era and formats compass headings and target distances cleanly', async () => {
+    const { allAircraft } = await import('../src/aircraft/specs');
+    const { filterAircraftByEra, eraOf } = await import('../src/ui/planePicker');
+    const { formatDistance, formatHeading } = await import('../src/ui/HUD');
+    const planes = allAircraft();
+
+    expect(filterAircraftByEra(planes, 'all')).toHaveLength(planes.length);
+    const ww2 = filterAircraftByEra(planes, 'WW2');
+    expect(ww2.length).toBeGreaterThanOrEqual(4);
+    expect(ww2.every((p) => eraOf(p) === 'WW2')).toBe(true);
+    const ww1 = filterAircraftByEra(planes, 'WW1');
+    expect(ww1.length).toBeGreaterThanOrEqual(10);
+    expect(ww1.every((p) => eraOf(p) === 'WW1')).toBe(true);
+
+    expect(formatHeading(0)).toBe('000');
+    expect(formatHeading(90)).toBe('090');
+    expect(formatHeading(359.6)).toBe('000');
+    expect(formatHeading(-10)).toBe('350');
+    expect(formatHeading(360)).toBe('000');
+
+    expect(formatDistance(420, 'metric')).toBe('420 m');
+    expect(formatDistance(3485, 'metric')).toBe('3.5 km');
+    expect(formatDistance(300, 'imperial')).toBe('984 ft');
+    expect(formatDistance(1609.344, 'imperial')).toBe('1.0 mi');
+  });
 });

@@ -1,4 +1,4 @@
-/** Mouse settings from the pause screen, saved between visits. */
+/** Mouse settings from the Hangar Settings popover and Pause screen, saved between visits. */
 export interface ControlSettings {
   /** Multiplier on the base mouse sensitivity (1 = default). */
   sensitivity: number;
@@ -32,38 +32,52 @@ export function saveControlSettings(s: ControlSettings): void {
 }
 
 /**
- * Wire the pause-screen slider and checkbox. Clicks inside the settings panel
- * must not reach the overlay, which would grab the mouse and start flying.
+ * Wire all sensitivity sliders and invert-Y checkboxes inside `root`
+ * (keeping the Hangar Settings popover and Pause menu synchronized).
  */
 export function bindControlSettings(root: HTMLElement, onChange: (s: ControlSettings) => void): ControlSettings {
   const settings = loadControlSettings();
-  const slider = root.querySelector<HTMLInputElement>('#sensitivity');
-  const value = root.querySelector<HTMLElement>('#sensitivity-value');
-  const invert = root.querySelector<HTMLInputElement>('#invert-y');
-  root.addEventListener('click', (e) => e.stopPropagation());
-  const show = () => {
-    if (value) value.textContent = `${settings.sensitivity.toFixed(2)}×`;
+  const sliders = new Set<HTMLInputElement>(root.querySelectorAll<HTMLInputElement>('[data-setting="sensitivity"]'));
+  const legacySlider = root.querySelector<HTMLInputElement>('#sensitivity');
+  if (legacySlider) sliders.add(legacySlider);
+
+  const values = new Set<HTMLElement>(root.querySelectorAll<HTMLElement>('[data-setting="sensitivity-value"]'));
+  const legacyValue = root.querySelector<HTMLElement>('#sensitivity-value');
+  if (legacyValue) values.add(legacyValue);
+
+  const inverts = new Set<HTMLInputElement>(root.querySelectorAll<HTMLInputElement>('[data-setting="invert-y"]'));
+  const legacyInvert = root.querySelector<HTMLInputElement>('#invert-y');
+  if (legacyInvert) inverts.add(legacyInvert);
+
+  const sync = () => {
+    const formatted = `${settings.sensitivity.toFixed(2)}×`;
+    for (const v of values) v.textContent = formatted;
+    for (const s of sliders) s.value = String(settings.sensitivity);
+    for (const c of inverts) c.checked = settings.invertY;
   };
-  if (slider) {
-    slider.min = String(SENSITIVITY_MIN);
-    slider.max = String(SENSITIVITY_MAX);
-    slider.value = String(settings.sensitivity);
-    slider.addEventListener('input', () => {
-      settings.sensitivity = Number(slider.value);
-      show();
+
+  for (const s of sliders) {
+    s.min = String(SENSITIVITY_MIN);
+    s.max = String(SENSITIVITY_MAX);
+    s.addEventListener('click', (e) => e.stopPropagation());
+    s.addEventListener('input', () => {
+      settings.sensitivity = Number(s.value);
+      sync();
       saveControlSettings(settings);
       onChange(settings);
     });
   }
-  if (invert) {
-    invert.checked = settings.invertY;
-    invert.addEventListener('change', () => {
-      settings.invertY = invert.checked;
+  for (const c of inverts) {
+    c.addEventListener('click', (e) => e.stopPropagation());
+    c.addEventListener('change', () => {
+      settings.invertY = c.checked;
+      sync();
       saveControlSettings(settings);
       onChange(settings);
     });
   }
-  show();
+
+  sync();
   onChange(settings);
   return settings;
 }

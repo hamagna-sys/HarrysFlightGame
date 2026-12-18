@@ -86,10 +86,24 @@ export class Game {
   private accumulator = 0;
   private lastTime = 0;
   private overrides: string[] = [];
+  private hasLaunched = false;
+  private wasRunning = false;
+  private paused = false;
+  private lastPausedAt = 0;
+  private overlayMode: 'hangar' | 'pause' = 'hangar';
+  private showcaseYaw = 0;
+  private showcasePitch = 0.04;
+  private showcaseZoom = 1;
+  private showcaseDragging = false;
+  private showcaseLastX = 0;
+  private showcaseLastY = 0;
+  private readonly planeSize: number;
+  private readonly flyBtn: HTMLButtonElement | null;
+  private readonly pauseContext: HTMLElement | null;
 
   constructor(
     container: HTMLElement,
-    hudRoot: HTMLElement,
+    private readonly hudRoot: HTMLElement,
     private readonly overlay: HTMLElement,
     private readonly options: GameOptions = {},
   ) {
@@ -102,7 +116,10 @@ export class Game {
 
     this.camera = new PerspectiveCamera(70, 1, 0.1, 60000);
     this.input = new Input(this.renderer.domElement);
-    overlay.addEventListener('click', () => this.input.requestLock());
+
+    this.flyBtn = overlay.querySelector<HTMLButtonElement>('.fly-btn');
+    this.pauseContext = overlay.querySelector<HTMLElement>('.pause-context');
+    this.wireOverlay();
 
     const map = options.map ?? MAPS[0];
     this.mode = options.mode ?? (map.enemies > 0 ? MODES[1] : MODES[0]);
@@ -138,16 +155,14 @@ export class Game {
     this.rig = new CameraRig(this.camera);
     // Frame the chase camera to the aircraft's size (tuned on an ~11 m wingspan).
     const size = Math.max(this.player.model.size.wingspan, this.player.model.size.length);
+    this.planeSize = size;
     this.rig.chaseDistance = size * 1.35;
     this.rig.chaseHeight = size * 0.29;
     const baseSensitivity = this.rig.sensitivity;
-    const panel = overlay.querySelector<HTMLElement>('.settings');
-    if (panel) {
-      bindControlSettings(panel, (c) => {
-        this.rig.sensitivity = baseSensitivity * c.sensitivity;
-        this.rig.invertY = c.invertY;
-      });
-    }
+    bindControlSettings(overlay, (c) => {
+      this.rig.sensitivity = baseSensitivity * c.sensitivity;
+      this.rig.invertY = c.invertY;
+    });
     this.hud = new HUD(hudRoot);
     this.minimap = new Minimap(hudRoot, this.world.terrain);
     this.minimap.airfields = this.world.airfields;
@@ -158,6 +173,120 @@ export class Game {
     window.addEventListener('resize', () => this.resize());
     this.resize();
     this.respawn();
+    this.syncOverlayState();
+  }
+
+  private wireOverlay(): void {
+    this.overlay.querySelector('.fly-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.paused = false;
+      this.hasLaunched = true;
+      this.input.requestLock();
+    });
+    this.overlay.querySelector('.resume-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.paused = false;
+      if (!this.options.autoplay) this.input.requestLock();
+    });
+    this.overlay.querySelector('.pause-restart-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.paused = false;
+      this.respawn();
+      this.hasLaunched = true;
+      if (!this.options.autoplay) this.input.requestLock();
+    });
+    this.overlay.querySelector('.pause-hangar-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.paused = true;
+      this.overlayMode = 'hangar';
+      this.syncOverlayState();
+    });
+    this.overlay.querySelector('.pause-backdrop')?.addEventListener('click', (e) => {
+      if (e.target === e.currentTarget && this.overlayMode === 'pause') {
+        this.paused = false;
+        if (!this.options.autoplay) this.input.requestLock();
+      }
+    });
+    this.overlay.querySelectorAll<HTMLButtonElement>('[data-unit]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const u = btn.dataset.unit === 'metric' ? 'metric' : 'imperial';
+        this.setUnits(u);
+      });
+    });
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.code !== 'Escape' || e.repeat) return;
+        const modalOpen = Array.from(this.overlay.querySelectorAll<HTMLElement>('.popover-modal')).some(
+          (m) => !m.classList.contains('hidden'),
+        );
+        if (modalOpen) return;
+        if (this.running) {
+          this.paused = true;
+          this.lastPausedAt = performance.now();
+          this.overlayMode = 'pause';
+          if (document.pointerLockElement) document.exitPointerLock?.();
+          this.syncOverlayState();
+        } else if (this.overlayMode === 'pause' && performance.now() - this.lastPausedAt > 250) {
+          this.paused = false;
+          if (!this.options.autoplay) this.input.requestLock();
+          this.syncOverlayState();
+        }
+      },
+      true,
+    );
+
+    const stage = this.overlay.querySelector<HTMLElement>('.hangar-stage');
+    if (stage) {
+      stage.addEventListener('pointerdown', (e) => {
+        this.showcaseDragging = true;
+        this.showcaseLastX = e.clientX;
+        this.showcaseLastY = e.clientY;
+        stage.dataset.dragging = 'true';
+        stage.setPointerCapture?.(e.pointerId);
+      });
+      stage.addEventListener('pointermove', (e) => {
+        if (!this.showcaseDragging) return;
+        const dx = e.clientX - this.showcaseLastX;
+        const dy = e.clientY - this.showcaseLastY;
+        this.showcaseLastX = e.clientX;
+        this.showcaseLastY = e.clientY;
+        this.showcaseYaw -= dx * 0.007;
+        this.showcasePitch = Math.max(-0.32, Math.min(0.62, this.showcasePitch + dy * 0.005));
+      });
+      const endDrag = () => {
+        this.showcaseDragging = false;
+        delete stage.dataset.dragging;
+      };
+      stage.addEventListener('pointerup', endDrag);
+      stage.addEventListener('pointercancel', endDrag);
+      stage.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          this.showcaseZoom = Math.max(0.7, Math.min(1.55, this.showcaseZoom * (1 + e.deltaY * 0.0008)));
+        },
+        { passive: false },
+      );
+    }
+  }
+
+  private syncOverlayState(): void {
+    const running = this.running;
+    this.overlay.classList.toggle('hidden', running);
+    this.overlay.dataset.view = this.overlayMode;
+    this.hudRoot.classList.toggle('hud-hidden', !running && this.overlayMode === 'hangar');
+    if (this.flyBtn) {
+      this.flyBtn.textContent = this.hasLaunched
+        ? 'Resume Flight'
+        : this.startMode === 'runway' && this.player.spec.gear
+        ? 'Take Off'
+        : 'Fly Sortie';
+    }
+    if (this.pauseContext) {
+      this.pauseContext.textContent = `${this.player.spec.name} · ${this.world.map.name} · ${this.mode.name}`;
+    }
   }
 
   private handleBaseDestroyed(team: 'player' | 'enemy'): void {
@@ -205,13 +334,16 @@ export class Game {
   }
 
   private get running(): boolean {
-    return this.input.locked || !!this.options.autoplay;
+    return (this.input.locked || !!this.options.autoplay) && !this.paused;
   }
 
   private setUnits(system: UnitSystem): void {
     this.units = system;
     this.hud.setUnits(system);
     this.minimap.units = UNIT_SETS[system];
+    this.overlay.querySelectorAll<HTMLButtonElement>('[data-unit]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.unit === system);
+    });
     saveUnitSystem(system);
   }
 
@@ -308,39 +440,50 @@ export class Game {
     const dt = Math.min((time - this.lastTime) / 1000, 0.1);
     this.lastTime = time;
     const input = this.input;
+    const running = this.running;
 
-    this.overlay.classList.toggle('hidden', this.running);
-
-    if (input.wasPressed('toggleView')) {
-      this.gunnerSeat = -1;
-      this.player.animator.setView(this.rig.toggleMode());
+    if (running) {
+      this.hasLaunched = true;
+    } else if (this.wasRunning) {
+      this.paused = true;
+      this.lastPausedAt = performance.now();
+      this.overlayMode = 'pause';
     }
-    if (input.wasPressed('toggleGunner') && this.fighter.gunners && this.fighter.gunners.stations.length > 0) {
-      const count = this.fighter.gunners.stations.length;
-      this.gunnerSeat = this.gunnerSeat + 1 >= count ? -1 : this.gunnerSeat + 1;
-      if (this.gunnerSeat >= 0) {
-        const station = this.fighter.gunners.stations[this.gunnerSeat];
-        this.rig.enterGunner(station.facing);
-        this.player.animator.setView('gunner');
-      } else {
+    this.wasRunning = running;
+    this.syncOverlayState();
+
+    if (running) {
+      if (input.wasPressed('toggleView')) {
+        this.gunnerSeat = -1;
         this.player.animator.setView(this.rig.toggleMode());
       }
+      if (input.wasPressed('toggleGunner') && this.fighter.gunners && this.fighter.gunners.stations.length > 0) {
+        const count = this.fighter.gunners.stations.length;
+        this.gunnerSeat = this.gunnerSeat + 1 >= count ? -1 : this.gunnerSeat + 1;
+        if (this.gunnerSeat >= 0) {
+          const station = this.fighter.gunners.stations[this.gunnerSeat];
+          this.rig.enterGunner(station.facing);
+          this.player.animator.setView('gunner');
+        } else {
+          this.player.animator.setView(this.rig.toggleMode());
+        }
+      }
+      if (input.wasPressed('respawn')) {
+        if (this.mode.baseAssault && !this.missionComplete) this.respawnPlayerOnly();
+        else this.respawn();
+      }
+      if (input.wasPressed('toggleHelp')) document.body.classList.toggle('show-help');
+      if (input.wasPressed('minimapZoom')) this.minimap.cycleZoom();
+      if (input.wasPressed('toggleMap')) this.minimap.toggleFullMap();
+      if (input.wasPressed('airbrake') && this.player.spec.airbrake) this.airbrakeOn = !this.airbrakeOn;
+      if (input.wasPressed('dropBomb') && !this.crashed) {
+        this.fighter.dropBomb(this.battle.bombs);
+      }
     }
-    if (input.wasPressed('respawn')) {
-      if (this.mode.baseAssault && !this.missionComplete) this.respawnPlayerOnly();
-      else this.respawn();
-    }
-    if (input.wasPressed('toggleHelp')) document.body.classList.toggle('show-help');
-    if (input.wasPressed('minimapZoom')) this.minimap.cycleZoom();
-    if (input.wasPressed('toggleMap')) this.minimap.toggleFullMap();
     if (input.wasPressed('toggleUnits')) this.setUnits(this.units === 'imperial' ? 'metric' : 'imperial');
-    if (input.wasPressed('airbrake') && this.player.spec.airbrake) this.airbrakeOn = !this.airbrakeOn;
-    if (input.wasPressed('dropBomb') && this.running && !this.crashed) {
-      this.fighter.dropBomb(this.battle.bombs);
-    }
 
     const freeLook = input.isDown('freeLook') || input.rightMouse;
-    if (this.running && !this.crashed) {
+    if (running && !this.crashed) {
       if (!this.missionComplete) this.sortieTime += dt;
       if (this.rearmCooldown > 0) this.rearmCooldown = Math.max(0, this.rearmCooldown - dt);
       this.rig.handleMouse(input.mouseDX, input.mouseDY, freeLook);
@@ -357,12 +500,16 @@ export class Game {
     }
 
     const player = this.player;
+    const inHangar = !running && this.overlayMode === 'hangar';
+    if (inHangar && !this.showcaseDragging) {
+      this.showcaseYaw += dt * 0.16;
+    }
     player.syncVisual(
-      this.running && !this.crashed ? dt : 0,
+      inHangar ? dt * (this.player.fm.onGround ? 0.08 : 0.18) : running && !this.crashed ? dt : 0,
       this.accumulator / PHYSICS_DT,
       this.fighter.damage.enginePowers(),
     );
-    this.battle.update(dt, this.accumulator / PHYSICS_DT, this.running, this.camera.position);
+    this.battle.update(dt, this.accumulator / PHYSICS_DT, running, this.camera.position);
     const wreckPos = this.crashed ? this.battle.playerWreckPosition() : null;
     if (this.crashed && this.rig.mode !== 'chase') {
       this.gunnerSeat = -1;
@@ -370,10 +517,22 @@ export class Game {
     }
     const camTarget = wreckPos ?? player.renderPosition;
     const gunnerStation = this.gunnerSeat >= 0 ? this.fighter.gunners?.stations[this.gunnerSeat] : undefined;
-    this.rig.update(dt, freeLook, camTarget, player.renderOrientation, player.model.eye, gunnerStation?.localPos);
+    if (inHangar) {
+      this.rig.updateShowcase(
+        dt,
+        camTarget,
+        player.renderOrientation,
+        this.planeSize,
+        this.showcaseYaw,
+        this.showcasePitch,
+        this.showcaseZoom,
+      );
+    } else {
+      this.rig.update(dt, freeLook, camTarget, player.renderOrientation, player.model.eye, gunnerStation?.localPos);
+    }
     this.world.update(this.camera.position, camTarget);
-    this.rig.shake = this.running && !this.crashed ? player.fm.buffet : 0;
-    if (this.running) {
+    this.rig.shake = running && !this.crashed ? player.fm.buffet : 0;
+    if (running) {
       this.hitMarker = Math.max(0, this.hitMarker - dt * 4);
       this.hurt = Math.max(0, this.hurt - dt * 1.5);
       if (this.message && (this.message.time -= dt) <= 0) this.message = null;
@@ -471,12 +630,16 @@ export class Game {
       }
     }
 
+    _tmp.set(0, 0, -1).applyQuaternion(this.player.renderOrientation);
+    const headingDeg = ((Math.atan2(_tmp.x, -_tmp.z) * 180) / Math.PI + 360) % 360;
+
     this.rig.aimDirection(_aim);
     this.hud.update({
       speedKmh: fm.ias * 3.6,
       overspeed: fm.spec.overspeed ? { ratio: fm.overspeedRatio, warnAt: fm.spec.overspeed.warnAt, stress: fm.stress } : null,
       structuralFailure: fm.structuralFailure,
       altitude: fm.position.y,
+      headingDeg,
       throttle: this.throttle.value,
       wep: fm.spec.wep
         ? { charge: fm.wepCharge, active: fm.wepActive, locked: fm.wepLocked, requested: this.throttle.wep }

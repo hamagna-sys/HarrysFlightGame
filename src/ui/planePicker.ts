@@ -4,6 +4,8 @@ import type { AircraftEra, AircraftPlaneType, AircraftSpec, AircraftTier, NicheG
 export type PlaneSortMode = 'default' | 'tier' | 'era' | 'type';
 
 const SORT_KEY = 'hfg.planeSort';
+const ERA_FILTER_KEY = 'hfg.planeEra';
+const ROLE_KEY = 'hfg.pickerRole';
 const ERA_ORDER: AircraftEra[] = ['WW1', 'Interwar', 'WW2', 'Cold War', 'Modern'];
 const TYPE_ORDER: AircraftPlaneType[] = ['Fighter', 'Attack', 'Bomber', 'Recon', 'Seaplane'];
 const GRADE_ORDER: NicheGrade[] = ['S', 'A', 'B', 'C'];
@@ -27,6 +29,40 @@ function saveSortMode(mode: PlaneSortMode): void {
   }
 }
 
+function loadEraFilter(): AircraftEra | 'all' {
+  try {
+    const v = localStorage.getItem(ERA_FILTER_KEY);
+    if (v === 'all' || (v && ERA_ORDER.includes(v as AircraftEra))) return v as AircraftEra | 'all';
+  } catch {
+    // Storage unavailable.
+  }
+  return 'all';
+}
+
+function saveEraFilter(era: AircraftEra | 'all'): void {
+  try {
+    localStorage.setItem(ERA_FILTER_KEY, era);
+  } catch {
+    // Storage unavailable.
+  }
+}
+
+function loadPickerRole(): PlaneRole {
+  try {
+    return sessionStorage.getItem(ROLE_KEY) === 'enemy' ? 'enemy' : 'player';
+  } catch {
+    return 'player';
+  }
+}
+
+function savePickerRole(role: PlaneRole): void {
+  try {
+    sessionStorage.setItem(ROLE_KEY, role);
+  } catch {
+    // Storage unavailable.
+  }
+}
+
 export function eraOf(spec: AircraftSpec): AircraftEra {
   if (spec.era) return spec.era;
   if (!spec.year) return 'WW1';
@@ -35,6 +71,12 @@ export function eraOf(spec: AircraftSpec): AircraftEra {
   if (spec.year <= 1945) return 'WW2';
   if (spec.year <= 1991) return 'Cold War';
   return 'Modern';
+}
+
+/** Filter a list of aircraft by historical era, or return all when `era` is `'all'`. */
+export function filterAircraftByEra(list: readonly AircraftSpec[], era: AircraftEra | 'all'): AircraftSpec[] {
+  if (era === 'all') return [...list];
+  return list.filter((spec) => eraOf(spec) === era);
 }
 
 function typeOf(spec: AircraftSpec): AircraftPlaneType {
@@ -143,77 +185,136 @@ export function groupAircraft(list: readonly AircraftSpec[], mode: PlaneSortMode
 }
 
 /**
- * Plane buttons on the start screen: one row for the plane you fly, one for the enemy
- * (hidden on modes without enemies). Picking saves the choice and reloads.
+ * Hangar aircraft selector (shared single roster toggling Your Plane / Enemy),
+ * era filter pills, sort toggles, matchup strip, and right-side dossier briefing.
  */
 export function bindPlanePicker(overlay: HTMLElement, player: AircraftSpec, enemy: AircraftSpec, hasEnemies: boolean): void {
+  const eraTag = player.year ? ` · ${eraOf(player)} ${player.year}` : '';
   const subtitle = overlay.querySelector<HTMLElement>('.subtitle');
-  if (subtitle) subtitle.textContent = `Flying the ${player.name}`;
+  if (subtitle) subtitle.textContent = `Flying the ${player.name}${eraTag}`;
+
+  const dossierName = overlay.querySelector<HTMLElement>('.dossier-name');
+  if (dossierName) dossierName.textContent = player.name;
+
   const blurb = overlay.querySelector<HTMLElement>('.plane-blurb');
   if (blurb) blurb.textContent = player.description;
+
+  renderDossierBadges(overlay.querySelector<HTMLElement>('.dossier-badges'), player);
   renderStats(overlay.querySelector<HTMLElement>('.plane-stats'), player, hasEnemies ? enemy : null);
 
   const playerRoot = overlay.querySelector<HTMLElement>('.planes');
   const enemyRoot = overlay.querySelector<HTMLElement>('.enemies');
-  const enemyRow = overlay.querySelector<HTMLElement>('.enemy-row');
-  enemyRow?.classList.toggle('hidden', !hasEnemies);
+  const roleSwitch = overlay.querySelector<HTMLElement>('.role-switch');
+  const matchupStrip = overlay.querySelector<HTMLElement>('.matchup-strip');
+  const matchupSlot = overlay.querySelector<HTMLElement>('.matchup-slot');
+
+  roleSwitch?.classList.toggle('hidden', !hasEnemies);
+  matchupStrip?.classList.toggle('hidden', !hasEnemies);
   playerRoot?.addEventListener('click', (e) => e.stopPropagation());
   enemyRoot?.addEventListener('click', (e) => e.stopPropagation());
 
-  // Matchup fairness indicator + quick "Match tier" button next to the Enemy label.
-  if (hasEnemies && enemyRow) {
-    const labelEl = enemyRow.querySelector<HTMLElement>('.enemy-label');
-    if (labelEl) {
-      const m = matchupSummary(player, enemy);
-      const badge = document.createElement('span');
-      badge.className = `matchup-badge matchup-${m.tone}`;
-      badge.textContent = m.label;
-      labelEl.after(badge);
+  const playerNameEl = overlay.querySelector<HTMLElement>('[data-role-name="player"]');
+  if (playerNameEl) playerNameEl.textContent = player.shortName ?? player.name;
+  const enemyNameEl = overlay.querySelector<HTMLElement>('[data-role-name="enemy"]');
+  if (enemyNameEl) enemyNameEl.textContent = enemy.shortName ?? enemy.name;
 
-      if (m.tone !== 'fair') {
-        const all = allAircraft();
-        const playerEra = eraOf(player);
-        const playerTier = tierOf(player);
-        const sameEraTier = all.filter((a) => eraOf(a) === playerEra && tierOf(a) === playerTier && a.id !== player.id);
-        const sameEra = all.filter((a) => eraOf(a) === playerEra && a.id !== player.id);
-        const sameTier = all.filter((a) => tierOf(a) === playerTier && a.id !== player.id);
-        const pick = sameEraTier[0] ?? sameEra[0] ?? sameTier[0] ?? all.find((a) => tierOf(a) === playerTier);
-        if (pick) {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'match-tier-btn';
-          btn.textContent = `Match Tier ${TIER_ROMAN[tierOf(player)]}`;
-          btn.title = `Switch enemy to ${pick.name} (Tier ${TIER_ROMAN[tierOf(player)]})`;
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            savePlane('enemy', pick.id);
-            const url = new URL(window.location.href);
-            url.searchParams.delete(planeParam('enemy'));
-            window.location.href = url.toString();
-          });
-          badge.after(btn);
-        }
+  let activeRole: PlaneRole = hasEnemies ? loadPickerRole() : 'player';
+  const roleBtns = overlay.querySelectorAll<HTMLButtonElement>('.role-btn');
+  const applyRole = (role: PlaneRole) => {
+    activeRole = role;
+    savePickerRole(role);
+    roleBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.role === role));
+    playerRoot?.classList.toggle('active', role === 'player');
+    enemyRoot?.classList.toggle('active', role === 'enemy');
+  };
+  roleBtns.forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      applyRole(btn.dataset.role === 'enemy' ? 'enemy' : 'player');
+    });
+  });
+  applyRole(activeRole);
+
+  // Matchup fairness indicator + 1-click "Match Era & Tier" button.
+  if (hasEnemies && matchupSlot) {
+    matchupSlot.replaceChildren();
+    const m = matchupSummary(player, enemy);
+    const badge = document.createElement('span');
+    badge.className = `matchup-badge matchup-${m.tone}`;
+    badge.textContent = m.label;
+    matchupSlot.appendChild(badge);
+
+    if (m.tone !== 'fair') {
+      const all = allAircraft();
+      const playerEra = eraOf(player);
+      const playerTier = tierOf(player);
+      const sameEraTier = all.filter((a) => eraOf(a) === playerEra && tierOf(a) === playerTier && a.id !== player.id);
+      const sameEra = all.filter((a) => eraOf(a) === playerEra && a.id !== player.id);
+      const sameTier = all.filter((a) => tierOf(a) === playerTier && a.id !== player.id);
+      const pick = sameEraTier[0] ?? sameEra[0] ?? sameTier[0] ?? all.find((a) => tierOf(a) === playerTier);
+      if (pick) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'match-tier-btn';
+        btn.textContent = `Match ${playerEra} · ${TIER_ROMAN[tierOf(pick)]}`;
+        btn.title = `Switch enemy to ${pick.name} (${eraOf(pick)} Tier ${TIER_ROMAN[tierOf(pick)]})`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          savePlane('enemy', pick.id);
+          const url = new URL(window.location.href);
+          url.searchParams.delete(planeParam('enemy'));
+          window.location.href = url.toString();
+        });
+        matchupSlot.appendChild(btn);
       }
     }
   }
 
+  // Era filter pills + Sort toggles
+  const all = allAircraft();
+  const presentEras = ERA_ORDER.filter((e) => all.some((a) => eraOf(a) === e));
+  let eraFilter: AircraftEra | 'all' = loadEraFilter();
+  if (eraFilter !== 'all' && !presentEras.includes(eraFilter)) eraFilter = 'all';
   let mode = loadSortMode();
+
   const renderAll = () => {
-    renderRow(playerRoot, 'player', player, mode);
-    renderRow(enemyRoot, 'enemy', enemy, mode);
+    const filtered = filterAircraftByEra(all, eraFilter);
+    const list = filtered.length > 0 ? filtered : all;
+    renderRow(playerRoot, 'player', player, list, mode);
+    renderRow(enemyRoot, 'enemy', enemy, list, mode);
   };
   renderAll();
 
+  const eraRoot = overlay.querySelector<HTMLElement>('.era-filter');
+  if (eraRoot) {
+    eraRoot.replaceChildren();
+    const choices: (AircraftEra | 'all')[] = ['all', ...presentEras];
+    const btns: HTMLButtonElement[] = [];
+    for (const c of choices) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = c === 'all' ? 'All' : c;
+      b.classList.toggle('active', c === eraFilter);
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (eraFilter === c) return;
+        eraFilter = c;
+        saveEraFilter(eraFilter);
+        btns.forEach((btn, idx) => btn.classList.toggle('active', choices[idx] === eraFilter));
+        renderAll();
+      });
+      btns.push(b);
+      eraRoot.appendChild(b);
+    }
+  }
+
   const sortRoot = overlay.querySelector<HTMLElement>('.plane-sort');
   if (sortRoot) {
-    const label = document.createElement('span');
-    label.className = 'sort-label';
-    label.textContent = 'Sort';
-    sortRoot.appendChild(label);
+    sortRoot.replaceChildren();
     const options: [PlaneSortMode, string][] = [
       ['default', 'Default'],
-      ['tier', 'Tier'],
       ['era', 'Era'],
+      ['tier', 'Tier'],
       ['type', 'Type'],
     ];
     const buttons: HTMLButtonElement[] = [];
@@ -222,7 +323,8 @@ export function bindPlanePicker(overlay: HTMLElement, player: AircraftSpec, enem
       b.type = 'button';
       b.textContent = text;
       b.classList.toggle('active', m === mode);
-      b.addEventListener('click', () => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
         if (mode === m) return;
         mode = m;
         saveSortMode(mode);
@@ -249,7 +351,7 @@ interface PlaneMetrics {
 const clampPct = (val: number, min: number, max: number) =>
   Math.max(8, Math.min(100, Math.round(((val - min) / (max - min)) * 92 + 8)));
 
-/** Estimate sea-level performance figures directly from an AircraftSpec for the start-screen bars. */
+/** Estimate sea-level performance figures directly from an AircraftSpec for the dossier bars. */
 function computeMetrics(spec: AircraftSpec): PlaneMetrics {
   const rho = 1.225;
   const g = 9.81;
@@ -311,47 +413,80 @@ function agilityWord(pct: number): string {
   return 'Wide turner';
 }
 
-function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: AircraftSpec | null): void {
+function loadoutSummary(spec: AircraftSpec): string {
+  const parts: string[] = [];
+  if (spec.guns) parts.push(`${spec.guns.rpm} rpm`);
+  if (spec.wep) parts.push('WEP');
+  if (spec.airbrake) parts.push('Brakes');
+  if (spec.bombs) parts.push(`${spec.bombs.count} bombs`);
+  return parts.length > 0 ? parts.join(' · ') : 'Unarmed';
+}
+
+function renderDossierBadges(root: HTMLElement | null, spec: AircraftSpec): void {
   if (!root) return;
-  const m = computeMetrics(spec);
-  const em = enemy && enemy.id !== spec.id ? computeMetrics(enemy) : null;
-
-  // Compact meta tags above the bars.
-  const meta = document.createElement('div');
-  meta.className = 'stat-meta';
-
   const tier = tierOf(spec);
   const grade = nicheGradeOf(spec);
+  const badges: HTMLElement[] = [];
+
+  const eraChip = document.createElement('span');
+  eraChip.className = 'stat-chip era-chip';
+  eraChip.textContent = spec.year ? `${eraOf(spec)} · ${spec.year}` : eraOf(spec);
+  badges.push(eraChip);
+
   const tierChip = document.createElement('span');
   tierChip.className = 'stat-chip tier-chip';
   tierChip.innerHTML = `<span class="stat-k">Tier</span><span class="stat-v">${TIER_ROMAN[tier]}</span>`;
   tierChip.title = `Combat Tier ${TIER_ROMAN[tier]} (head-to-head matchup power)`;
-  meta.appendChild(tierChip);
+  badges.push(tierChip);
 
   const gradeChip = document.createElement('span');
   gradeChip.className = `stat-chip grade-chip grade-${grade.toLowerCase()}`;
   const nicheText = spec.niche ? ` · ${spec.niche}` : '';
   gradeChip.innerHTML = `<span class="grade-letter">${grade}</span><span class="stat-v">${nicheText || 'Niche'}</span>`;
   gradeChip.title = `Era Niche Rating: ${grade}-tier${spec.niche ? ` (${spec.niche})` : ''}`;
-  meta.appendChild(gradeChip);
+  badges.push(gradeChip);
 
-  const tags: [string, string][] = [];
-  if (spec.year) tags.push([eraOf(spec), String(spec.year)]);
-  if (spec.planeType) tags.push(['Type', spec.planeType]);
-  if (Number.isFinite(m.hp) && m.hp > 0) tags.push(['Engine', `${m.hp} hp ${m.engineKind}`]);
-  if (Number.isFinite(m.mass) && m.mass > 0) tags.push(['Weight', `${Math.round(m.mass)} kg`]);
-  if (Number.isFinite(m.stallKmh) && m.stallKmh > 0) tags.push(['Stall', `${Math.round(m.stallKmh)} km/h`]);
-  for (const [k, v] of tags) {
-    const chip = document.createElement('span');
-    chip.className = 'stat-chip';
-    chip.innerHTML = `<span class="stat-k">${k}</span><span class="stat-v">${v}</span>`;
-    meta.appendChild(chip);
-  }
-  if (em && enemy) {
-    const legend = document.createElement('span');
-    legend.className = 'enemy-legend';
-    legend.textContent = `Enemy: ${enemy.shortName ?? enemy.name}`;
-    meta.appendChild(legend);
+  root.replaceChildren(...badges);
+}
+
+function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: AircraftSpec | null): void {
+  if (!root) return;
+  const m = computeMetrics(spec);
+  const em = enemy && enemy.id !== spec.id ? computeMetrics(enemy) : null;
+
+  // Compact 2×2 key specs grid
+  const specsGrid = document.createElement('div');
+  specsGrid.className = 'dossier-specs';
+  const tags: { k: string; v?: string; items?: string[] }[] = [
+    { k: 'Engine', v: Number.isFinite(m.hp) && m.hp > 0 ? `${m.hp} hp ${m.engineKind}` : '—' },
+    { k: 'Weight', v: Number.isFinite(m.mass) && m.mass > 0 ? `${Math.round(m.mass)} kg` : '—' },
+    { k: 'Stall', v: Number.isFinite(m.stallKmh) && m.stallKmh > 0 ? `${Math.round(m.stallKmh)} km/h` : '—' },
+    { k: 'Role', items: [typeOf(spec), ...loadoutSummary(spec).split(' · ').filter(Boolean)] },
+  ];
+  for (const t of tags) {
+    const cell = document.createElement('div');
+    cell.className = 'spec-cell';
+    const keyEl = document.createElement('span');
+    keyEl.className = 'spec-k';
+    keyEl.textContent = t.k;
+    cell.appendChild(keyEl);
+    if (t.items) {
+      const wrap = document.createElement('span');
+      wrap.className = 'spec-v spec-tags';
+      for (const item of t.items) {
+        const tag = document.createElement('span');
+        tag.className = 'spec-tag';
+        tag.textContent = item;
+        wrap.appendChild(tag);
+      }
+      cell.appendChild(wrap);
+    } else {
+      const valEl = document.createElement('span');
+      valEl.className = 'spec-v';
+      valEl.textContent = t.v ?? '—';
+      cell.appendChild(valEl);
+    }
+    specsGrid.appendChild(cell);
   }
 
   // Pick bar scale bounds from the higher era between player and enemy.
@@ -363,7 +498,6 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
   const climbRange: [number, number] = maxEraIdx <= 0 ? [3.0, 9.5] : maxEraIdx === 1 ? [6.0, 15.0] : [8.0, 21.0];
   const diveRange: [number, number] = maxEraIdx <= 0 ? [200, 350] : maxEraIdx === 1 ? [350, 620] : [450, 820];
 
-  // Horizontal stat bars.
   const bars = document.createElement('div');
   bars.className = 'stat-bars';
   const rows: { label: string; pct: number; value: string; enemyPct?: number }[] = [];
@@ -428,12 +562,25 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
     bars.appendChild(line);
   }
 
-  root.replaceChildren(meta, bars);
+  const children: HTMLElement[] = [specsGrid, bars];
+  if (em && enemy) {
+    const legend = document.createElement('div');
+    legend.className = 'enemy-legend';
+    legend.textContent = `Marker vs ${enemy.shortName ?? enemy.name}`;
+    children.push(legend);
+  }
+  root.replaceChildren(...children);
 }
 
-function renderRow(root: HTMLElement | null, role: PlaneRole, current: AircraftSpec, mode: PlaneSortMode): void {
+function renderRow(
+  root: HTMLElement | null,
+  role: PlaneRole,
+  current: AircraftSpec,
+  list: readonly AircraftSpec[],
+  mode: PlaneSortMode,
+): void {
   if (!root) return;
-  const groups = groupAircraft(allAircraft(), mode);
+  const groups = groupAircraft(list, mode);
   root.classList.toggle('grouped', mode !== 'default');
   const nodes: HTMLElement[] = [];
 
@@ -443,8 +590,15 @@ function renderRow(root: HTMLElement | null, role: PlaneRole, current: AircraftS
       b.type = 'button';
       const tierTag = TIER_ROMAN[tierOf(spec)];
       const grade = nicheGradeOf(spec);
-      b.innerHTML = `${spec.shortName ?? spec.name}<span class="btn-tier" title="Tier ${tierTag} · ${grade}-tier">${tierTag}</span>`;
-      b.title = `Tier ${tierTag} · ${grade}-tier${spec.niche ? ` ${spec.niche}` : ''} — ${spec.description}`;
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'btn-name';
+      nameSpan.textContent = spec.shortName ?? spec.name;
+      const tierSpan = document.createElement('span');
+      tierSpan.className = 'btn-tier';
+      tierSpan.title = `Tier ${tierTag} · ${grade}-tier`;
+      tierSpan.textContent = tierTag;
+      b.append(nameSpan, tierSpan);
+      b.title = `${eraOf(spec)} · Tier ${tierTag} · ${grade}-tier${spec.niche ? ` ${spec.niche}` : ''} — ${spec.description}`;
       if (isCustomAircraft(spec)) b.classList.add('custom');
       b.classList.toggle('selected', spec.id === current.id);
       b.addEventListener('click', () => {
@@ -465,10 +619,10 @@ function renderRow(root: HTMLElement | null, role: PlaneRole, current: AircraftS
       const head = document.createElement('span');
       head.className = 'plane-group-label';
       head.textContent = g.heading;
-      const list = document.createElement('div');
-      list.className = 'plane-group-list';
-      for (const spec of g.planes) list.appendChild(makeBtn(spec));
-      wrap.append(head, list);
+      const rowList = document.createElement('div');
+      rowList.className = 'plane-group-list';
+      for (const spec of g.planes) rowList.appendChild(makeBtn(spec));
+      wrap.append(head, rowList);
       nodes.push(wrap);
     }
   }

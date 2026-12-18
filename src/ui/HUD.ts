@@ -54,6 +54,8 @@ export interface HudState {
   overspeed: { ratio: number; warnAt: number; stress: number } | null;
   structuralFailure: boolean;
   altitude: number;
+  /** Compass heading in degrees (0 = North, 90 = East). */
+  headingDeg?: number;
   /** Throttle lever 0..1.1 (above 1 = WEP zone). */
   throttle: number;
   /** WEP state, or null if the aircraft has no WEP. */
@@ -86,18 +88,65 @@ export interface HudState {
   combat: CombatHud | null;
 }
 
-/** DOM-based HUD overlay. */
+const COMPASS_PX_PER_DEG = 3;
+const CARDINALS: Record<number, string> = {
+  0: 'N',
+  45: 'NE',
+  90: 'E',
+  135: 'SE',
+  180: 'S',
+  225: 'SW',
+  270: 'W',
+  315: 'NW',
+};
+
+/** Wrap and format a compass heading in degrees as a zero-padded 3-digit string (`000`–`359`). */
+export function formatHeading(deg: number): string {
+  const n = ((Math.round(deg) % 360) + 360) % 360;
+  return String(n).padStart(3, '0');
+}
+
+/** Compact distance string for target markers (switches to km / mi at long range). */
+export function formatDistance(metres: number, system: UnitSystem): string {
+  if (system === 'metric') {
+    if (metres >= 1000) return `${(metres / 1000).toFixed(1)} km`;
+    return `${Math.round(metres)} m`;
+  }
+  const miles = metres / 1609.344;
+  if (miles >= 0.75) return `${miles.toFixed(1)} mi`;
+  return `${Math.round(metres * UNIT_SETS.imperial.altFromMetres)} ft`;
+}
+
+function buildCompassTrack(): string {
+  let html = '';
+  for (let d = -180; d <= 540; d += 15) {
+    const x = (d + 180) * COMPASS_PX_PER_DEG;
+    const norm = ((d % 360) + 360) % 360;
+    const isMajor = norm % 45 === 0 || norm % 30 === 0;
+    const label = CARDINALS[norm] ?? (norm % 30 === 0 ? String(norm).padStart(3, '0') : '');
+    const isCard = norm in CARDINALS;
+    html += `<span class="hdg-tick${isMajor ? ' major' : ''}${isCard ? ' cardinal' : ''}" style="left:${x}px">${
+      label ? `<em>${label}</em>` : ''
+    }</span>`;
+  }
+  return html;
+}
+
+/** DOM-based aviation HUD overlay with scrolling heading tape, telemetry panels, and target markers. */
 export class HUD {
   private readonly aim: HTMLElement;
   private readonly nose: HTMLElement;
   private readonly bombSight: HTMLElement;
   private readonly gunnerReticle: HTMLElement;
+  private readonly compassTrack: HTMLElement;
+  private readonly compassNum: HTMLElement;
   private readonly speed: HTMLElement;
   private readonly speedRow: HTMLElement;
   private readonly alt: HTMLElement;
   private readonly speedUnit: HTMLElement;
   private readonly altUnit: HTMLElement;
   private units: UnitSet = UNIT_SETS.imperial;
+  private unitSystem: UnitSystem = 'imperial';
   private readonly thr: HTMLElement;
   private readonly thrBar: HTMLElement;
   private readonly thrRow: HTMLElement;
@@ -107,6 +156,7 @@ export class HUD {
   private readonly brkRow: HTMLElement;
   private readonly brk: HTMLElement;
   private readonly g: HTMLElement;
+  private readonly gRow: HTMLElement;
   private readonly aoa: HTMLElement;
   private readonly view: HTMLElement;
   private readonly warning: HTMLElement;
@@ -146,6 +196,15 @@ export class HUD {
       <div class="hud-lead" data-k="lead"></div>
       <div class="hud-bombsight" data-k="bombSight"></div>
       <div class="hud-gunner" data-k="gunnerReticle"><span class="hud-gunner-tag" data-k="gunnerTag"></span></div>
+
+      <div class="hud-compass" aria-hidden="true">
+        <div class="hud-compass-viewport">
+          <div class="hud-compass-track" data-k="compassTrack">${buildCompassTrack()}</div>
+        </div>
+        <div class="hud-compass-pointer"></div>
+        <div class="hud-hdg-num" data-k="compassNum">000</div>
+      </div>
+
       <div class="hud-bases" data-k="basesBar">
         <div class="hud-base-side friendly">
           <div class="hud-base-head"><span data-k="baseFriendlyName">ALLIED BASE</span><span data-k="baseFriendlyPct">100%</span></div>
@@ -156,39 +215,45 @@ export class HUD {
           <div class="hud-base-track"><div data-k="baseEnemyFill"></div></div>
         </div>
       </div>
+
       <div class="hud-aim"><div class="hud-hitmarker" data-k="hitMarker"></div></div>
       <div class="hud-nose"></div>
+
       <div class="hud-panel hud-left">
-        <div data-k="speedRow"><span class="label">IAS</span><span data-k="speed">0</span><span class="unit" data-k="speedUnit">mph</span></div>
-        <div><span class="label">ALT</span><span data-k="alt">0</span><span class="unit" data-k="altUnit">ft</span></div>
-        <div data-k="thrRow"><span class="label">THR</span><span data-k="thr">0</span><span class="unit" data-k="thrUnit">%</span></div>
+        <div class="hud-row hero-row" data-k="speedRow"><span class="label">IAS</span><span class="val" data-k="speed">0</span><span class="unit" data-k="speedUnit">mph</span></div>
+        <div class="hud-row hero-row"><span class="label">ALT</span><span class="val" data-k="alt">0</span><span class="unit" data-k="altUnit">ft</span></div>
+        <div class="hud-divider"></div>
+        <div class="hud-row" data-k="thrRow"><span class="label">THR</span><span class="val" data-k="thr">0</span><span class="unit" data-k="thrUnit">%</span></div>
         <div class="hud-bar"><div data-k="thrBar"></div></div>
         <div class="hud-wep" data-k="wepRow">
           <span class="label">WEP</span><span class="hud-bar hud-wep-bar"><span data-k="wepBar"></span></span><span data-k="wepText"></span>
         </div>
-        <div data-k="brkRow"><span class="label">BRK</span><span data-k="brk">IN</span></div>
-        <div data-k="ammoRow"><span class="label">AMMO</span><span data-k="ammo">0</span></div>
-        <div data-k="bombsRow"><span class="label">BOMBS</span><span data-k="bombs">0</span></div>
+        <div class="hud-row" data-k="brkRow"><span class="label">BRK</span><span class="val" data-k="brk">IN</span></div>
+        <div class="hud-row" data-k="ammoRow"><span class="label">AMMO</span><span class="val" data-k="ammo">0</span></div>
+        <div class="hud-row" data-k="bombsRow"><span class="label">BOMBS</span><span class="val" data-k="bombs">0</span></div>
       </div>
-      <div class="hud-panel hud-right">
-        <div><span class="label">G</span><span data-k="g">1.0</span></div>
-        <div><span class="label">AoA</span><span data-k="aoa">0</span><span class="unit">°</span></div>
-        <div><span class="label">VIEW</span><span data-k="view">CHASE</span></div>
-        <div data-k="killsRow"><span class="label">KILLS</span><span data-k="kills">0</span></div>
-        <div data-k="objRow"><span class="label">BALLOONS</span><span data-k="obj">0 / 3</span></div>
 
+      <div class="hud-panel hud-right">
+        <div class="hud-row" data-k="gRow"><span class="label">G</span><span class="val" data-k="g">1.0</span></div>
+        <div class="hud-row"><span class="label">AoA</span><span class="val" data-k="aoa">0</span><span class="unit">°</span></div>
+        <div class="hud-row"><span class="label">VIEW</span><span class="val" data-k="view">CHASE</span></div>
+        <div class="hud-row" data-k="killsRow"><span class="label">KILLS</span><span class="val" data-k="kills">0</span></div>
+        <div class="hud-row" data-k="objRow"><span class="label">OBJ</span><span class="val" data-k="obj">0 / 3</span></div>
       </div>
+
       <div class="hud-warning" data-k="warning"></div>
       <div class="hud-message" data-k="message"></div>
       <div class="hud-mission" data-k="mission"><span class="hud-mission-title" data-k="missionTitle"></span><span class="hud-mission-detail" data-k="missionDetail"></span><small>Press R to fly again · or land at base</small></div>
       <div class="hud-hint" data-k="hint"></div>
-      <div class="hud-crash" data-k="crash"><span data-k="crashTitle">CRASHED</span><small>Press R or Enter to start again</small></div>
+      <div class="hud-crash" data-k="crash"><span data-k="crashTitle">CRASHED</span><small>Press R or Enter to fly again · Esc for Hangar</small></div>
     `;
     const q = (k: string) => root.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
     this.aim = root.querySelector('.hud-aim')!;
     this.nose = root.querySelector('.hud-nose')!;
     this.bombSight = q('bombSight');
     this.gunnerReticle = q('gunnerReticle');
+    this.compassTrack = q('compassTrack');
+    this.compassNum = q('compassNum');
     this.basesBar = q('basesBar');
     this.baseFriendlyName = q('baseFriendlyName');
     this.baseFriendlyFill = q('baseFriendlyFill');
@@ -208,6 +273,7 @@ export class HUD {
     this.brkRow = q('brkRow');
     this.brk = q('brk');
     this.g = q('g');
+    this.gRow = q('gRow');
     this.aoa = q('aoa');
     this.speedUnit = q('speedUnit');
     this.altUnit = q('altUnit');
@@ -235,6 +301,7 @@ export class HUD {
   }
 
   setUnits(system: UnitSystem): void {
+    this.unitSystem = system;
     this.units = UNIT_SETS[system];
     this.speedUnit.textContent = this.units.speedLabel;
     this.altUnit.textContent = this.units.altLabel;
@@ -253,6 +320,11 @@ export class HUD {
         ? `${s.gunner.label.toUpperCase()} · AUTOPILOT`
         : `${s.gunner.label.toUpperCase()} · OUT OF ARC`;
     }
+
+    const hdg = ((s.headingDeg ?? 0) % 360 + 360) % 360;
+    this.compassTrack.style.transform = `translateX(${-(hdg + 180) * COMPASS_PX_PER_DEG}px)`;
+    this.compassNum.textContent = formatHeading(hdg);
+
     this.speed.textContent = Math.round(s.speedKmh * this.units.speedFromKmh).toString();
     const o = s.overspeed;
     this.speedRow.classList.toggle('speed-warn', !!o && o.ratio >= o.warnAt && o.ratio < 1);
@@ -265,25 +337,28 @@ export class HUD {
     this.thrBar.style.width = `${Math.round(Math.min(1, s.throttle) * 100)}%`;
     this.thrBar.classList.toggle('wep-on', inWep);
 
-    this.wepRow.style.display = s.wep ? 'block' : 'none';
+    this.wepRow.style.display = s.wep ? 'flex' : 'none';
     if (s.wep) {
       this.wepBar.style.width = `${Math.round(s.wep.charge * 100)}%`;
       const state = s.wep.locked ? 'locked' : s.wep.active ? 'active' : 'ready';
       this.wepRow.dataset.state = state;
-      this.wepText.textContent = s.wep.locked ? 'RECHARGING' : s.wep.active ? 'ON' : '';
+      this.wepText.textContent = s.wep.locked ? 'COOL' : s.wep.active ? 'ON' : '';
     }
 
-    this.brkRow.style.display = s.airbrake === null ? 'none' : 'block';
+    this.brkRow.style.display = s.airbrake === null ? 'none' : 'flex';
     if (s.airbrake !== null) {
       this.brk.textContent = s.airbrake > 0.98 ? 'OUT' : s.airbrake > 0.02 ? 'MOVING' : 'IN';
       this.brkRow.classList.toggle('brk-out', s.airbrake > 0.02);
     }
-    this.bombsRow.style.display = s.bombs ? 'block' : 'none';
+    this.bombsRow.style.display = s.bombs ? 'flex' : 'none';
     if (s.bombs) {
       this.bombs.textContent = s.bombs.remaining > 0 ? `${s.bombs.remaining} / ${s.bombs.total}` : 'EMPTY';
       this.bombsRow.classList.toggle('ammo-low', s.bombs.remaining === 0);
     }
     this.g.textContent = s.gLoad.toFixed(1);
+    const absG = Math.abs(s.gLoad);
+    this.gRow.classList.toggle('g-warn', absG >= 5.0 && absG < 7.5);
+    this.gRow.classList.toggle('g-high', absG >= 7.5);
     this.aoa.textContent = s.aoaDeg.toFixed(0);
     this.view.textContent = s.gunner ? s.gunner.label.toUpperCase() : s.view.toUpperCase();
 
@@ -297,6 +372,7 @@ export class HUD {
     if (s.structuralFailure && !s.crashed) warnings.push('STRUCTURAL FAILURE · press R');
     if (s.overrides.length) warnings.push(`MANUAL ${s.overrides.join(' ')}`);
     this.warning.textContent = warnings.join('  ·  ');
+    this.warning.style.display = warnings.length > 0 ? 'block' : 'none';
     const overspeedDanger = !!o && o.ratio >= 1;
     this.warning.classList.toggle('danger', s.pullUp || s.stallWarning || s.spinning || overspeedDanger || s.structuralFailure);
     this.crash.style.display = s.crashed || s.shotDown ? 'flex' : 'none';
@@ -311,9 +387,9 @@ export class HUD {
   }
 
   private updateCombat(c: CombatHud | null): void {
-    this.ammoRow.style.display = c && c.ammo !== null ? 'block' : 'none';
-    this.killsRow.style.display = c ? 'block' : 'none';
-    this.objRow.style.display = c && c.objective ? 'block' : 'none';
+    this.ammoRow.style.display = c && c.ammo !== null ? 'flex' : 'none';
+    this.killsRow.style.display = c ? 'flex' : 'none';
+    this.objRow.style.display = c && c.objective ? 'flex' : 'none';
     this.basesBar.style.display = c?.baseStatus ? 'flex' : 'none';
     if (c?.baseStatus) {
       this.baseFriendlyName.textContent = c.baseStatus.friendlyName.toUpperCase();
@@ -357,21 +433,96 @@ export class HUD {
       this.root.appendChild(el);
       this.targetEls.push(el);
     }
+    const w = window.innerWidth || 1280;
+    const h = window.innerHeight || 720;
+    const hasBases = !!c.baseStatus;
+    const panelRects: [number, number, number, number][] = [
+      [w / 2 - 235, 0, w / 2 + 235, hasBases ? 132 : 82], // compass + optional Base Assault bar
+      [w - 232, 0, w, 238], // minimap + hint
+      [0, h - 250, 232, h], // left telemetry
+      [w - 216, h - 270, w, h], // right telemetry + damage diagram
+    ];
+    const placedLabels: [number, number, number, number][] = [...panelRects];
+
+    const priorityOf = (t: TargetMarker) => {
+      if (t.kind === 'base-enemy') return 100;
+      if (t.kind === 'base-friendly') return 95;
+      if (t.kind === 'balloon') return 90;
+      if (t.kind === 'enemy' && t.label === 'ENEMY BOMBER') return 80 - Math.min(t.distance, 10000) / 10000;
+      if (t.kind === 'enemy') return 70 - Math.min(t.distance, 10000) / 1000;
+      if (t.kind === 'ally' && t.label === 'ALLY BOMBER') return 50 - Math.min(t.distance, 10000) / 10000;
+      if (t.kind === 'aa') return 40 - Math.min(t.distance, 10000) / 1000;
+      return 30 - Math.min(t.distance, 10000) / 1000;
+    };
+
+    const order = c.targets
+      .map((t, i) => ({ t, i, p: priorityOf(t) }))
+      .sort((a, b) => b.p - a.p);
+
+    const overlaps = (a: [number, number, number, number], b: [number, number, number, number]) =>
+      a[0] < b[2] + 4 && a[2] + 4 > b[0] && a[1] < b[3] + 2 && a[3] + 2 > b[1];
+
+    const showLabel = new Array<boolean>(c.targets.length).fill(false);
+    const coords = c.targets.map((t) => {
+      let x = t.x;
+      let y = t.y;
+      if (!t.onScreen) {
+        x = Math.max(30, Math.min(w - 30, x));
+        y = Math.max(30, Math.min(h - 30, y));
+        // Push offscreen arrows just outside fixed HUD panels so they stay visible.
+        if (x > w / 2 - 235 && x < w / 2 + 235 && y < (hasBases ? 136 : 84)) y = hasBases ? 136 : 84;
+        if (x > w - 232 && y < 240) y = 240;
+        if (x < 232 && y > h - 252) y = h - 252;
+        if (x > w - 216 && y > h - 272) y = h - 272;
+      }
+      return { x, y };
+    });
+
+    const texts = c.targets.map((t) => {
+      const distStr = formatDistance(t.distance, this.unitSystem);
+      return t.label ? `${t.label} · ${distStr}` : distStr;
+    });
+
+    for (const { t, i } of order) {
+      const { x, y } = coords[i];
+      // Skip offscreen labels for distant friendly fighters to keep the edge calm.
+      if (!t.onScreen && t.kind === 'ally' && t.label === 'ALLY' && t.distance > 1500) continue;
+      const text = texts[i];
+      const lw = Math.max(40, text.length * 6.4 + 10);
+      const lh = 16;
+      let rect: [number, number, number, number];
+      if (!t.onScreen) {
+        if (x > w - 150) rect = [x - 12 - lw, y - 8, x - 12, y - 8 + lh];
+        else if (x < 150) rect = [x + 12, y - 8, x + 12 + lw, y - 8 + lh];
+        else rect = [x - lw / 2, y + 10, x + lw / 2, y + 10 + lh];
+      } else {
+        rect = [x + 14, y - 9, x + 14 + lw, y - 9 + lh];
+      }
+      // Keep on-screen labels inside viewport and avoid colliding with panels or higher-priority labels.
+      if (rect[0] < 6 || rect[2] > w - 6 || rect[1] < 6 || rect[3] > h - 6) continue;
+      if (placedLabels.some((r) => overlaps(rect, r))) continue;
+      placedLabels.push(rect);
+      showLabel[i] = true;
+    }
+
     this.targetEls.forEach((el, i) => {
       const t = c.targets[i];
       el.style.display = t ? 'block' : 'none';
       if (!t) return;
+      const { x, y } = coords[i];
       el.classList.toggle('offscreen', !t.onScreen);
+      el.classList.toggle('label-left', !t.onScreen && x > w - 150);
+      el.classList.toggle('label-right', !t.onScreen && x < 150);
       el.classList.toggle('kind-balloon', t.kind === 'balloon');
       el.classList.toggle('kind-aa', t.kind === 'aa');
       el.classList.toggle('kind-ally', t.kind === 'ally' || t.kind === 'base-friendly');
       el.classList.toggle('kind-base-enemy', t.kind === 'base-enemy');
-      el.style.transform = `translate(${t.x}px, ${t.y}px)`;
+      el.style.transform = `translate(${x}px, ${y}px)`;
       const arrow = el.firstElementChild as HTMLElement;
       arrow.style.transform = t.onScreen ? '' : `rotate(${t.angle}rad)`;
-      const d = Math.round(t.distance * this.units.altFromMetres);
-      const distStr = `${d.toLocaleString('en-US')} ${this.units.altLabel}`;
-      el.lastElementChild!.textContent = t.label ? `${t.label} · ${distStr}` : distStr;
+      const labelEl = el.lastElementChild as HTMLElement;
+      labelEl.style.display = showLabel[i] ? 'block' : 'none';
+      if (showLabel[i]) labelEl.textContent = texts[i];
     });
   }
 }

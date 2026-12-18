@@ -143,4 +143,31 @@ export class CameraRig {
       this.camera.quaternion.multiply(_q.setFromEuler(_e));
     }
   }
+
+  /**
+   * Flattering three-quarter front-starboard orbit camera for the live 3D Hangar showcase.
+   * Uses the aircraft's heading in the horizontal plane so nose-up taildraggers stay grounded.
+   */
+  updateShowcase(
+    _dt: number,
+    planePos: Vector3,
+    planeQuat: Quaternion,
+    planeSize: number,
+    userYaw: number,
+    userPitch: number,
+    zoomScale: number,
+  ): void {
+    _f.copy(LOCAL_FORWARD).applyQuaternion(planeQuat);
+    const heading = Math.atan2(_f.x, -_f.z);
+    const dist = clamp(planeSize * 1.18 * zoomScale, 5.5, 48);
+    const elev = clamp(0.2 + userPitch, -0.18, 0.85);
+    const azim = heading + 0.62 + userYaw;
+    const horiz = Math.cos(elev) * dist;
+    const offsetX = Math.sin(azim) * horiz;
+    const offsetZ = -Math.cos(azim) * horiz;
+    const offsetY = Math.sin(elev) * dist;
+    const targetY = planePos.y + planeSize * 0.015;
+    this.camera.position.set(planePos.x + offsetX, targetY + offsetY, planePos.z + offsetZ);
+    this.camera.lookAt(planePos.x, targetY, planePos.z);
+  }
 }

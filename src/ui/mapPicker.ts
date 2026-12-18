@@ -10,15 +10,33 @@ import {
   type StartMode,
 } from '../world/modes';
 
+const DOCK_TAB_KEY = 'hfg.dockTab';
+
 function reloadWithoutParam(param: string): void {
   const url = new URL(window.location.href);
   url.searchParams.delete(param);
   window.location.href = url.toString();
 }
 
+function loadDockTab(): 'aircraft' | 'mission' {
+  try {
+    return sessionStorage.getItem(DOCK_TAB_KEY) === 'mission' ? 'mission' : 'aircraft';
+  } catch {
+    return 'aircraft';
+  }
+}
+
+function saveDockTab(tab: 'aircraft' | 'mission'): void {
+  try {
+    sessionStorage.setItem(DOCK_TAB_KEY, tab);
+  } catch {
+    // Storage unavailable.
+  }
+}
+
 /**
- * Map, Game Mode, Start Position (Air / Runway), and Enemy Count buttons on the start screen.
- * Picking a different option saves the choice and reloads so the world rebuilds cleanly.
+ * Map, Game Mode, Start Position (Air / Runway), Enemy Count, dock tabs,
+ * mission pill, and floating Controls/Settings popovers.
  */
 export function bindMapPicker(
   overlay: HTMLElement,
@@ -27,8 +45,67 @@ export function bindMapPicker(
   currentStart: StartMode,
   currentEnemyCount: number,
 ): void {
+  // 0. Dock tabs (Aircraft / Mission)
+  const tabBtns = overlay.querySelectorAll<HTMLButtonElement>('.dock-tab');
+  const tabPanes = overlay.querySelectorAll<HTMLElement>('.tab-pane');
+  const setTab = (tab: 'aircraft' | 'mission') => {
+    saveDockTab(tab);
+    tabBtns.forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    tabPanes.forEach((p) => p.classList.toggle('active', p.dataset.pane === tab));
+  };
+  tabBtns.forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setTab(b.dataset.tab === 'mission' ? 'mission' : 'aircraft');
+    });
+  });
+  setTab(loadDockTab());
+
+  // 0b. Mission summary pill in the bottom launch dock
+  const missionPill = overlay.querySelector<HTMLButtonElement>('.mission-pill');
+  if (missionPill) {
+    const startLabel = currentStart === 'runway' ? 'Runway' : 'Air start';
+    missionPill.textContent = `${currentMap.name} · ${currentMode.name} · ${startLabel}`;
+    missionPill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setTab('mission');
+    });
+  }
+
+  // 0c. Popover modals (Controls / Settings)
+  const modals = overlay.querySelectorAll<HTMLElement>('.popover-modal');
+  const closeModals = () => modals.forEach((m) => m.classList.add('hidden'));
+  overlay.querySelectorAll<HTMLButtonElement>('[data-popover]').forEach((trigger) => {
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = trigger.dataset.popover;
+      const modal = overlay.querySelector<HTMLElement>(`.popover-modal[data-modal="${target}"]`);
+      if (!modal) return;
+      const willOpen = modal.classList.contains('hidden');
+      closeModals();
+      if (willOpen) modal.classList.remove('hidden');
+    });
+  });
+  modals.forEach((modal) => {
+    modal.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (e.target === modal) closeModals();
+    });
+    modal.querySelector('.popover-close')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeModals();
+    });
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape') closeModals();
+  });
+
   // 1. Maps
-  const mapRoot = overlay.querySelector<HTMLElement>('.maps');
+  const mapRoot = overlay.querySelector<HTMLElement>('.map-list') ?? overlay.querySelector<HTMLElement>('.maps');
   if (mapRoot) {
     mapRoot.addEventListener('click', (e) => e.stopPropagation());
     const blurb = overlay.querySelector<HTMLElement>('.map-blurb');
@@ -64,7 +141,6 @@ export function bindMapPicker(
       b.addEventListener('click', () => {
         if (mode.id === currentMode.id) return;
         saveMode(mode.id);
-        // Reset start position to the newly picked mode's natural default.
         saveStart(currentMap.airfields.length > 0 ? mode.defaultStart : 'air');
         const url = new URL(window.location.href);
         url.searchParams.delete('mode');
@@ -110,7 +186,6 @@ export function bindMapPicker(
       for (const n of [1, 2, 3]) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = `${n}v1`.replace('1v1', '1').replace('2v1', '2').replace('3v1', '3');
         b.textContent = n === 1 ? '1 enemy' : `${n} enemies`;
         b.classList.toggle('selected', currentEnemyCount === n);
         b.addEventListener('click', () => {
