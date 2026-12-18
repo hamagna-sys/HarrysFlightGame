@@ -1,17 +1,50 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Shape, ShapeGeometry, Vector3 } from 'three';
-import { add, bar, loft, type LoftStation, mat, named, sideSlab } from './parts';
-import { buildPilot, flap, station, undersideEdge, wingPanel } from './biplaneParts';
-import { buildCanopy, buildProp3Blade, buildRetractableGear, buildWW2Cockpit, usaafStar } from './ww2Parts';
+import {
+  BoxGeometry,
+  CircleGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  PlaneGeometry,
+  Shape,
+  ShapeGeometry,
+  Vector3,
+} from 'three';
+import { add, mat, named } from './parts';
+import { buildPilot } from './biplaneParts';
+import {
+  addNavLights,
+  addRadioMastAndWire,
+  type AirfoilStation,
+  airfoilSurfaceY,
+  buildAirfoilWing,
+  buildControlSurface,
+  buildExhaustRow,
+  buildLoftMesh,
+  buildProp3Blade,
+  buildRetractableGear,
+  buildTurtledeck,
+  buildVerticalAirfoil,
+  buildWingRootFillet,
+  buildWW2Canopy,
+  buildWW2Cockpit,
+  usaafStar,
+  ww2Station,
+  ww2UndersideEdge,
+} from './ww2Parts';
 
 /**
- * Low-poly Curtiss P-40E Warhawk (1941), following the model contract
+ * Curtiss P-40E Warhawk (1941), following the model contract
  * (nose -Z, top +Y, right wing +X, metres).
  *
  * Real dimensions: wingspan 11.38 m (±5.69 m), length 9.66 m.
- * Deep iconic chin radiator scoop with shark-mouth markings behind a red spinner,
- * carburettor scoop atop the nose, tapered low wing with wheel-well blisters and
- * 6° dihedral, scalloped rear quarter-windows, tall curved fin & rudder,
- * USAAF Olive Drab upper over Neutral Grey underside, and 6× .50 cal wing MGs.
+ * Deep sculpted chin radiator beard integral to the monocoque nose loft behind a bold
+ * red ogive spinner, contoured Flying Tigers shark mouth with white teeth & fierce eye,
+ * upper Allison carburettor scoop, 6-stub ejector exhausts, tapered NACA airfoil wing
+ * with teardrop landing-gear blisters & short staggered 6× .50 cal barrels, visible
+ * scalloped rear quarter-windows, tall curved airfoil fin & rudder, and zinc-chromate cockpit.
  */
 
 const OLIVE_DRAB = 0x4b5338;
@@ -23,9 +56,65 @@ const STEEL = 0x26282a;
 
 const EYE = new Vector3(0, 0.88, 0.28);
 const WING_Y = -0.34;
-const WING_T = 0.23;
 const DIHEDRAL = (6 * Math.PI) / 180;
 const NOSE_Y = 0.08;
+const CAMBER = 0.023;
+
+/** Build one contoured Flying Tigers shark-mouth decal group facing +Z (caller rotates to flanks). */
+function buildSharkMouth(side: 1 | -1): Group {
+  const g = new Group();
+  const redMat = mat(RED, { roughness: 0.58, metalness: 0.06, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const whiteMat = mat(TOOTH_WHITE, { roughness: 0.65, metalness: 0.04, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 });
+  const darkMat = mat(0x141517, { roughness: 0.72, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 });
+  const irisMat = mat(0xd8a820, { roughness: 0.5, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12 });
+
+  // Local +X points forward on starboard (rotated +PI/2); flip X for port (rotated -PI/2).
+  const sx = side === 1 ? 1 : -1;
+
+  // Curved open mouth shape sweeping back and tapering toward the wing root.
+  const mouth = new Shape();
+  mouth.moveTo(sx * 0.62, 0.14); // upper lip front near radiator lip
+  mouth.quadraticCurveTo(sx * 0.12, 0.08, sx * -0.58, 0.13); // upper jaw arching aft
+  mouth.quadraticCurveTo(sx * -0.15, -0.18, sx * 0.58, -0.18); // lower jaw curving forward
+  mouth.closePath();
+  g.add(new Mesh(new ShapeGeometry(mouth), redMat));
+
+  // Upper & lower tooth rows inside the curved mouth.
+  const upperTooth = (cx: number, topY: number, w: number, h: number) => {
+    const s = new Shape();
+    s.moveTo(cx - w * 0.5, topY);
+    s.lineTo(cx + w * 0.5, topY);
+    s.lineTo(cx, topY - h);
+    s.closePath();
+    return new Mesh(new ShapeGeometry(s), whiteMat);
+  };
+  const lowerTooth = (cx: number, botY: number, w: number, h: number) => {
+    const s = new Shape();
+    s.moveTo(cx - w * 0.5, botY);
+    s.lineTo(cx + w * 0.5, botY);
+    s.lineTo(cx, botY + h);
+    s.closePath();
+    return new Mesh(new ShapeGeometry(s), whiteMat);
+  };
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5;
+    const x = sx * (0.48 - t * 0.88);
+    const scale = 1 - t * 0.35;
+    g.add(upperTooth(x, 0.115, 0.12 * scale, 0.11 * scale));
+    if (i < 5) g.add(lowerTooth(x - sx * 0.06, -0.155 + t * 0.03, 0.105 * scale, 0.085 * scale));
+  }
+
+  // Fierce shark eye sitting above and slightly aft of the mouth front corner.
+  const eyeX = sx * 0.30;
+  const eyeY = 0.32;
+  const sclera = new Mesh(new CircleGeometry(0.085, 14), whiteMat);
+  sclera.scale.set(1.25, 0.72, 1);
+  add(g, sclera, eyeX, eyeY, 0.002);
+  add(g, new Mesh(new CircleGeometry(0.044, 12), irisMat), eyeX + sx * 0.02, eyeY, 0.003);
+  add(g, new Mesh(new CircleGeometry(0.024, 10), darkMat), eyeX + sx * 0.025, eyeY, 0.004);
+
+  return g;
+}
 
 export function createP40Warhawk(): Group {
   const root = new Group();
@@ -34,63 +123,67 @@ export function createP40Warhawk(): Group {
   const cockpit = named(new Group(), 'cockpit');
 
   const olive = mat(OLIVE_DRAB, { roughness: 0.78, metalness: 0.1 });
-  const grey = mat(NEUTRAL_GREY, { roughness: 0.76, metalness: 0.1 });
-  const red = mat(RED, { roughness: 0.62, metalness: 0.08 });
-  const blue = mat(STAR_BLUE, { roughness: 0.68, metalness: 0.08 });
-  const white = mat(TOOTH_WHITE, { roughness: 0.7, metalness: 0.05 });
-  const steel = mat(STEEL, { roughness: 0.5, metalness: 0.45 });
+  const steel = mat(STEEL, { roughness: 0.48, metalness: 0.52 });
   const interior = 0x4f5a3f; // Curtiss zinc-chromate cockpit green
 
-  // --- Deep robust fuselage tapering to tall curved tail ---
-  const fuselage: LoftStation[] = [
-    station(-3.32, 0.36, -0.44, 0.42),
-    station(-2.25, 0.46, -0.58, 0.52),
-    station(-1.05, 0.49, -0.52, 0.56),
-    station(0.65, 0.47, -0.46, 0.56),
-    station(2.45, 0.33, -0.28, 0.44),
-    station(4.25, 0.15, -0.10, 0.26),
-    station(4.86, 0.05, -0.02, 0.18),
+  // --- Deep sculpted P-40E monocoque fuselage (integral chin radiator beard!) ---
+  const fuselage = [
+    ww2Station(-3.40, 0.31, -0.22, 0.37, { chinDrop: 0.42, chinWidth: 1.32, topFullness: 0.96, bottomFullness: 1.15 }),
+    ww2Station(-2.90, 0.40, -0.34, 0.45, { chinDrop: 0.40, chinWidth: 1.24, topFullness: 0.98, bottomFullness: 1.12 }),
+    ww2Station(-2.25, 0.46, -0.44, 0.51, { chinDrop: 0.24, chinWidth: 1.12, topFullness: 1.0, bottomFullness: 1.08 }),
+    ww2Station(-1.55, 0.49, -0.48, 0.54, { chinDrop: 0.08, chinWidth: 1.05 }),
+    ww2Station(-0.90, 0.49, -0.49, 0.55),
+    ww2Station(-0.38, 0.48, -0.48, 0.48), // dipped for unobstructed cockpit opening
+    ww2Station(0.68, 0.46, -0.45, 0.50),
+    ww2Station(1.65, 0.39, -0.37, 0.48),
+    ww2Station(2.65, 0.31, -0.26, 0.41),
+    ww2Station(3.75, 0.20, -0.15, 0.31),
+    ww2Station(4.50, 0.11, -0.07, 0.22),
+    ww2Station(4.86, 0.05, -0.02, 0.16),
   ];
-  const fuselageGeo = loft(fuselage, (_seg, edge) => (undersideEdge(edge) ? NEUTRAL_GREY : OLIVE_DRAB));
-  exterior.add(new Mesh(fuselageGeo, mat(0xffffff, { vertexColors: true, roughness: 0.78, metalness: 0.1 })));
+  exterior.add(
+    buildLoftMesh(
+      fuselage,
+      (_seg, edge) => (ww2UndersideEdge(edge) ? NEUTRAL_GREY : OLIVE_DRAB),
+      { roughness: 0.78, metalness: 0.1 },
+    ),
+  );
 
-  // Iconic deep chin radiator scoop directly behind the spinner.
-  add(exterior, new Mesh(new BoxGeometry(0.62, 0.44, 1.38), olive), 0, -0.46, -2.62);
-  add(exterior, new Mesh(new BoxGeometry(0.50, 0.30, 0.08), steel), 0, -0.46, -3.32);
+  // Dark recessed chin radiator core & splitter louver nested cleanly in the beard nose.
+  add(exterior, new Mesh(new BoxGeometry(0.42, 0.34, 0.06), mat(0x141618, { roughness: 0.9 })), 0, -0.40, -3.40);
+  add(exterior, new Mesh(new BoxGeometry(0.45, 0.026, 0.08), olive), 0, -0.38, -3.41);
+  // Subtle lower cooling exit lip flap under chin radiator.
+  const exitFlap = new Mesh(new BoxGeometry(0.36, 0.08, 0.20), mat(NEUTRAL_GREY));
+  exitFlap.rotation.x = 0.26;
+  add(exterior, exitFlap, 0, -0.57, -1.96);
 
-  // Subtle shark-mouth jaw accent on both sides of the chin scoop.
-  const toothShape = new Shape();
-  toothShape.moveTo(0, 0);
-  toothShape.lineTo(0.11, 0);
-  toothShape.lineTo(0.055, -0.11);
-  toothShape.closePath();
-  const toothGeo = new ShapeGeometry(toothShape);
+  // Contoured Flying Tigers shark mouth & eye mounted cleanly on the chin cheeks.
   for (const s of [-1, 1] as const) {
-    const jaw = new Mesh(new PlaneGeometry(0.92, 0.22), red);
-    jaw.rotation.y = (s * Math.PI) / 2;
-    add(exterior, jaw, s * 0.315, -0.44, -2.84);
-    for (let t = 0; t < 4; t++) {
-      const tooth = new Mesh(toothGeo, white);
-      tooth.rotation.y = (s * Math.PI) / 2;
-      add(exterior, tooth, s * 0.319, -0.34, -3.22 + t * 0.20);
-    }
+    const sm = buildSharkMouth(s);
+    sm.rotation.y = (s * Math.PI) / 2;
+    sm.rotation.z = 0.02;
+    add(exterior, sm, s * 0.41, -0.25, -2.76);
   }
 
-  // Distinct carburettor intake scoop atop the Allison nose.
-  add(exterior, new Mesh(new BoxGeometry(0.24, 0.14, 0.85), olive), 0, 0.54, -2.35);
-  add(exterior, new Mesh(new BoxGeometry(0.18, 0.09, 0.06), steel), 0, 0.54, -2.78);
+  // Sculpted tapered carburettor intake scoop atop the Allison nose.
+  const carbScoop = buildLoftMesh(
+    [
+      ww2Station(-2.90, 0.10, 0.40, 0.56, { topFullness: 1.15, bottomFullness: 1.2 }),
+      ww2Station(-2.40, 0.12, 0.43, 0.60, { topFullness: 1.1, bottomFullness: 1.2 }),
+      ww2Station(-1.72, 0.10, 0.48, 0.56, { topFullness: 1.15, bottomFullness: 1.2 }),
+    ],
+    () => OLIVE_DRAB,
+    { roughness: 0.76, metalness: 0.1 },
+  );
+  exterior.add(carbScoop);
+  add(exterior, new Mesh(new BoxGeometry(0.16, 0.09, 0.04), mat(0x141618)), 0, 0.50, -2.91);
 
-  // Scalloped rear quarter-windows behind canopy (signature P-40 look).
-  for (const s of [-1, 1] as const) {
-    const win = new Mesh(new PlaneGeometry(0.68, 0.26), mat(0x98bdd0, { roughness: 0.15, metalness: 0.5, transparent: true, opacity: 0.55 }));
-    win.rotation.y = (s * Math.PI) / 2;
-    add(exterior, win, s * 0.43, 0.44, 1.12);
+  // Six individual angled Allison V-1710 ejector exhaust stacks per nose flank.
+  for (const [i, s] of [[1, -1], [2, 1]] as const) {
+    buildExhaustRow(exterior, i, s, s * 0.46, 0.14, -2.82, -1.78, 6, 0x26282a);
   }
 
-  // Dorsal radio antenna mast.
-  exterior.add(bar(new Vector3(0, 0.50, 1.25), new Vector3(0, 1.10, 1.32), 0.016, olive, 5));
-
-  // --- 3-blade prop with bold red spinner (hub z = -3.48, tip z = -4.20) ---
+  // --- 3-blade prop with bold smooth ogive red spinner (hub z = -3.48) ---
   exterior.add(
     buildProp3Blade({
       position: [0, NOSE_Y, -3.48],
@@ -104,118 +197,200 @@ export function createP40Warhawk(): Group {
     }),
   );
 
-  // Allison V-1710 exhaust stacks on both nose flanks.
-  for (const [i, s] of [[1, -1], [2, 1]] as const) {
-    add(exterior, new Mesh(new BoxGeometry(0.11, 0.11, 1.18), steel), s * 0.47, 0.12, -2.28);
-    const ex = named(new Object3D(), `exhaust_${i}`);
-    ex.position.set(s * 0.54, 0.12, -2.22);
-    exterior.add(ex);
-  }
-
-  // --- Rugged tapered low wing with wheel-well blisters: 11.38 m span (±5.69 m) ---
+  // --- Rugged tapered NACA airfoil low wing: 11.38 m span (±5.69 m), 6° dihedral ---
   const centre = new Group();
   centre.position.y = WING_Y;
-  wingPanel(centre, [[-0.48, 1.10], [0.48, 1.10], [0.48, -1.22], [-0.48, -1.22]], WING_T, olive, grey);
+  for (const s of [-1, 1] as const) {
+    centre.add(
+      buildAirfoilWing({
+        stations: [
+          { span: 0.0, leZ: -1.22, teZ: 0.80, thickness: 0.28, teThickness: 0.095 },
+          { span: 0.48, leZ: -1.22, teZ: 0.80, thickness: 0.27, teThickness: 0.095 },
+        ],
+        side: s,
+        camber: CAMBER,
+        color: ({ isUpper }) => (isUpper ? OLIVE_DRAB : NEUTRAL_GREY),
+      }),
+    );
+  }
   exterior.add(centre);
 
   const L = 5.24; // 0.48 + 5.24 * cos(6°) = 5.691 m
+  const outerStations: AirfoilStation[] = [
+    { span: 0.0, leZ: -1.22, teZ: 0.80, thickness: 0.26, teThickness: 0.095 },
+    { span: 2.08, leZ: -0.94, teZ: 0.62, thickness: 0.195, teThickness: 0.072 },
+    { span: 4.38, leZ: -0.60, teZ: 0.42, thickness: 0.115, teThickness: 0.048 },
+    { span: 4.86, leZ: -0.44, teZ: 0.42, thickness: 0.088, teThickness: 0.016 },
+    { span: 5.10, leZ: -0.32, teZ: 0.30, thickness: 0.062, teThickness: 0.014 },
+    { span: L, leZ: -0.16, teZ: 0.12, thickness: 0.036, teThickness: 0.012 },
+  ];
+
+  const markSt: AirfoilStation = { span: 3.35, leZ: -0.76, teZ: 0.51, thickness: 0.155 };
+
   for (const s of [-1, 1] as const) {
     const panel = new Group();
     panel.position.set(s * 0.48, WING_Y, 0);
     panel.rotation.z = s * DIHEDRAL;
 
-    const outline: [number, number][] = [
-      [0, 1.10],
-      [s * (L - 0.35), 0.44],
-      [s * L, 0.22],
-      [s * L, -0.26],
-      [s * (L - 0.35), -0.46],
-      [0, -1.22],
+    panel.add(
+      buildAirfoilWing({
+        stations: outerStations,
+        side: s,
+        camber: CAMBER,
+        color: ({ isUpper }) => (isUpper ? OLIVE_DRAB : NEUTRAL_GREY),
+        roughness: 0.78,
+        metalness: 0.1,
+      }),
+    );
+
+    exterior.add(buildWingRootFillet(s, 0.40, 0.72, WING_Y + 0.04, -1.14, 0.98, OLIVE_DRAB));
+
+    // Streamlined teardrop under-wing Curtiss landing-gear fairing pod.
+    const blisterStations = [
+      ww2Station(-0.34, 0.18, -0.14, 0.04, { topFullness: 1.2, bottomFullness: 1.0 }),
+      ww2Station(-0.04, 0.33, -0.22, 0.06, { topFullness: 1.15, bottomFullness: 0.95 }),
+      ww2Station(0.32, 0.28, -0.18, 0.06, { topFullness: 1.15, bottomFullness: 1.0 }),
+      ww2Station(0.68, 0.12, -0.06, 0.04, { topFullness: 1.2, bottomFullness: 1.1 }),
     ];
-    if (s < 0) outline.reverse();
-    wingPanel(panel, outline, WING_T * 0.86, olive, grey);
+    const pod = buildLoftMesh(blisterStations, () => NEUTRAL_GREY, { roughness: 0.76, metalness: 0.1 });
+    add(panel, pod, s * 0.80, -0.02, 0.06);
 
-    // Signature under-wing landing-gear wheel-well fairing blisters.
-    const blister = new CylinderGeometry(0.32, 0.36, 0.18, 12);
-    add(panel, new Mesh(blister, grey), s * 0.80, -0.14, 0.18);
+    // Flush swept inboard flaps & outboard ailerons.
+    panel.add(
+      buildControlSurface({
+        name: `flap_${s < 0 ? 'L' : 'R'}`,
+        inboard: [s * 0.04, 0.80],
+        outboard: [s * 2.06, 0.62],
+        depthIn: 0.32,
+        depthOut: 0.28,
+        thickIn: 0.092,
+        thickOut: 0.072,
+        y: 0.0,
+        topColor: OLIVE_DRAB,
+        underColor: NEUTRAL_GREY,
+      }),
+    );
+    panel.add(
+      buildControlSurface({
+        name: `aileron_${s < 0 ? 'L' : 'R'}`,
+        inboard: [s * 2.14, 0.61],
+        outboard: [s * 4.35, 0.42],
+        depthIn: 0.28,
+        depthOut: 0.21,
+        thickIn: 0.070,
+        thickOut: 0.048,
+        y: 0.0,
+        topColor: OLIVE_DRAB,
+        underColor: NEUTRAL_GREY,
+      }),
+    );
 
-    // Flaps and ailerons (strictly aft of hinge lines).
-    panel.add(flap(`flap_${s < 0 ? 'L' : 'R'}`, 2.05, 0.30, s * 1.15, 0.0, 0.86, olive, grey, 0.055));
-    panel.add(flap(`aileron_${s < 0 ? 'L' : 'R'}`, 2.22, 0.28, s * 3.50, 0.0, 0.62, olive, grey, 0.05));
-
-    // Upper & lower early-war USAAF star roundels.
-    const topS = usaafStar(0.62);
+    // Upper & lower early-war USAAF star roundels hugging airfoil slope.
+    const topY = airfoilSurfaceY(markSt, 0.42, true, CAMBER) + 0.008;
+    const botY = airfoilSurfaceY(markSt, 0.42, false, CAMBER) - 0.008;
+    const topS = usaafStar(0.54);
     topS.rotation.x = -Math.PI / 2;
-    add(panel, topS, s * 3.35, WING_T * 0.43 + 0.008, -0.08);
-    const botS = usaafStar(0.60);
+    add(panel, topS, s * 3.22, topY, -0.22);
+    const botS = usaafStar(0.52);
     botS.rotation.x = Math.PI / 2;
-    add(panel, botS, s * 3.35, -WING_T * 0.43 - 0.008, -0.08);
+    add(panel, botS, s * 3.22, botY, -0.22);
 
     exterior.add(panel);
   }
 
-  // Six .50 cal M2 Browning wing barrels (3 per wing, exact world muzzles).
+  // Six short staggered .50 cal M2 Browning wing barrels + collars (world muzzles preserved).
   let gunIdx = 1;
   for (const s of [-1, 1] as const) {
     for (const wx of [1.82, 2.22, 2.62]) {
       const gx = s * wx;
       const gy = WING_Y + Math.sin(DIHEDRAL) * (wx - 0.48);
-      const gz = -1.18 + (wx - 1.82) * 0.12;
-      add(exterior, new Mesh(new CylinderGeometry(0.022, 0.022, 0.46, 5).rotateX(Math.PI / 2), steel), gx, gy, gz + 0.16);
+      const gz = -1.04 + (wx - 1.82) * 0.14;
+      add(exterior, new Mesh(new CylinderGeometry(0.032, 0.038, 0.14, 6).rotateX(Math.PI / 2), mat(OLIVE_DRAB)), gx, gy, gz + 0.06);
+      add(exterior, new Mesh(new CylinderGeometry(0.017, 0.019, 0.26, 5).rotateX(Math.PI / 2), steel), gx, gy, gz - 0.10);
       const muzzle = named(new Object3D(), `muzzle_mg_${gunIdx++}`);
-      muzzle.position.set(gx, gy, gz - 0.08);
+      muzzle.position.set(gx, gy, gz - 0.24);
       exterior.add(muzzle);
     }
   }
 
-  // --- Tailplane & tall curved fin/rudder (TE z = 5.46 -> length 9.66 m) ---
+  // Wingtip navigation lights & port pitot boom.
+  const tipY = WING_Y + Math.sin(DIHEDRAL) * L;
+  addNavLights(exterior, [-5.66, tipY, -0.02], [5.66, tipY, -0.02], {
+    start: [-3.85, WING_Y + Math.sin(DIHEDRAL) * 3.37 - 0.10, -0.45],
+    end: [-3.85, WING_Y + Math.sin(DIHEDRAL) * 3.37 - 0.10, -0.92],
+  });
+
+  // --- Rounded-tip airfoil tailplane & tall curved airfoil fin/rudder (TE z = 5.46 -> 9.66 m) ---
   const tail = new Group();
   tail.position.set(0, 0.12, 0);
-  const tailOutline: [number, number][] = [
-    [-1.82, -4.40],
-    [-0.95, -4.08],
-    [0.95, -4.08],
-    [1.82, -4.40],
-    [1.82, -4.74],
-    [-1.82, -4.74],
+  const hTailStations: AirfoilStation[] = [
+    { span: 0.0, leZ: 4.08, teZ: 4.74, thickness: 0.11, teThickness: 0.05 },
+    { span: 1.32, leZ: 4.24, teZ: 4.74, thickness: 0.078, teThickness: 0.036 },
+    { span: 1.70, leZ: 4.38, teZ: 4.82, thickness: 0.050, teThickness: 0.014 },
+    { span: 1.84, leZ: 4.52, teZ: 4.76, thickness: 0.028, teThickness: 0.01 },
   ];
-  wingPanel(tail, tailOutline, 0.08, olive, grey);
   for (const s of [-1, 1] as const) {
-    tail.add(flap(`elevator_${s < 0 ? 'L' : 'R'}`, 1.65, 0.38, s * 0.88, 0, 4.74, olive, grey, 0.05));
+    tail.add(
+      buildAirfoilWing({
+        stations: hTailStations,
+        side: s,
+        camber: 0,
+        color: ({ isUpper }) => (isUpper ? OLIVE_DRAB : NEUTRAL_GREY),
+      }),
+    );
+    tail.add(
+      buildControlSurface({
+        name: `elevator_${s < 0 ? 'L' : 'R'}`,
+        inboard: [s * 0.08, 4.74],
+        outboard: [s * 1.62, 4.74],
+        depthIn: 0.38,
+        depthOut: 0.28,
+        thickIn: 0.05,
+        thickOut: 0.032,
+        y: 0.0,
+        topColor: OLIVE_DRAB,
+        underColor: NEUTRAL_GREY,
+      }),
+    );
   }
   exterior.add(tail);
 
-  const finPts: [number, number][] = [
-    [-3.72, 0.14],
-    [-4.38, 1.56],
-    [-4.72, 1.66],
-    [-4.86, 1.58],
-    [-4.86, 0.02],
-  ];
-  exterior.add(new Mesh(sideSlab(finPts, 0.09), olive));
+  exterior.add(
+    buildVerticalAirfoil(
+      [
+        { y: 0.04, leZ: 3.68, teZ: 4.86, thickness: 0.13, teThickness: 0.06 },
+        { y: 0.85, leZ: 4.10, teZ: 4.86, thickness: 0.096, teThickness: 0.048 },
+        { y: 1.44, leZ: 4.40, teZ: 4.86, thickness: 0.064, teThickness: 0.036 },
+        { y: 1.66, leZ: 4.58, teZ: 4.86, thickness: 0.036, teThickness: 0.02 },
+      ],
+      OLIVE_DRAB,
+    ),
+  );
   const rudder = named(new Group(), 'rudder');
   rudder.position.set(0, 0.02, 4.86);
-  const rudderPts: [number, number][] = [
-    [0, -0.02],
-    [-0.50, 0.12],
-    [-0.60, 0.72],
-    [-0.50, 1.38],
-    [-0.20, 1.64],
-    [0, 1.56],
-  ];
-  rudder.add(new Mesh(sideSlab(rudderPts, 0.065), olive));
+  rudder.add(
+    buildVerticalAirfoil(
+      [
+        { y: 0.0, leZ: -0.02, teZ: 0.50, thickness: 0.062, teThickness: 0.012 },
+        { y: 0.72, leZ: -0.02, teZ: 0.60, thickness: 0.054, teThickness: 0.012 },
+        { y: 1.34, leZ: -0.02, teZ: 0.48, thickness: 0.040, teThickness: 0.01 },
+        { y: 1.62, leZ: -0.02, teZ: 0.22, thickness: 0.022, teThickness: 0.01 },
+      ],
+      OLIVE_DRAB,
+    ),
+  );
   exterior.add(rudder);
 
-  // Fuselage USAAF stars.
+  // Fuselage USAAF stars flush on curved flanks.
   for (const s of [-1, 1] as const) {
     const st = usaafStar(0.38);
     st.rotation.y = (s * Math.PI) / 2;
-    add(exterior, st, s * 0.36, 0.10, 2.02);
+    add(exterior, st, s * 0.37, 0.09, 2.04);
   }
-  // Keep reference to blue material active on exterior so livery swaps apply consistently (already inside usaafStar).
-  void blue;
+  // Keep reference to STAR_BLUE active via usaafStar (matching livery key).
+  void STAR_BLUE;
 
-  // --- Rugged retractable landing gear (matches spec gear) ---
+  // --- Rugged retractable landing gear (matches spec gear exactly) ---
   exterior.add(
     buildRetractableGear({
       mainWheel: [1.28, -1.74, -0.95],
@@ -231,22 +406,52 @@ export function createP40Warhawk(): Group {
     }),
   );
 
-  // --- Framed canopy ---
+  // --- Framed canopy + turtledeck with visible scalloped rear quarter-windows ---
   exterior.add(
-    buildCanopy({
-      position: [0, 0.50, 0.24],
-      size: [0.40, 0.48, 1.06],
+    buildWW2Canopy({
+      stations: [
+        { z: -0.46, hw: 0.38, yBase: 0.46, yTop: 0.58, arch: 'round' },
+        { z: -0.14, hw: 0.40, yBase: 0.48, yTop: 0.96, arch: 'round' },
+        { z: 0.28, hw: 0.40, yBase: 0.48, yTop: 0.99, arch: 'round' },
+        { z: 0.72, hw: 0.37, yBase: 0.48, yTop: 0.92, arch: 'round' },
+        { z: 1.04, hw: 0.33, yBase: 0.47, yTop: 0.80, arch: 'round' },
+      ],
       frameColor: OLIVE_DRAB,
-      glassColor: 0xa2c8da,
-      opacity: 0.42,
-      style: 'bubble',
-      hoops: 3,
+      glassColor: 0x9ec6d8,
+      opacity: 0.36,
+      frameRadius: 0.016,
     }),
   );
+  exterior.add(
+    buildTurtledeck(
+      [
+        { z: 1.02, hw: 0.32, yBase: 0.46, yTop: 0.79, arch: 'round' },
+        { z: 1.72, hw: 0.25, yBase: 0.42, yTop: 0.65, arch: 'round' },
+        { z: 2.48, hw: 0.18, yBase: 0.36, yTop: 0.47, arch: 'round' },
+        { z: 3.15, hw: 0.10, yBase: 0.30, yTop: 0.35, arch: 'round' },
+      ],
+      OLIVE_DRAB,
+    ),
+  );
 
-  // --- Pilot, enclosed cockpit, eye ---
+  // Visible flush glazed scalloped rear quarter-windows on both turtledeck flanks.
+  const qWinMat = mat(0x98bdd0, { roughness: 0.12, metalness: 0.55, transparent: true, opacity: 0.62, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  for (const s of [-1, 1] as const) {
+    const qWin = new Mesh(new PlaneGeometry(0.62, 0.21), qWinMat);
+    qWin.rotation.y = (s * Math.PI) / 2;
+    qWin.rotation.z = s * 0.14;
+    add(exterior, qWin, s * 0.31, 0.59, 1.32);
+    // Crisp painted window divider frame strip.
+    const div = new Mesh(new BoxGeometry(0.015, 0.22, 0.025), olive);
+    add(exterior, div, s * 0.315, 0.59, 1.32);
+  }
+
+  // Dorsal radio antenna mast + taut wire back to fin tip.
+  addRadioMastAndWire(exterior, [0, 0.68, 1.35], [0, 1.15, 1.42], [0, 1.62, 4.64], OLIVE_DRAB);
+
+  // --- Pilot, zinc-chromate P-40 cockpit, eye ---
   exterior.add(buildPilot(EYE, 0x4c3a28));
-  buildWW2Cockpit(cockpit, EYE, interior, OLIVE_DRAB, 0.41);
+  buildWW2Cockpit(cockpit, EYE, interior, OLIVE_DRAB, 0.41, 'p40');
   const eye = named(new Object3D(), 'eye');
   eye.position.copy(EYE);
 
