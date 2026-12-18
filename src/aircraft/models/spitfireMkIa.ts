@@ -1,5 +1,5 @@
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, Vector3 } from 'three';
-import { add, mat, named, roundel } from './parts';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Vector3 } from 'three';
+import { add, bar, mat, named, roundel } from './parts';
 import { buildPilot } from './biplaneParts';
 import {
   addNavLights,
@@ -19,39 +19,47 @@ import {
   buildWW2Canopy,
   buildWW2Cockpit,
   rafFinFlash,
-  ww2HighUndersideEdge,
   ww2Station,
+  ww2UndersideEdge,
 } from './ww2Parts';
 
 /**
- * Supermarine Spitfire Mk Ia (1939), following the model contract
- * (nose -Z, top +Y, right wing +X, metres).
+ * Supermarine Spitfire Mk Ia (Battle of Britain, 1940), matched to classic
+ * X4009 / P9386 side profiles (nose -Z, top +Y, right wing +X, metres).
  *
  * Real dimensions: wingspan 11.23 m (±5.615 m), length 9.12 m.
- * Slender egg-section Merlin nose meeting a smooth ogive Sky spinner, curved organic
- * Battle of Britain Dark Earth / Dark Green camo over Sky Type S, true lofted NACA
- * elliptical airfoil wing with flush curved ailerons & flaps, streamlined starboard
- * radiator bath + port oil cooler, 6-stub Merlin ejectors, Type B/A1 roundels, and
- * forward-red RAF fin flash on both sides.
+ * Features: short matte-black bullet spinner, deep rounded Sky chin cowl sweeping
+ * back under a flat-topped Merlin nose, 3-piece Mk I canopy (angled windscreen,
+ * clear blown sliding hood, flush rectangular rear glazing), straight flat dorsal
+ * spine tapering to a vertical aerial mast, broad semicircular D-shaped fin/rudder
+ * with tall forward-red fin flash, big fuselage Type A1 roundel, low Sky belly line,
+ * organic A-scheme Dark Earth / Dark Green camo, and silky-smooth elliptical wing.
  */
 
 const DARK_EARTH = 0x6b563c;
 const DARK_GREEN = 0x435036;
-const SKY = 0xbecdb4; // Sky Type S underside, rear band & spinner
+const SKY = 0xbecdb4; // Sky Type S underside & deep chin cowl
 const ROUNDEL_BLUE = 0x1b3466;
 const ROUNDEL_RED = 0xa82424;
 const ROUNDEL_YELLOW = 0xd8a820;
 const ROUNDEL_WHITE = 0xf2f0ea;
+const BLACK_SPINNER = 0x1f2123;
 
-const EYE = new Vector3(0, 0.85, 0.24);
+const EYE = new Vector3(0, 0.86, 0.08);
 const WING_Y = -0.34;
 const DIHEDRAL = (5.5 * Math.PI) / 180;
-const NOSE_Y = 0.06;
+const NOSE_Y = 0.08;
 const CAMBER = 0.025;
 
-/** Organic RAF "A-Scheme" wave pattern separating Dark Earth and Dark Green. */
-function rafCamo(x: number, z: number): number {
-  const wave = Math.sin(x * 0.72 + z * 0.65) + 0.55 * Math.cos(x * 1.15 - z * 0.9);
+/** Authentic broad flowing RAF "A-Scheme" camouflage lobes (Dark Earth & Dark Green). */
+function rafWingCamo(x: number, z: number): number {
+  const u = Math.abs(x) * 0.62;
+  const band = Math.sin(u + z * 1.15 * (x >= 0 ? 1 : -0.85) + 0.4);
+  return band > 0.05 ? DARK_GREEN : DARK_EARTH;
+}
+
+function rafFuselageCamo(z: number, midY: number, isRight: boolean): number {
+  const wave = Math.sin(z * 0.82 + midY * 1.9 + (isRight ? 0.25 : -0.55));
   return wave > 0.05 ? DARK_GREEN : DARK_EARTH;
 }
 
@@ -63,79 +71,82 @@ export function createSpitfireMkIa(): Group {
 
   const interior = 0x5c6e58; // RAF cockpit grey-green
 
-  // --- Slender egg-section Merlin fuselage with baked Sky rear band ---
+  // --- Authentic Spitfire Mk Ia fuselage (flat-topped Merlin nose, deep curved Sky chin cowl,
+  //     straight nearly horizontal dorsal spine, low Sky belly line — matching X4009 / P9386) ---
   const fuselage = [
-    ww2Station(-3.26, 0.29, -0.22, 0.34, { topTaper: 0.9 }),
-    ww2Station(-2.75, 0.36, -0.32, 0.44, { topTaper: 0.92 }),
-    ww2Station(-1.95, 0.42, -0.39, 0.50, { topTaper: 0.94 }),
-    ww2Station(-1.05, 0.45, -0.44, 0.54),
-    ww2Station(-0.42, 0.44, -0.44, 0.46), // dipped for unobstructed cockpit opening
-    ww2Station(0.65, 0.42, -0.43, 0.48),
-    ww2Station(1.45, 0.37, -0.36, 0.47),
-    ww2Station(2.58, 0.28, -0.24, 0.38), // Sky band forward edge
-    ww2Station(3.04, 0.23, -0.19, 0.33), // Sky band aft edge
-    ww2Station(3.98, 0.13, -0.09, 0.23),
-    ww2Station(4.56, 0.05, -0.02, 0.15),
+    ww2Station(-3.32, 0.31, -0.22, 0.37, { topTaper: 0.90, bottomFullness: 0.95 }), // tight behind black bullet spinner
+    ww2Station(-2.90, 0.38, -0.38, 0.44, { topTaper: 0.91, bottomFullness: 0.92 }), // deep rounded Sky chin curve
+    ww2Station(-2.22, 0.43, -0.49, 0.49, { topTaper: 0.92, bottomFullness: 0.95 }), // full rounded belly cowl
+    ww2Station(-1.35, 0.45, -0.52, 0.52, { topTaper: 0.93 }), // flat-topped fuel tank deck
+    ww2Station(-0.56, 0.45, -0.50, 0.48), // dipped slightly at cockpit opening
+    ww2Station(0.45, 0.43, -0.46, 0.48), // aft cockpit sill
+    ww2Station(1.30, 0.39, -0.39, 0.48), // straight spine past mast
+    ww2Station(2.25, 0.32, -0.30, 0.46), // gentle taper
+    ww2Station(3.25, 0.23, -0.20, 0.42), // stays full right up to tailplane
+    ww2Station(4.02, 0.14, -0.10, 0.34), // smooth tailcone
+    ww2Station(4.56, 0.06, -0.02, 0.22), // sternpost
   ];
   exterior.add(
     buildLoftMesh(
       fuselage,
-      (seg, edge, midZ, midY, isRight) => {
-        if (seg === 7) return SKY; // clean rear fuselage Sky band baked in loft
-        if (ww2HighUndersideEdge(edge)) return SKY;
-        return rafCamo(isRight ? 0.6 : -0.6, midZ + midY * 2.1);
+      (_seg, edge, midZ, midY, isRight) => {
+        // Low Sky belly line matching the reference profiles (curves higher under the chin cowl!).
+        const isChinBelly = midZ < -2.1 && (edge === 11 || edge === 0 || edge === 10 || edge === 1 || edge === 9);
+        if (ww2UndersideEdge(edge) || isChinBelly) return SKY;
+        return rafFuselageCamo(midZ, midY, isRight);
       },
-      { roughness: 0.78, metalness: 0.08 },
+      { roughness: 0.72, metalness: 0.08 },
     ),
   );
 
-  // Smooth sculpted lower Merlin nose chin carburettor scoop.
+  // Subtle recessed chin carburettor intake scoop directly beneath wing leading edge root.
   const chinScoop = buildLoftMesh(
     [
-      ww2Station(-2.55, 0.09, -0.46, -0.32, { topFullness: 1.2, bottomFullness: 1.2 }),
-      ww2Station(-2.15, 0.12, -0.52, -0.34, { topFullness: 1.2, bottomFullness: 1.2 }),
-      ww2Station(-1.60, 0.11, -0.46, -0.36, { topFullness: 1.2, bottomFullness: 1.2 }),
+      ww2Station(-2.12, 0.09, -0.54, -0.42, { topFullness: 1.2, bottomFullness: 1.2 }),
+      ww2Station(-1.72, 0.11, -0.59, -0.44, { topFullness: 1.2, bottomFullness: 1.2 }),
+      ww2Station(-1.26, 0.10, -0.54, -0.45, { topFullness: 1.2, bottomFullness: 1.2 }),
     ],
     () => SKY,
-    { roughness: 0.76, metalness: 0.08 },
+    { roughness: 0.74, metalness: 0.08 },
   );
   exterior.add(chinScoop);
-  add(exterior, new Mesh(new BoxGeometry(0.14, 0.08, 0.04), mat(0x16181a)), 0, -0.44, -2.55);
+  add(exterior, new Mesh(new BoxGeometry(0.14, 0.075, 0.04), mat(0x16181a)), 0, -0.51, -2.12);
 
-  // Six individual angled Merlin ejector exhaust stubs per nose flank.
+  // Tight recessed triple-stack Merlin exhausts in dark bronze-steel (matching X4009 / P9386).
   for (const [i, s] of [[1, -1], [2, 1]] as const) {
-    buildExhaustRow(exterior, i, s, s * 0.41, 0.11, -2.62, -1.62, 6, 0x2a2725);
+    add(exterior, new Mesh(new BoxGeometry(0.055, 0.085, 1.06), mat(0x1c1a18)), s * 0.415, 0.12, -2.14);
+    buildExhaustRow(exterior, i, s, s * 0.435, 0.12, -2.62, -1.66, 6, 0x3b3126);
   }
 
-  // --- 3-blade black propeller with smooth ogive Sky spinner (hub z = -3.32) ---
+  // --- 3-blade black prop with short blunt matte-black bullet spinner (matches references!) ---
   exterior.add(
     buildProp3Blade({
-      position: [0, NOSE_Y, -3.32],
-      radius: 1.52,
-      spinnerRadius: 0.28,
-      spinnerLength: 0.78,
-      spinnerColor: SKY,
-      bladeColor: 0x1e2022,
+      position: [0, NOSE_Y, -3.38],
+      radius: 1.50,
+      spinnerRadius: 0.32,
+      spinnerLength: 0.58,
+      spinnerColor: BLACK_SPINNER,
+      spinnerBandColor: 0x181a1c,
+      bladeColor: 0x1a1c1e,
       tipColor: ROUNDEL_YELLOW,
-      bladeWidth: 0.20,
+      bladeWidth: 0.21,
     }),
   );
 
-  // --- Unmistakable lofted NACA elliptical low wing: 11.23 m span (±5.615 m) ---
+  // --- Silky-smooth lofted NACA elliptical low wing: 11.23 m span (±5.615 m) ---
   const halfOuter = 5.22; // 0.42 + 5.22 * cos(5.5°) = 5.616 m
   const ellChord = (span: number) => {
     const t = Math.min(0.999, span / halfOuter);
     const mid = -0.06;
-    const halfC = 1.08 * Math.sqrt(Math.max(0.01, 1 - t * t));
-    // Slightly straighter leading edge & fuller trailing edge like the true Mitchell ellipse.
+    const halfC = 1.09 * Math.sqrt(Math.max(0.012, 1 - t * t));
     return {
-      leZ: mid - halfC * 0.92 - Math.sin(t * Math.PI) * 0.05,
-      teZ: mid + halfC * 1.08 + Math.sin(t * Math.PI) * 0.04,
-      thickness: 0.24 * Math.pow(1 - t * t, 0.42),
+      leZ: mid - halfC * 0.88 - Math.sin(t * Math.PI) * 0.06,
+      teZ: mid + halfC * 1.12 + Math.sin(t * Math.PI) * 0.05,
+      thickness: 0.24 * Math.pow(1 - t * t, 0.40),
     };
   };
 
-  // Centre wing box running through fuselage belly.
+  // Centre wing box running cleanly through the fuselage belly.
   const c0 = ellChord(0);
   const centre = new Group();
   centre.position.y = WING_Y;
@@ -143,36 +154,33 @@ export function createSpitfireMkIa(): Group {
     centre.add(
       buildAirfoilWing({
         stations: [
-          { span: 0.0, leZ: c0.leZ, teZ: 0.78, thickness: c0.thickness, teThickness: 0.08 },
-          { span: 0.42, leZ: c0.leZ, teZ: 0.78, thickness: c0.thickness, teThickness: 0.08 },
+          { span: 0.0, leZ: c0.leZ, teZ: c0.teZ, thickness: c0.thickness, teThickness: 0.014 },
+          { span: 0.42, leZ: c0.leZ, teZ: c0.teZ, thickness: c0.thickness, teThickness: 0.014 },
         ],
         side: s,
         camber: CAMBER,
-        color: ({ isUpper, x, z }) => (isUpper ? rafCamo(x, z) : SKY),
+        color: ({ isUpper, x, z }) => (isUpper ? rafWingCamo(x, z) : SKY),
       }),
     );
   }
   exterior.add(centre);
 
-  // Elliptical outer wing stations stopping cleanly along hinge lines over flap/aileron span.
-  const spanSamples = [0.0, 0.45, 0.95, 1.50, 2.08, 2.65, 3.25, 3.85, 4.35, 4.65, 4.92, 5.10, 5.22];
+  const spanSamples = [
+    0.0, 0.45, 0.95, 1.50, 2.08, 2.65, 3.25, 3.85, 4.30, 4.62, 4.86, 5.02, 5.14, 5.22,
+  ];
   const outerStations: AirfoilStation[] = spanSamples.map((sp) => {
     const e = ellChord(sp);
-    const inHinge = sp <= 4.36;
-    const flapFrac = sp <= 2.1 ? 0.78 : 0.76;
-    const te = inHinge ? e.leZ + (e.teZ - e.leZ) * flapFrac : e.teZ;
     return {
       span: sp,
       leZ: e.leZ,
-      teZ: te,
-      thickness: Math.max(0.032, e.thickness),
-      teThickness: inHinge ? Math.max(0.035, e.thickness * 0.34) : 0.012,
+      teZ: e.teZ - (sp <= 4.30 ? 0.02 : 0.0),
+      thickness: Math.max(0.028, e.thickness),
+      teThickness: 0.012,
     };
   });
 
-  // Reference station for flush roundel height.
-  const discInfo = ellChord(3.25);
-  const discSt: AirfoilStation = { span: 3.25, leZ: discInfo.leZ, teZ: discInfo.teZ, thickness: discInfo.thickness };
+  const discInfo = ellChord(3.12);
+  const discSt: AirfoilStation = { span: 3.12, leZ: discInfo.leZ, teZ: discInfo.teZ, thickness: discInfo.thickness };
 
   for (const s of [-1, 1] as const) {
     const panel = new Group();
@@ -184,63 +192,63 @@ export function createSpitfireMkIa(): Group {
         stations: outerStations,
         side: s,
         camber: CAMBER,
-        color: ({ isUpper, x, z }) => (isUpper ? rafCamo(x + s * 0.42, z) : SKY),
-        roughness: 0.78,
+        color: ({ isUpper, x, z }) => (isUpper ? rafWingCamo(x + s * 0.42, z) : SKY),
+        roughness: 0.72,
         metalness: 0.08,
       }),
     );
 
-    exterior.add(buildWingRootFillet(s, 0.36, 0.68, WING_Y + 0.03, -1.04, 0.94, DARK_GREEN));
+    exterior.add(buildWingRootFillet(s, 0.36, 0.70, WING_Y + 0.04, -1.04, 1.02, DARK_GREEN));
 
-    // Flush curved inboard flaps & outboard ailerons following the elliptical trailing edge.
-    const f0 = ellChord(0.05);
-    const f1 = ellChord(2.06);
-    const fh0 = f0.leZ + (f0.teZ - f0.leZ) * 0.78;
-    const fh1 = f1.leZ + (f1.teZ - f1.leZ) * 0.78;
+    const f0 = ellChord(0.04);
+    const f1 = ellChord(2.04);
+    const fh0 = f0.leZ + (f0.teZ - f0.leZ) * 0.80;
+    const fh1 = f1.leZ + (f1.teZ - f1.leZ) * 0.80;
     panel.add(
       buildControlSurface({
         name: `flap_${s < 0 ? 'L' : 'R'}`,
-        inboard: [s * 0.05, fh0],
-        outboard: [s * 2.06, fh1],
+        inboard: [s * 0.04, fh0],
+        outboard: [s * 2.04, fh1],
         depthIn: f0.teZ - fh0,
         depthOut: f1.teZ - fh1,
-        thickIn: f0.thickness * 0.34,
-        thickOut: f1.thickness * 0.34,
+        thickIn: Math.max(0.04, f0.thickness * 0.32),
+        thickOut: Math.max(0.036, f1.thickness * 0.32),
         y: 0.0,
         topColor: s === 1 ? DARK_EARTH : DARK_GREEN,
         underColor: SKY,
       }),
     );
 
-    const a0 = ellChord(2.14);
-    const a1 = ellChord(4.32);
-    const ah0 = a0.leZ + (a0.teZ - a0.leZ) * 0.76;
-    const ah1 = a1.leZ + (a1.teZ - a1.leZ) * 0.76;
+    const a0 = ellChord(2.08);
+    const a1 = ellChord(4.26);
+    const ah0 = a0.leZ + (a0.teZ - a0.leZ) * 0.78;
+    const ah1 = a1.leZ + (a1.teZ - a1.leZ) * 0.78;
     panel.add(
       buildControlSurface({
         name: `aileron_${s < 0 ? 'L' : 'R'}`,
-        inboard: [s * 2.14, ah0],
-        outboard: [s * 4.32, ah1],
+        inboard: [s * 2.08, ah0],
+        outboard: [s * 4.26, ah1],
         depthIn: a0.teZ - ah0,
         depthOut: a1.teZ - ah1,
-        thickIn: a0.thickness * 0.32,
-        thickOut: Math.max(0.032, a1.thickness * 0.32),
+        thickIn: Math.max(0.034, a0.thickness * 0.30),
+        thickOut: Math.max(0.024, a1.thickness * 0.28),
         y: 0.0,
         topColor: s === 1 ? DARK_GREEN : DARK_EARTH,
         underColor: SKY,
       }),
     );
 
-    // Asymmetrical under-wing radiators: streamlined starboard bath, port cylindrical oil cooler.
+    // Tucked flat-bottomed Sky radiator bath (starboard) & compact oil cooler (port),
+    // closely matching X4009 / P9386 side profiles.
     if (s === 1) {
-      const bath = buildRadiatorPod(0.58, 0.32, 1.08, SKY);
-      add(panel, bath, 1.12, -0.06, 0.14);
+      const bath = buildRadiatorPod(0.50, 0.22, 0.98, SKY);
+      add(panel, bath, 1.05, -0.04, 0.16);
     } else {
-      const cooler = buildRadiatorPod(0.30, 0.21, 0.58, SKY);
-      add(panel, cooler, -0.98, -0.06, 0.08);
+      const cooler = buildRadiatorPod(0.28, 0.16, 0.54, SKY);
+      add(panel, cooler, -0.95, -0.04, 0.12);
     }
 
-    // Upper Type B roundels & lower Type A roundels conforming to airfoil curvature.
+    // Upper Type B roundels & lower Type A roundels conforming cleanly ahead of aileron seam.
     const topY = airfoilSurfaceY(discSt, 0.40, true, CAMBER) + 0.009;
     const botY = airfoilSurfaceY(discSt, 0.40, false, CAMBER) - 0.009;
     const upperR = roundel([[0.55, ROUNDEL_BLUE], [0.24, ROUNDEL_RED]]);
@@ -254,7 +262,7 @@ export function createSpitfireMkIa(): Group {
     exterior.add(panel);
   }
 
-  // Eight .303 Browning wing machine guns (flush red doped gun-port patches along LE).
+  // Eight .303 Browning wing machine guns (red doped gun-port patches along leading edge).
   let gunIdx = 1;
   for (const s of [-1, 1] as const) {
     for (const wx of [1.55, 2.02, 2.52, 3.05]) {
@@ -276,14 +284,15 @@ export function createSpitfireMkIa(): Group {
     end: [-3.95, WING_Y + Math.sin(DIHEDRAL) * 3.53 - 0.11, -0.92],
   });
 
-  // --- Elliptical-tip airfoil tailplane, rounded teardrop fin & rudder (TE z = 5.08 -> 9.12 m) ---
+  // --- Elliptical horizontal tailplane & iconic semicircular D-shaped fin/rudder ---
   const tail = new Group();
-  tail.position.set(0, 0.10, 0);
+  tail.position.set(0, 0.16, 0);
   const hTailStations: AirfoilStation[] = [
-    { span: 0.0, leZ: 3.88, teZ: 4.44, thickness: 0.10, teThickness: 0.048 },
-    { span: 1.05, leZ: 3.94, teZ: 4.44, thickness: 0.075, teThickness: 0.036 },
-    { span: 1.48, leZ: 4.08, teZ: 4.54, thickness: 0.048, teThickness: 0.014 },
-    { span: 1.66, leZ: 4.24, teZ: 4.46, thickness: 0.026, teThickness: 0.01 },
+    { span: 0.0, leZ: 3.82, teZ: 4.46, thickness: 0.10, teThickness: 0.014 },
+    { span: 0.65, leZ: 3.88, teZ: 4.48, thickness: 0.086, teThickness: 0.014 },
+    { span: 1.18, leZ: 4.02, teZ: 4.54, thickness: 0.065, teThickness: 0.012 },
+    { span: 1.50, leZ: 4.18, teZ: 4.52, thickness: 0.042, teThickness: 0.012 },
+    { span: 1.66, leZ: 4.30, teZ: 4.44, thickness: 0.024, teThickness: 0.01 },
   ];
   for (const s of [-1, 1] as const) {
     tail.add(
@@ -291,18 +300,18 @@ export function createSpitfireMkIa(): Group {
         stations: hTailStations,
         side: s,
         camber: 0,
-        color: ({ isUpper, x, z }) => (isUpper ? rafCamo(x, z) : SKY),
+        color: ({ isUpper, x, z }) => (isUpper ? rafWingCamo(x, z) : SKY),
       }),
     );
     tail.add(
       buildControlSurface({
         name: `elevator_${s < 0 ? 'L' : 'R'}`,
         inboard: [s * 0.08, 4.44],
-        outboard: [s * 1.46, 4.44],
+        outboard: [s * 1.44, 4.44],
         depthIn: 0.36,
-        depthOut: 0.24,
-        thickIn: 0.046,
-        thickOut: 0.028,
+        depthOut: 0.22,
+        thickIn: 0.042,
+        thickOut: 0.024,
         y: 0.0,
         topColor: DARK_EARTH,
         underColor: SKY,
@@ -311,49 +320,54 @@ export function createSpitfireMkIa(): Group {
   }
   exterior.add(tail);
 
+  // Iconic broad semicircular D-shaped Spitfire vertical fin & bulbous rounded rudder
+  // (matching X4009 / P9386 side profiles; TE z = 5.14 -> length ~9.10 m).
   exterior.add(
     buildVerticalAirfoil(
       [
-        { y: 0.04, leZ: 3.44, teZ: 4.56, thickness: 0.12, teThickness: 0.056 },
-        { y: 0.72, leZ: 3.86, teZ: 4.56, thickness: 0.09, teThickness: 0.046 },
-        { y: 1.24, leZ: 4.14, teZ: 4.56, thickness: 0.06, teThickness: 0.034 },
-        { y: 1.44, leZ: 4.32, teZ: 4.56, thickness: 0.034, teThickness: 0.02 },
-      ],
-      DARK_EARTH,
-    ),
-  );
-  const rudder = named(new Group(), 'rudder');
-  rudder.position.set(0, 0.02, 4.56);
-  rudder.add(
-    buildVerticalAirfoil(
-      [
-        { y: 0.0, leZ: -0.02, teZ: 0.44, thickness: 0.058, teThickness: 0.012 },
-        { y: 0.62, leZ: -0.02, teZ: 0.52, thickness: 0.052, teThickness: 0.012 },
-        { y: 1.16, leZ: -0.02, teZ: 0.42, thickness: 0.038, teThickness: 0.01 },
-        { y: 1.40, leZ: -0.02, teZ: 0.18, thickness: 0.022, teThickness: 0.01 },
+        { y: 0.14, leZ: 3.55, teZ: 4.54, thickness: 0.13, teThickness: 0.058 },
+        { y: 0.48, leZ: 3.84, teZ: 4.54, thickness: 0.11, teThickness: 0.054 },
+        { y: 0.88, leZ: 3.98, teZ: 4.54, thickness: 0.086, teThickness: 0.048 },
+        { y: 1.24, leZ: 4.16, teZ: 4.54, thickness: 0.06, teThickness: 0.036 },
+        { y: 1.44, leZ: 4.38, teZ: 4.54, thickness: 0.034, teThickness: 0.02 },
       ],
       DARK_GREEN,
     ),
   );
+  const rudder = named(new Group(), 'rudder');
+  rudder.position.set(0, 0.02, 4.54);
+  rudder.add(
+    buildVerticalAirfoil(
+      [
+        { y: -0.06, leZ: -0.02, teZ: 0.36, thickness: 0.056, teThickness: 0.012 }, // rounded bottom overhang
+        { y: 0.18, leZ: -0.02, teZ: 0.56, thickness: 0.058, teThickness: 0.012 },
+        { y: 0.62, leZ: -0.02, teZ: 0.60, thickness: 0.054, teThickness: 0.012 },
+        { y: 1.06, leZ: -0.02, teZ: 0.50, thickness: 0.044, teThickness: 0.012 },
+        { y: 1.32, leZ: -0.02, teZ: 0.34, thickness: 0.030, teThickness: 0.01 },
+        { y: 1.46, leZ: -0.02, teZ: 0.12, thickness: 0.018, teThickness: 0.01 },
+      ],
+      (seg) => (seg <= 1 ? DARK_EARTH : DARK_GREEN),
+    ),
+  );
   exterior.add(rudder);
 
-  // RAF fin flash (red stripe ALWAYS forward on both sides!).
+  // Tall bold RAF fin flash spanning from tailplane up toward crown (red ALWAYS forward!).
   for (const s of [-1, 1] as const) {
-    const flash = rafFinFlash(0.42, 0.56, s);
+    const flash = rafFinFlash(0.42, 0.90, s);
     flash.rotation.y = (s * Math.PI) / 2;
-    add(exterior, flash, s * 0.052, 0.58, 4.28);
+    add(exterior, flash, s * 0.062, 0.72, 4.30);
   }
 
-  // Flush fuselage Type A1 roundels ahead of Sky band.
+  // Prominent Battle of Britain fuselage Type A1 roundel (yellow/blue/white/red).
   for (const s of [-1, 1] as const) {
     const r = roundel([
-      [0.37, ROUNDEL_YELLOW],
-      [0.30, ROUNDEL_BLUE],
-      [0.19, ROUNDEL_WHITE],
-      [0.09, ROUNDEL_RED],
+      [0.44, ROUNDEL_YELLOW],
+      [0.36, ROUNDEL_BLUE],
+      [0.23, ROUNDEL_WHITE],
+      [0.11, ROUNDEL_RED],
     ]);
     r.rotation.y = (s * Math.PI) / 2;
-    add(exterior, r, s * 0.35, 0.07, 1.98);
+    add(exterior, r, s * 0.39, 0.07, 1.66);
   }
 
   // --- Narrow-track outward-splaying landing gear (matches spec gear exactly) ---
@@ -367,43 +381,66 @@ export function createSpitfireMkIa(): Group {
       tailRoot: [0, -0.02, 4.38],
       tailWheelRadius: 0.10,
       doorColor: SKY,
-      strutColor: 0x6f767a,
-      hubColor: 0x5c6266,
+      strutColor: 0xc2c8cc,
+      hubColor: 0x9ea6aa,
     }),
   );
 
-  // --- Early Mk I framed canopy + streamlined razorback turtledeck ---
+  // --- Authentic 3-piece Spitfire Mk I canopy (matching X4009 / P9386 side profiles!) ---
+  // 1) Angled windscreen + 2) Blown rounded sliding hood (stands slightly proud!)
   exterior.add(
     buildWW2Canopy({
       stations: [
-        { z: -0.44, hw: 0.35, yBase: 0.44, yTop: 0.55, arch: 'round' },
-        { z: -0.14, hw: 0.37, yBase: 0.46, yTop: 0.93, arch: 'round' },
-        { z: 0.24, hw: 0.37, yBase: 0.46, yTop: 0.95, arch: 'round' },
-        { z: 0.68, hw: 0.34, yBase: 0.46, yTop: 0.90, arch: 'round' },
-        { z: 1.06, hw: 0.29, yBase: 0.45, yTop: 0.78, arch: 'round' },
+        { z: -0.62, hw: 0.30, yBase: 0.50, yTop: 0.56, arch: 'round' }, // base of angled windscreen
+        { z: -0.24, hw: 0.33, yBase: 0.48, yTop: 0.89, arch: 'round' }, // windscreen frame top
+        { z: 0.02, hw: 0.34, yBase: 0.48, yTop: 0.94, arch: 'round' }, // blown hood crest!
+        { z: 0.32, hw: 0.33, yBase: 0.48, yTop: 0.90, arch: 'round' }, // blown hood rear arch
       ],
       frameColor: DARK_GREEN,
-      glassColor: 0x9ec6d8,
-      opacity: 0.36,
-      frameRadius: 0.015,
-      hoopIndices: [0, 1, 2, 3, 4],
+      glassColor: 0xb4d6e4,
+      opacity: 0.30,
+      frameRadius: 0.011,
+      hoopIndices: [0, 1, 3],
+      railIndices: [0, 6],
     }),
   );
+  // 3) Flush fixed rear transparency panels (straight flat top line meeting dorsal spine!).
+  const rearGlassMat = mat(0xb4d6e4, {
+    roughness: 0.08,
+    metalness: 0.45,
+    transparent: true,
+    opacity: 0.34,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+  });
+  for (const s of [-1, 1] as const) {
+    const sidePane = new Mesh(new PlaneGeometry(0.46, 0.25), rearGlassMat);
+    sidePane.rotation.y = (s * Math.PI) / 2;
+    add(exterior, sidePane, s * 0.315, 0.65, 0.55);
+  }
+  // Thin straight top spine cap over rear glazing + rear bulkhead vertical frame bars.
+  add(exterior, new Mesh(new BoxGeometry(0.62, 0.026, 0.48), mat(DARK_GREEN)), 0, 0.78, 0.55);
+  for (const s of [-1, 1] as const) {
+    exterior.add(bar(new Vector3(s * 0.315, 0.48, 0.78), new Vector3(s * 0.315, 0.78, 0.78), 0.012, mat(DARK_GREEN), 5));
+  }
+
+  // Straight flat dorsal turtledeck running smoothly from rear glazing back to vertical fin root.
   exterior.add(
     buildTurtledeck(
       [
-        { z: 1.04, hw: 0.28, yBase: 0.45, yTop: 0.76, arch: 'round' },
-        { z: 1.85, hw: 0.21, yBase: 0.39, yTop: 0.59, arch: 'round' },
-        { z: 2.58, hw: 0.15, yBase: 0.34, yTop: 0.44, arch: 'round' },
-        { z: 3.04, hw: 0.10, yBase: 0.30, yTop: 0.36, arch: 'round' },
-        { z: 3.22, hw: 0.08, yBase: 0.28, yTop: 0.32, arch: 'round' },
+        { z: 0.78, hw: 0.31, yBase: 0.47, yTop: 0.79, arch: 'round' },
+        { z: 1.65, hw: 0.26, yBase: 0.43, yTop: 0.71, arch: 'round' },
+        { z: 2.65, hw: 0.19, yBase: 0.36, yTop: 0.57, arch: 'round' },
+        { z: 3.45, hw: 0.12, yBase: 0.30, yTop: 0.44, arch: 'round' },
+        { z: 3.92, hw: 0.07, yBase: 0.26, yTop: 0.34, arch: 'round' },
       ],
-      (seg) => (seg === 2 ? SKY : DARK_EARTH),
+      (seg) => (seg === 1 ? DARK_EARTH : DARK_GREEN),
     ),
   );
 
-  // Raked radio antenna mast + taut wire back to fin tip.
-  addRadioMastAndWire(exterior, [0, 0.70, 1.12], [0, 1.14, 1.30], [0, 1.40, 4.38], DARK_EARTH);
+  // Straight vertical aerial mast (characteristic of early Spitfire Mk Ia!) + wire to fin tip.
+  addRadioMastAndWire(exterior, [0, 0.76, 1.00], [0, 1.24, 1.00], [0, 1.46, 4.44], DARK_EARTH);
 
   // --- Pilot, RAF spade-grip cockpit, eye ---
   exterior.add(buildPilot(EYE, 0x4b3b2a));

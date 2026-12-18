@@ -75,7 +75,7 @@ export const spitfireMkIa: AircraftSpec = {
   },
 
   cruiseSpeed: 118, // ~425 km/h
-  guns: { rpm: 750, muzzleVelocity: 745, ammo: 300, damage: 5.5, dispersion: 0.0045 },
+  guns: { rpm: 750, muzzleVelocity: 745, ammo: 300, damage: 7.8, dispersion: 0.0045 },
 
   maxPitchRate: 1.45,
   maxRollRate: 2.35,

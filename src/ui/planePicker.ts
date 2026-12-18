@@ -376,14 +376,21 @@ function computeMetrics(spec: AircraftSpec): PlaneMetrics {
   }
   const topKmh = Number.isFinite(v) ? v * 3.6 : NaN;
 
-  // Sea-level climb rate at ~1.4x stall speed, capped by static thrust.
+  // Sea-level climb rate: find best excess specific power across v ∈ [1.15*vStall, 0.85*vTop], capped by static thrust.
   let climbMs = NaN;
-  if (Number.isFinite(vStall) && vStall > 5 && spec.mass > 0 && spec.wingArea > 0) {
-    const vc = vStall * 1.4;
+  if (Number.isFinite(vStall) && vStall > 5 && Number.isFinite(v) && spec.mass > 0 && spec.wingArea > 0) {
     const qS = 0.5 * rho * spec.wingArea;
-    const dragC = qS * spec.cd0 * vc * vc + (spec.inducedDragK * (spec.mass * g) ** 2) / (qS * vc * vc);
-    const pClimb = Math.min(pAvail, spec.staticThrust * vc);
-    climbMs = Math.max(0.5, (pClimb - dragC * vc) / (spec.mass * g));
+    const w2 = (spec.mass * g) ** 2;
+    const vMin = vStall * 1.15;
+    const vMax = Math.max(vMin + 5, v * 0.85);
+    let best = 0.5;
+    for (let i = 0; i <= 16; i++) {
+      const vc = vMin + ((vMax - vMin) * i) / 16;
+      const dragC = qS * spec.cd0 * vc * vc + (spec.inducedDragK * w2) / (qS * vc * vc);
+      const pClimb = Math.min(pAvail, spec.staticThrust * vc);
+      best = Math.max(best, (pClimb - dragC * vc) / (spec.mass * g));
+    }
+    climbMs = best;
   }
 
   // Era-aware agility score combining low wing loading, pitch/roll rates, low turn drag, and low-speed authority.
@@ -398,7 +405,9 @@ function computeMetrics(spec: AircraftSpec): PlaneMetrics {
         Math.sqrt(0.095 / Math.max(0.04, spec.inducedDragK)) *
         (refBase / Math.max(25, spec.controlRefSpeed))
       : 0.5;
-  const agility = clampPct(rawAgility, 0.38, 1.48);
+  // Widen WW2 upper bound so Zero (≈1.88) clearly beats Spitfire (≈1.48) instead of both capping at 100.
+  const [agMin, agMax] = eraIdx >= 2 ? [0.42, 1.98] : [0.38, 1.52];
+  const agility = clampPct(rawAgility, agMin, agMax);
 
   const diveKmh = spec.overspeed && Number.isFinite(spec.overspeed.vne) ? spec.overspeed.vne * 3.6 : NaN;
 

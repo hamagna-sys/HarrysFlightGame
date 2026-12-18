@@ -74,7 +74,7 @@ export const p40Warhawk: AircraftSpec = {
   },
 
   cruiseSpeed: 118, // ~425 km/h
-  guns: { rpm: 650, muzzleVelocity: 880, ammo: 235, damage: 8.5, dispersion: 0.0032 },
+  guns: { rpm: 650, muzzleVelocity: 880, ammo: 235, damage: 9.8, dispersion: 0.0032 },
 
   maxPitchRate: 1.22,
   maxRollRate: 2.85,

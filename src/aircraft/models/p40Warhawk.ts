@@ -183,13 +183,13 @@ export function createP40Warhawk(): Group {
     buildExhaustRow(exterior, i, s, s * 0.46, 0.14, -2.82, -1.78, 6, 0x26282a);
   }
 
-  // --- 3-blade prop with bold smooth ogive red spinner (hub z = -3.48) ---
+  // --- 3-blade prop with bold full ogive red spinner (hub z = -3.48) ---
   exterior.add(
     buildProp3Blade({
       position: [0, NOSE_Y, -3.48],
       radius: 1.54,
-      spinnerRadius: 0.30,
-      spinnerLength: 0.78,
+      spinnerRadius: 0.35,
+      spinnerLength: 0.80,
       spinnerColor: RED,
       bladeColor: 0x1e2022,
       tipColor: 0xd8a820,
@@ -406,48 +406,57 @@ export function createP40Warhawk(): Group {
     }),
   );
 
-  // --- Framed canopy + turtledeck with visible scalloped rear quarter-windows ---
+  // --- Sleek P-40E canopy flowing continuously into tall razorback turtledeck + quarter-windows ---
   exterior.add(
     buildWW2Canopy({
       stations: [
-        { z: -0.46, hw: 0.38, yBase: 0.46, yTop: 0.58, arch: 'round' },
-        { z: -0.14, hw: 0.40, yBase: 0.48, yTop: 0.96, arch: 'round' },
-        { z: 0.28, hw: 0.40, yBase: 0.48, yTop: 0.99, arch: 'round' },
-        { z: 0.72, hw: 0.37, yBase: 0.48, yTop: 0.92, arch: 'round' },
-        { z: 1.04, hw: 0.33, yBase: 0.47, yTop: 0.80, arch: 'round' },
+        { z: -0.58, hw: 0.33, yBase: 0.49, yTop: 0.58, arch: 'round' },
+        { z: -0.22, hw: 0.36, yBase: 0.48, yTop: 0.90, arch: 'round' },
+        { z: 0.28, hw: 0.36, yBase: 0.48, yTop: 0.92, arch: 'round' },
+        { z: 0.86, hw: 0.33, yBase: 0.48, yTop: 0.86, arch: 'round' },
       ],
       frameColor: OLIVE_DRAB,
       glassColor: 0x9ec6d8,
-      opacity: 0.36,
-      frameRadius: 0.016,
+      opacity: 0.34,
+      frameRadius: 0.011,
+      hoopIndices: [0, 1, 3],
+      railIndices: [0, 6],
     }),
   );
   exterior.add(
     buildTurtledeck(
       [
-        { z: 1.02, hw: 0.32, yBase: 0.46, yTop: 0.79, arch: 'round' },
-        { z: 1.72, hw: 0.25, yBase: 0.42, yTop: 0.65, arch: 'round' },
-        { z: 2.48, hw: 0.18, yBase: 0.36, yTop: 0.47, arch: 'round' },
-        { z: 3.15, hw: 0.10, yBase: 0.30, yTop: 0.35, arch: 'round' },
+        { z: 0.84, hw: 0.33, yBase: 0.47, yTop: 0.85, arch: 'round' },
+        { z: 1.56, hw: 0.28, yBase: 0.43, yTop: 0.72, arch: 'round' },
+        { z: 2.48, hw: 0.20, yBase: 0.36, yTop: 0.54, arch: 'round' },
+        { z: 3.35, hw: 0.12, yBase: 0.29, yTop: 0.36, arch: 'round' },
       ],
       OLIVE_DRAB,
     ),
   );
 
-  // Visible flush glazed scalloped rear quarter-windows on both turtledeck flanks.
-  const qWinMat = mat(0x98bdd0, { roughness: 0.12, metalness: 0.55, transparent: true, opacity: 0.62, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  // Clearly visible flush glazed scalloped rear quarter-windows on both turtledeck flanks.
+  const qWinMat = mat(0x98bdd0, {
+    roughness: 0.12,
+    metalness: 0.55,
+    transparent: true,
+    opacity: 0.68,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+  });
   for (const s of [-1, 1] as const) {
-    const qWin = new Mesh(new PlaneGeometry(0.62, 0.21), qWinMat);
+    const qWin = new Mesh(new PlaneGeometry(0.68, 0.22), qWinMat);
     qWin.rotation.y = (s * Math.PI) / 2;
+    qWin.rotation.x = 0.04;
     qWin.rotation.z = s * 0.14;
-    add(exterior, qWin, s * 0.31, 0.59, 1.32);
-    // Crisp painted window divider frame strip.
-    const div = new Mesh(new BoxGeometry(0.015, 0.22, 0.025), olive);
-    add(exterior, div, s * 0.315, 0.59, 1.32);
+    add(exterior, qWin, s * 0.305, 0.62, 1.24);
+    // Crisp painted window divider strip.
+    add(exterior, new Mesh(new BoxGeometry(0.016, 0.23, 0.024), olive), s * 0.312, 0.62, 1.24);
   }
 
   // Dorsal radio antenna mast + taut wire back to fin tip.
-  addRadioMastAndWire(exterior, [0, 0.68, 1.35], [0, 1.15, 1.42], [0, 1.62, 4.64], OLIVE_DRAB);
+  addRadioMastAndWire(exterior, [0, 0.72, 1.38], [0, 1.16, 1.44], [0, 1.62, 4.64], OLIVE_DRAB);
 
   // --- Pilot, zinc-chromate P-40 cockpit, eye ---
   exterior.add(buildPilot(EYE, 0x4c3a28));
