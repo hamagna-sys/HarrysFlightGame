@@ -21,6 +21,7 @@ import {
   Vector3,
 } from 'three';
 import { add, bar, loft, type LoftStation, mat, named } from './parts';
+import { buildCanopyShell, buildWW2Pilot, catmullRom2 } from './ww2Parts';
 
 /**
  * Curtiss P-40E Warhawk (AVG Flying Tigers, 1941), built 100% from unique
@@ -364,11 +365,11 @@ export function createP40Warhawk(): Group {
   // 1. Deep-chested muscular P-40E fuselage + integrated tall razorback
   // -------------------------------------------------------------------------
   const fuseStations: LoftStation[] = [
-    warhawkSection(-3.36, 0.34, -0.22, 0.39, 0.44, 0.90), // huge chin radiator nose lip!
-    warhawkSection(-2.82, 0.42, -0.34, 0.46, 0.42, 0.88), // deep guppy chin cheek
-    warhawkSection(-2.18, 0.47, -0.44, 0.52, 0.24, 0.86), // Allison cowling flanks
-    warhawkSection(-1.46, 0.49, -0.48, 0.54, 0.06, 0.86), // forward tank deck
-    warhawkSection(-0.56, 0.48, -0.48, 0.54, 0.00, 0.84), // windscreen base
+    warhawkSection(-3.36, 0.34, -0.22, 0.39, 0.60, 0.90), // huge chin radiator nose lip!
+    warhawkSection(-2.82, 0.42, -0.34, 0.46, 0.56, 0.88), // deep guppy chin cheek
+    warhawkSection(-2.18, 0.47, -0.44, 0.52, 0.40, 0.86), // radiator housing under the Allison
+    warhawkSection(-1.46, 0.49, -0.48, 0.54, 0.16, 0.86), // fairs back into the wing root
+    warhawkSection(-0.56, 0.48, -0.48, 0.54, 0.03, 0.84), // windscreen base
     warhawkSection(-0.20, 0.46, -0.48, 0.48, 0.00, 0.84), // dipped cockpit sill
     warhawkSection(0.68, 0.44, -0.45, 0.50, 0.00, 0.82),  // aft cockpit sill
     warhawkSection(0.88, 0.43, -0.44, 0.85, 0.00, 0.58),  // integrated TALL RAZORBACK!
@@ -384,10 +385,15 @@ export function createP40Warhawk(): Group {
   });
   exterior.add(new Mesh(fuseGeo, mat(0xffffff, { vertexColors: true, roughness: 0.76, metalness: 0.1 })));
 
-  // Shuttered dark Allison chin radiator intake mouth (dead-front under spinner)
-  add(exterior, new Mesh(new BoxGeometry(0.46, 0.32, 0.06), mat(0x141618)), 0, -0.44, -3.37);
+  // Big shuttered Allison chin radiator intake mouth, right under the spinner
+  // (a flat oval on the chin's front face, so nothing sticks out past the rounded chin).
+  const mouth = new Mesh(new CircleGeometry(0.21, 24), mat(0x141618, { side: DoubleSide }));
+  mouth.scale.set(1.08, 1.0, 1);
+  add(exterior, mouth, 0, -0.53, -3.367);
+  add(exterior, new Mesh(new BoxGeometry(0.02, 0.38, 0.012), darkMetal), 0, -0.53, -3.372);
   for (let i = -2; i <= 2; i++) {
-    add(exterior, new Mesh(new BoxGeometry(0.44, 0.018, 0.07), darkMetal), 0, -0.44 + i * 0.06, -3.37);
+    const w = 0.44 * Math.sqrt(1 - (i * 0.065 / 0.21) ** 2);
+    add(exterior, new Mesh(new BoxGeometry(w, 0.014, 0.012), darkMetal), 0, -0.53 + i * 0.065, -3.372);
   }
 
   // Prominent dorsal carburetor air intake scoop on top of Allison cowling
@@ -463,10 +469,24 @@ export function createP40Warhawk(): Group {
   const wLe = (sp: number) => -1.16 + (sp / HALF_SPAN) * 0.14;
   const wTe = (sp: number) => 1.04 - (sp / HALF_SPAN) * 0.94;
 
-  const wingStations = [0.34, 0.72, 1.70, 2.95, 4.30, 5.18, 5.52, HALF_SPAN].map((sp) => {
-    const leZ = wLe(sp);
-    const fullTe = wTe(sp);
-    const inCut = sp >= 0.68 && sp <= 5.12;
+  // Rounded Curtiss wingtips: from TIP0 outwards the leading edge curves back and the
+  // trailing edge curves forward (an elliptical quarter), so the tip isn't cut off square.
+  const TIP0 = 4.86;
+  const tipLe = (sp: number) => {
+    if (sp <= TIP0) return wLe(sp);
+    const u = Math.min(1, (sp - TIP0) / (HALF_SPAN - TIP0));
+    return wLe(sp) + (1 - Math.max(0.12, Math.sqrt(1 - u * u))) * (wTe(sp) - wLe(sp)) * 0.3;
+  };
+  const tipTe = (sp: number) => {
+    if (sp <= TIP0) return wTe(sp);
+    const u = Math.min(1, (sp - TIP0) / (HALF_SPAN - TIP0));
+    return wTe(sp) - (1 - Math.max(0.12, Math.sqrt(1 - u * u))) * (wTe(sp) - wLe(sp)) * 0.7;
+  };
+  const wingSpans = [0.34, 0.72, 1.70, 2.95, 4.0, 4.6, 4.8, TIP0, 5.12, 5.33, 5.49, 5.6, 5.66, HALF_SPAN];
+  const wingStations = wingSpans.map((sp) => {
+    const leZ = tipLe(sp);
+    const fullTe = tipTe(sp);
+    const inCut = sp >= 0.68 && sp <= 4.82;
     const ch = fullTe - leZ;
     const thick = ch * (0.145 - 0.05 * (sp / HALF_SPAN));
     const yOff = WING_Y + Math.max(0, sp - 0.42) * Math.tan(DIHEDRAL);
@@ -501,14 +521,14 @@ export function createP40Warhawk(): Group {
       ),
     );
     const aInY = WING_Y + (2.86 - 0.42) * Math.tan(DIHEDRAL);
-    const aOutY = WING_Y + (5.08 - 0.42) * Math.tan(DIHEDRAL);
+    const aOutY = WING_Y + (4.8 - 0.42) * Math.tan(DIHEDRAL);
     wing.add(
       buildWarhawkControl(
         `aileron_${s < 0 ? 'L' : 'R'}`,
         [s * 2.86, wTe(2.86) - (wTe(2.86) - wLe(2.86)) * 0.22],
-        [s * 5.08, wTe(5.08) - (wTe(5.08) - wLe(5.08)) * 0.22],
+        [s * 4.8, wTe(4.8) - (wTe(4.8) - wLe(4.8)) * 0.22],
         (wTe(2.86) - wLe(2.86)) * 0.22,
-        (wTe(5.08) - wLe(5.08)) * 0.22,
+        (wTe(4.8) - wLe(4.8)) * 0.22,
         0.072,
         0.044,
         aInY,
@@ -543,8 +563,9 @@ export function createP40Warhawk(): Group {
   }
 
   const tipY = WING_Y + (HALF_SPAN - 0.42) * Math.tan(DIHEDRAL);
-  add(exterior, new Mesh(new SphereGeometry(0.04, 8, 6), mat(0xd83028, { emissive: 0x500a08 })), -HALF_SPAN + 0.04, tipY, -0.78);
-  add(exterior, new Mesh(new SphereGeometry(0.04, 8, 6), mat(0x28b852, { emissive: 0x08481a })), HALF_SPAN - 0.04, tipY, -0.78);
+  const tipZ = (tipLe(HALF_SPAN - 0.04) + tipTe(HALF_SPAN - 0.04)) * 0.5;
+  add(exterior, new Mesh(new SphereGeometry(0.04, 8, 6), mat(0xd83028, { emissive: 0x500a08 })), -HALF_SPAN + 0.04, tipY, tipZ);
+  add(exterior, new Mesh(new SphereGeometry(0.04, 8, 6), mat(0x28b852, { emissive: 0x08481a })), HALF_SPAN - 0.04, tipY, tipZ);
   exterior.add(wing);
 
   // -------------------------------------------------------------------------
@@ -578,27 +599,33 @@ export function createP40Warhawk(): Group {
   exterior.add(tail);
 
   // Tall broad forward-swept Curtiss fin & rounded rudder
+  // Fin leading edge and rudder trailing edge follow smooth curves through the profile's key
+  // points, giving the P-40's rounded fin-and-rudder top instead of straight facets.
+  const finEdge = catmullRom2(
+    [[0.04, 3.66], [0.5, 3.92], [1.0, 4.17], [1.36, 4.38], [1.53, 4.6], [1.58, 4.82]],
+    3,
+  );
   exterior.add(
     buildCurtissFin(
-      [
-        { y: 0.04, leZ: 3.68, teZ: 4.86, thick: 0.13, teThick: 0.06 },
-        { y: 0.85, leZ: 4.10, teZ: 4.86, thick: 0.096, teThick: 0.048 },
-        { y: 1.44, leZ: 4.40, teZ: 4.86, thick: 0.064, teThick: 0.036 },
-        { y: 1.66, leZ: 4.58, teZ: 4.86, thick: 0.036, teThick: 0.020 },
-      ],
+      finEdge.map(([y, leZ]) => {
+        const u = (y - 0.04) / 1.54;
+        return { y, leZ, teZ: 4.86, thick: 0.13 - 0.1 * u, teThick: 0.06 - 0.042 * u };
+      }),
       OLIVE_DRAB,
     ),
   );
   const rudder = named(new Group(), 'rudder');
   rudder.position.set(0, 0.02, 4.86);
+  const rudderEdge = catmullRom2(
+    [[0.0, 0.5], [0.4, 0.58], [0.8, 0.6], [1.18, 0.52], [1.42, 0.36], [1.54, 0.16], [1.57, 0.0]],
+    3,
+  );
   rudder.add(
     buildCurtissFin(
-      [
-        { y: 0.0, leZ: -0.02, teZ: 0.50, thick: 0.062, teThick: 0.012 },
-        { y: 0.72, leZ: -0.02, teZ: 0.60, thick: 0.054, teThick: 0.012 },
-        { y: 1.34, leZ: -0.02, teZ: 0.48, thick: 0.040, teThick: 0.010 },
-        { y: 1.62, leZ: -0.02, teZ: 0.22, thick: 0.022, teThick: 0.010 },
-      ],
+      rudderEdge.map(([y, teZ]) => {
+        const u = y / 1.57;
+        return { y, leZ: -0.02, teZ: Math.max(0.03, teZ), thick: 0.062 - 0.042 * u, teThick: 0.012 - 0.002 * u };
+      }),
       OLIVE_DRAB,
     ),
   );
@@ -668,32 +695,45 @@ export function createP40Warhawk(): Group {
   const wBotR: [number, number, number] = [0.18, 0.55, -0.56];
   const wSideL: [number, number, number] = [-0.36, 0.49, -0.22];
   const wSideR: [number, number, number] = [0.36, 0.49, -0.22];
-  const hMidL: [number, number, number] = [-0.36, 0.49, 0.30];
   const hMidR: [number, number, number] = [0.36, 0.49, 0.30];
-  const hMidTopL: [number, number, number] = [-0.17, 0.90, 0.30];
-  const hMidTopR: [number, number, number] = [0.17, 0.90, 0.30];
-  const hBackL: [number, number, number] = [-0.33, 0.48, 0.88];
   const hBackR: [number, number, number] = [0.33, 0.48, 0.88];
-  const hBackTopL: [number, number, number] = [-0.16, 0.85, 0.88];
-  const hBackTopR: [number, number, number] = [0.16, 0.85, 0.88];
 
   quadPane(p40Canopy, wBotL, wBotR, wTopR, wTopL, glassMat);
   triPane(p40Canopy, wBotL, wTopL, wSideL, glassMat);
   triPane(p40Canopy, wBotR, wSideR, wTopR, glassMat);
-  quadPane(p40Canopy, wSideL, hMidL, hMidTopL, wTopL, glassMat);
-  quadPane(p40Canopy, wTopR, hMidTopR, hMidR, wSideR, glassMat);
-  quadPane(p40Canopy, wTopL, wTopR, hMidTopR, hMidTopL, glassMat);
-  quadPane(p40Canopy, hMidL, hBackL, hBackTopL, hMidTopL, glassMat);
-  quadPane(p40Canopy, hMidTopR, hBackTopR, hBackR, hMidR, glassMat);
-  quadPane(p40Canopy, hMidTopL, hMidTopR, hBackTopR, hBackTopL, glassMat);
 
+  // Sliding hood with a rounded top: arched cross-sections lofted from the windscreen's
+  // straight back edge (where the arch is flattened to match it) to the hood's rear.
+  const hoodArch = (z: number, hw: number, yb: number, yt: number, round: number): [number, number, number][] => {
+    const pts: [number, number, number][] = [];
+    for (let i = 0; i <= 8; i++) {
+      const a = Math.PI - (i * Math.PI) / 8;
+      // `round` blends a straight-sided trapezoid (0) into a full rounded arch (1).
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const trapX = ca * (hw * (1 - sa) + 0.16 * sa * Math.sign(ca || 1));
+      const trapY = yb + (yt - yb) * sa;
+      const arcX = ca * hw * (1 - 0.1 * sa);
+      const arcY = yb + (yt - yb) * Math.pow(sa, 0.7);
+      pts.push([trapX + (arcX - trapX) * round, trapY + (arcY - trapY) * round, z]);
+    }
+    return pts;
+  };
+  const hoodRings = [
+    hoodArch(-0.22, wSideR[0], wSideR[1], wTopR[1] + 0.005, 0),
+    hoodArch(0.04, 0.36, 0.49, 0.915, 0.75),
+    hoodArch(0.3, hMidR[0], hMidR[1], 0.925, 1),
+    hoodArch(0.88, hBackR[0], hBackR[1], 0.87, 1),
+  ];
+  p40Canopy.add(buildCanopyShell(hoodRings, glassMat));
+  for (const ring of [hoodRings[0], hoodRings[2], hoodRings[3]]) {
+    for (let j = 0; j < ring.length - 1; j++) fr(ring[j], ring[j + 1], 0.011);
+  }
+  for (let i = 0; i < hoodRings.length - 1; i++) {
+    for (const j of [0, 3, 5, 8]) fr(hoodRings[i][j], hoodRings[i + 1][j], j === 0 || j === 8 ? 0.012 : 0.009);
+  }
   for (const [a, b] of [
     [wBotL, wTopL], [wBotR, wTopR], [wTopL, wTopR], [wBotL, wBotR],
     [wBotL, wSideL], [wBotR, wSideR], [wSideL, wTopL], [wSideR, wTopR],
-    [wSideL, hMidL], [hMidL, hBackL], [wSideR, hMidR], [hMidR, hBackR],
-    [wTopL, hMidTopL], [hMidTopL, hBackTopL], [wTopR, hMidTopR], [hMidTopR, hBackTopR],
-    [hMidL, hMidTopL], [hMidTopL, hMidTopR], [hMidTopR, hMidR],
-    [hBackL, hBackTopL], [hBackTopL, hBackTopR], [hBackTopR, hBackR],
   ] as [[number, number, number], [number, number, number]][]) {
     fr(a, b, 0.011);
   }
@@ -719,20 +759,13 @@ export function createP40Warhawk(): Group {
 
   // Aft-raked Curtiss radio mast + antenna wire
   exterior.add(bar(new Vector3(0, 0.72, 1.44), new Vector3(0, 1.18, 1.52), 0.014, oliveMat, 5));
-  exterior.add(bar(new Vector3(0, 1.16, 1.52), new Vector3(0, 1.62, 4.64), 0.004, darkMetal, 4));
+  exterior.add(bar(new Vector3(0, 1.16, 1.52), new Vector3(0, 1.56, 4.7), 0.004, darkMetal, 4));
 
   // -------------------------------------------------------------------------
   // 7. Unique USAAF seated pilot + zinc-chromate Curtiss P-40E cockpit
   // -------------------------------------------------------------------------
-  const pilot = new Group();
-  pilot.userData.hideInCockpit = true;
-  add(pilot, new Mesh(new BoxGeometry(0.36, 0.24, 0.24), mat(0x583c26)), EYE.x, EYE.y - 0.30, EYE.z + 0.14); // A-2 leather jacket
-  add(pilot, new Mesh(new BoxGeometry(0.18, 0.04, 0.14), mat(0xe6dfd0)), EYE.x, EYE.y - 0.17, EYE.z + 0.10);
-  const head = new Mesh(new SphereGeometry(0.086, 10, 8), mat(0x4a3e2c)); // khaki leather helmet
-  head.scale.set(0.92, 1.04, 1.02);
-  add(pilot, head, EYE.x, EYE.y - 0.09, EYE.z + 0.10);
-  add(pilot, new Mesh(new BoxGeometry(0.13, 0.032, 0.035), chromeMat), EYE.x, EYE.y - 0.075, EYE.z + 0.015);
-  exterior.add(pilot);
+  // A-2 leather jacket, white scarf, khaki leather helmet.
+  exterior.add(buildWW2Pilot(EYE, 0x583c26, { helmet: 0x4a3e2c, goggles: 0xc2c8cc }));
 
   // First-person zinc-chromate green Curtiss cockpit
   const intMat = mat(ZINC_CHROMATE, { roughness: 0.82 });

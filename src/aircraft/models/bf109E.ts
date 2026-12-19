@@ -19,6 +19,7 @@ import {
   Vector3,
 } from 'three';
 import { add, bar, loft, type LoftStation, mat, named } from './parts';
+import { buildWW2Pilot, refineCamo, splinterCamo } from './ww2Parts';
 
 /**
  * Messerschmitt Bf 109 E-3 "Emil" (Battle of Britain, 1940), built 100% from unique
@@ -85,10 +86,32 @@ function emilSection(
   };
 }
 
-/** Crisp Luftwaffe geometric splinter camouflage on the Emil wing. */
+/**
+ * Luftwaffe RLM 71 / RLM 02 splinter camouflage: straight cuts at a few angles give the
+ * sharp-cornered, irregular polygons of the real factory pattern (mirrored left/right).
+ * Each line is [nx, nz, d]: points with |x|*nx + z*nz > d are on its far side.
+ */
+const EMIL_SPLINTER_LINES: [number, number, number][] = [
+  [0.94, 0.34, 1.3],
+  [0.55, -0.83, 0.9],
+  [0.3, 0.95, 0.2],
+  [0.97, -0.24, 3.1],
+  [-0.6, 0.8, -1.6],
+  [0.8, 0.6, 4.0],
+];
+const emilSurfaceCamo = splinterCamo(RLM_71, RLM_02, EMIL_SPLINTER_LINES);
 function emilSplinter(x: number, z: number): number {
-  const band = Math.floor((Math.abs(x) * 0.55 + z * 0.85 + 2.2) * 1.15);
-  return band % 2 === 0 ? RLM_71 : RLM_02;
+  return emilSurfaceCamo.colorOf(emilSurfaceCamo.fields.map((f) => f(x, 0, z) >= 0));
+}
+
+const EMIL_CAMO = [RLM_71, RLM_02];
+
+/** Repaint a vertex-coloured upper surface with crisp splinter camouflage. */
+function splinter<T extends Mesh | Group>(o: T): T {
+  const mesh = (o instanceof Mesh ? o : o.children[0]) as Mesh;
+  const offset = o instanceof Mesh ? undefined : o.position.clone();
+  mesh.geometry = refineCamo(mesh.geometry, EMIL_CAMO, emilSurfaceCamo, { offset });
+  return o;
 }
 
 /** Tapered straight-edge Bf 109 E wing/tail loft with squared-off tips. */
@@ -338,7 +361,7 @@ export function createBf109E(): Group {
     if (edge >= 3 && edge <= 6) return seg % 2 === 0 ? RLM_71 : RLM_02;
     return RLM_65;
   });
-  exterior.add(new Mesh(fuseGeo, mat(0xffffff, { vertexColors: true, roughness: 0.74, metalness: 0.1 })));
+  exterior.add(new Mesh(refineCamo(fuseGeo, EMIL_CAMO, emilSurfaceCamo), mat(0xffffff, { vertexColors: true, roughness: 0.74, metalness: 0.1 })));
 
   // Boxy yellow chin oil cooler under nose
   add(exterior, new Mesh(new BoxGeometry(0.32, 0.20, 0.74), yellowMat), 0, -0.45, -2.26);
@@ -429,7 +452,7 @@ export function createBf109E(): Group {
 
   for (const s of [-1, 1] as const) {
     wing.add(
-      buildEmilWing(wingStations, s, 0.020, (x, z, isUpper) => (isUpper ? emilSplinter(x, z) : RLM_65)),
+      splinter(buildEmilWing(wingStations, s, 0.020, (x, z, isUpper) => (isUpper ? emilSplinter(x, z) : RLM_65))),
     );
     // Crisp RLM 02 hinge fairing brackets under ailerons
     for (const bx of [1.20, 2.35, 3.60]) {
@@ -446,7 +469,7 @@ export function createBf109E(): Group {
     const fInY = WING_Y + (0.62 - 0.34) * Math.tan(DIHEDRAL);
     const fOutY = WING_Y + (2.56 - 0.34) * Math.tan(DIHEDRAL);
     wing.add(
-      buildEmilControl(
+      splinter(buildEmilControl(
         `flap_${s < 0 ? 'L' : 'R'}`,
         [s * 0.62, wingTe(0.62) - (wingTe(0.62) - wingLe(0.62)) * 0.24],
         [s * 2.56, wingTe(2.56) - (wingTe(2.56) - wingLe(2.56)) * 0.24],
@@ -458,12 +481,12 @@ export function createBf109E(): Group {
         fOutY,
         RLM_71,
         RLM_65,
-      ),
+      )),
     );
     const aInY = WING_Y + (2.64 - 0.34) * Math.tan(DIHEDRAL);
     const aOutY = WING_Y + (4.64 - 0.34) * Math.tan(DIHEDRAL);
     wing.add(
-      buildEmilControl(
+      splinter(buildEmilControl(
         `aileron_${s < 0 ? 'L' : 'R'}`,
         [s * 2.64, wingTe(2.64) - (wingTe(2.64) - wingLe(2.64)) * 0.24],
         [s * 4.64, wingTe(4.64) - (wingTe(4.64) - wingLe(4.64)) * 0.24],
@@ -475,7 +498,7 @@ export function createBf109E(): Group {
         aOutY,
         RLM_02,
         RLM_65,
-      ),
+      )),
     );
 
     // Protruding 20 mm MG FF wing cannon barrel + cowling MG 17 muzzle
@@ -518,9 +541,9 @@ export function createBf109E(): Group {
     { span: 1.54, leZ: 3.84, teZ: 4.24, thick: 0.036, yOff: hY, teThick: 0.012 },
   ];
   for (const s of [-1, 1] as const) {
-    tail.add(buildEmilWing(hStations, s, 0, (x, z, isUpper) => (isUpper ? emilSplinter(x, z) : RLM_65)));
+    tail.add(splinter(buildEmilWing(hStations, s, 0, (x, z, isUpper) => (isUpper ? emilSplinter(x, z) : RLM_65))));
     tail.add(
-      buildEmilControl(
+      splinter(buildEmilControl(
         `elevator_${s < 0 ? 'L' : 'R'}`,
         [s * 0.08, 4.10],
         [s * 1.44, 4.10],
@@ -532,7 +555,7 @@ export function createBf109E(): Group {
         hY,
         RLM_71,
         RLM_65,
-      ),
+      )),
     );
     // Signature Bf 109 E diagonal tailplane brace strut!
     tail.add(bar(new Vector3(s * 0.10, -0.02, 3.88), new Vector3(s * 0.92, hY - 0.02, 3.92), 0.020, rlm65Mat, 5));
@@ -662,16 +685,8 @@ export function createBf109E(): Group {
   // -------------------------------------------------------------------------
   // 7. Unique Luftwaffe pilot (with yellow Mae West!) + RLM 66 Emil cockpit
   // -------------------------------------------------------------------------
-  const pilot = new Group();
-  pilot.userData.hideInCockpit = true;
-  add(pilot, new Mesh(new BoxGeometry(0.34, 0.24, 0.22), mat(0x3a424c)), EYE.x, EYE.y - 0.30, EYE.z + 0.14);
-  // Signature yellow Luftwaffe Schwimmweste (life vest) collar
-  add(pilot, new Mesh(new BoxGeometry(0.28, 0.07, 0.18), mat(0xd8b428)), EYE.x, EYE.y - 0.18, EYE.z + 0.10);
-  const head = new Mesh(new SphereGeometry(0.084, 10, 8), mat(0x282624));
-  head.scale.set(0.92, 1.04, 1.02);
-  add(pilot, head, EYE.x, EYE.y - 0.09, EYE.z + 0.10);
-  add(pilot, new Mesh(new BoxGeometry(0.13, 0.03, 0.032), mat(0x9fb7c0, { metalness: 0.6 })), EYE.x, EYE.y - 0.075, EYE.z + 0.015);
-  exterior.add(pilot);
+  // Grey-blue flying suit with the signature yellow Schwimmweste (life vest).
+  exterior.add(buildWW2Pilot(EYE, 0x3a424c, { collar: 0xd8b428, lifeVest: true, helmet: 0x282624 }));
 
   // First-person RLM 66 dark slate cockpit + Revi C/12D reflector sight
   const intMat = mat(RLM_66, { roughness: 0.82 });

@@ -19,6 +19,7 @@ import {
   Vector3,
 } from 'three';
 import { add, bar, loft, type LoftStation, mat, named, roundel } from './parts';
+import { buildWW2Pilot, type CamoPattern, catmullRom2, refineCamo } from './ww2Parts';
 
 /**
  * Supermarine Spitfire Mk Ia (Battle of Britain, 1940), built 100% from unique
@@ -29,8 +30,8 @@ import { add, bar, loft, type LoftStation, mat, named, roundel } from './parts';
  *   Sky chin cowl, and integrated flat dorsal spine tapering cleanly to the fin.
  * - Short matte-black bullet spinner + 3-blade De Havilland prop with yellow tips.
  * - Continuous Mitchell elliptical low wing (NACA 2213->2205) & elliptical tailplane.
- * - 3-piece Mk Ia canopy: flat armored windscreen, proud blown bubble sliding hood,
- *   and flush rectangular rear transparency with visible internal armor headrest.
+ * - 3-piece Mk Ia canopy: flat armored windscreen, proud blown bubble sliding hood that
+ *   overlaps the raised rear fairing, and small flush rear-quarter windows in that fairing.
  * - Broad semicircular D-shaped vertical fin & bulbous rounded rudder overhanging
  *   below the tailplane, tall forward-red RAF fin flash, and Type A1 fuselage roundel.
  */
@@ -90,17 +91,42 @@ function spitSection(
   return { z, points };
 }
 
-/** Smooth RAF Battle of Britain A-scheme camouflage on the elliptical wing. */
+/**
+ * RAF Battle of Britain A-scheme on upper surfaces: broad, softly curving Dark Green and
+ * Dark Earth patches (a few per wing), sampled per point so the edges come out smooth.
+ */
+const spitWingWave = (x: number, z: number) =>
+  Math.sin(x * 0.95 + z * 0.7 + 0.45) +
+  0.6 * Math.sin(-x * 0.5 + z * 1.3 + 1.7) +
+  0.35 * Math.sin(x * 1.9 - z * 0.4 + 0.3) -
+  0.05;
 function spitWingCamo(x: number, z: number): number {
-  const wave = Math.sin(x * 0.62 + z * 0.58 + 0.45) + 0.42 * Math.cos(x * 0.34 - z * 0.82);
-  return wave >= 0.08 ? DARK_GREEN : DARK_EARTH;
+  return spitWingWave(x, z) >= 0 ? DARK_GREEN : DARK_EARTH;
 }
 
-/** Flowing RAF A-scheme camouflage on fuselage flanks. */
+/** Flowing RAF A-scheme camouflage on fuselage flanks and spine (different on each side). */
+const spitFuselageWave = (z: number, y: number, s: number) =>
+  Math.sin(z * 1.25 + y * 1.6 + s * 0.9) + 0.5 * Math.sin(z * 0.6 - y * 2.2 + 1.3);
 function spitFuselageCamo(z: number, y: number, isRight: boolean): number {
-  const s = isRight ? 1 : -1;
-  const wave = Math.sin(z * 0.72 + y * 1.1 + s * 0.32);
-  return wave >= 0 ? DARK_GREEN : DARK_EARTH;
+  return spitFuselageWave(z, y, isRight ? 1 : -1) >= 0 ? DARK_GREEN : DARK_EARTH;
+}
+
+const SPIT_CAMO = [DARK_GREEN, DARK_EARTH];
+const spitSurfaceCamo: CamoPattern = {
+  fields: [(x, _y, z) => spitWingWave(x, z)],
+  colorOf: ([green]) => (green ? DARK_GREEN : DARK_EARTH),
+};
+const spitFuselagePattern: CamoPattern = {
+  fields: [(x) => x, (_x, y, z) => spitFuselageWave(z, y, 1), (_x, y, z) => spitFuselageWave(z, y, -1)],
+  colorOf: ([right, greenR, greenL]) => ((right ? greenR : greenL) ? DARK_GREEN : DARK_EARTH),
+};
+
+/** Repaint a vertex-coloured surface mesh with smooth-edged wing camouflage. */
+function smoothCamo<T extends Mesh | Group>(o: T): T {
+  const mesh = (o instanceof Mesh ? o : o.children[0]) as Mesh;
+  const offset = o instanceof Mesh ? undefined : o.position.clone();
+  mesh.geometry = refineCamo(mesh.geometry, SPIT_CAMO, spitSurfaceCamo, { offset });
+  return o;
 }
 
 /** True elliptical Mitchell wing planform for half-span `halfSpan` at spanwise `s`. */
@@ -366,8 +392,11 @@ export function createSpitfireMkIa(): Group {
     spitSection(-1.42, 0.44, -0.46, 0.53, 0.78, 1.04), // forward fuel tank deck
     spitSection(-0.62, 0.44, -0.46, 0.53, 0.76, 1.00), // windscreen base
     spitSection(-0.28, 0.41, -0.46, 0.47, 0.78, 0.98), // dipped cockpit sill
-    spitSection(0.46, 0.39, -0.44, 0.49, 0.76, 0.96),  // aft cockpit sill
-    spitSection(0.78, 0.38, -0.42, 0.77, 0.62, 0.94),  // rise into integrated straight dorsal spine!
+    spitSection(0.22, 0.395, -0.445, 0.49, 0.76, 0.96), // aft cockpit sill (behind the pilot's back)
+    // Rear fairing rises under the back of the hood, staying just below eye level so the
+    // pilot can still look back over it.
+    spitSection(0.36, 0.39, -0.44, 0.79, 0.66, 0.95),
+    spitSection(0.78, 0.38, -0.42, 0.77, 0.62, 0.94),  // straight dorsal spine
     spitSection(1.66, 0.33, -0.34, 0.69, 0.56, 0.90),  // fuselage roundel bay
     spitSection(2.65, 0.24, -0.24, 0.56, 0.52, 0.88),  // slender aft taper
     spitSection(3.55, 0.15, -0.14, 0.42, 0.50, 0.88),  // approaching fin fillet
@@ -390,7 +419,8 @@ export function createSpitfireMkIa(): Group {
     if (isBelly) return SKY;
     return spitFuselageCamo(midZ, midY, midX >= 0);
   });
-  exterior.add(new Mesh(fuseGeo, mat(0xffffff, { vertexColors: true, roughness: 0.72, metalness: 0.1 })));
+  const fuseCamo = refineCamo(fuseGeo, SPIT_CAMO, spitFuselagePattern);
+  exterior.add(new Mesh(fuseCamo, mat(0xffffff, { vertexColors: true, roughness: 0.72, metalness: 0.1 })));
 
   // Lower chin carburettor scoop under forward wing root (visible on X4009).
   add(exterior, new Mesh(new BoxGeometry(0.20, 0.13, 0.58), skyMat), 0, -0.49, -1.36);
@@ -479,8 +509,8 @@ export function createSpitfireMkIa(): Group {
 
   for (const s of [-1, 1] as const) {
     wing.add(
-      buildSpitfireWing(mainWingStations, s, 0.022, (x, z, isUpper) =>
-        isUpper ? spitWingCamo(x, z) : SKY,
+      smoothCamo(
+        buildSpitfireWing(mainWingStations, s, 0.022, (x, z, isUpper) => (isUpper ? spitWingCamo(x, z) : SKY)),
       ),
     );
     // Smooth wing-root fairing fillet
@@ -494,7 +524,7 @@ export function createSpitfireMkIa(): Group {
     const yFlapIn = WING_Y + (0.52 - 0.34) * Math.tan(DIHEDRAL);
     const yFlapOut = WING_Y + (2.64 - 0.34) * Math.tan(DIHEDRAL);
     wing.add(
-      buildSpitControl(
+      smoothCamo(buildSpitControl(
         `flap_${s < 0 ? 'L' : 'R'}`,
         [s * 0.52, fIn.teZ - (fIn.teZ - fIn.leZ) * 0.22],
         [s * 2.64, fOut.teZ - (fOut.teZ - fOut.leZ) * 0.22],
@@ -506,7 +536,7 @@ export function createSpitfireMkIa(): Group {
         yFlapOut,
         DARK_EARTH,
         SKY,
-      ),
+      )),
     );
 
     const aIn = spitEllipseChord(2.72, HALF_SPAN);
@@ -514,7 +544,7 @@ export function createSpitfireMkIa(): Group {
     const yAilIn = WING_Y + (2.72 - 0.34) * Math.tan(DIHEDRAL);
     const yAilOut = WING_Y + (4.96 - 0.34) * Math.tan(DIHEDRAL);
     wing.add(
-      buildSpitControl(
+      smoothCamo(buildSpitControl(
         `aileron_${s < 0 ? 'L' : 'R'}`,
         [s * 2.72, aIn.teZ - (aIn.teZ - aIn.leZ) * 0.22],
         [s * 4.96, aOut.teZ - (aOut.teZ - aOut.leZ) * 0.22],
@@ -526,7 +556,7 @@ export function createSpitfireMkIa(): Group {
         yAilOut,
         DARK_GREEN,
         SKY,
-      ),
+      )),
     );
 
     // RAF Type B upper wing roundels & Type A underside roundels
@@ -591,9 +621,9 @@ export function createSpitfireMkIa(): Group {
     return { span: sp, leZ, teZ, thick: 0.08 * f + 0.022, yOff: 0.18, teThick: sp < 1.48 ? 0.038 : 0.01 };
   });
   for (const s of [-1, 1] as const) {
-    tail.add(buildSpitfireWing(hStations, s, 0, (x, z, isUpper) => (isUpper ? spitWingCamo(x, z) : SKY)));
+    tail.add(smoothCamo(buildSpitfireWing(hStations, s, 0, (x, z, isUpper) => (isUpper ? spitWingCamo(x, z) : SKY))));
     tail.add(
-      buildSpitControl(
+      smoothCamo(buildSpitControl(
         `elevator_${s < 0 ? 'L' : 'R'}`,
         [s * 0.08, 4.30],
         [s * 1.46, 4.30],
@@ -605,38 +635,40 @@ export function createSpitfireMkIa(): Group {
         0.18,
         DARK_EARTH,
         SKY,
-      ),
+      )),
     );
   }
   exterior.add(tail);
 
-  // Broad semicircular D-shaped vertical fin
+  // Broad semicircular D-shaped vertical fin: a smooth curve through the profile's key points
+  // (y, leading-edge z), so the outline reads as one continuous curve rather than straight facets.
+  const finEdge = catmullRom2(
+    [[0.12, 3.56], [0.48, 3.80], [0.88, 3.98], [1.20, 4.16], [1.40, 4.34], [1.47, 4.50]],
+    3,
+  );
   exterior.add(
     buildSpitVerticalFin(
-      [
-        { y: 0.12, leZ: 3.56, teZ: 4.54, thick: 0.125, teThick: 0.056 },
-        { y: 0.48, leZ: 3.84, teZ: 4.54, thick: 0.105, teThick: 0.052 },
-        { y: 0.88, leZ: 3.98, teZ: 4.54, thick: 0.084, teThick: 0.046 },
-        { y: 1.24, leZ: 4.16, teZ: 4.54, thick: 0.058, teThick: 0.034 },
-        { y: 1.44, leZ: 4.38, teZ: 4.54, thick: 0.032, teThick: 0.018 },
-      ],
+      finEdge.map(([y, leZ]) => {
+        const u = (y - 0.12) / 1.35;
+        return { y, leZ, teZ: 4.54, thick: 0.125 - 0.095 * u, teThick: 0.056 - 0.04 * u };
+      }),
       () => DARK_GREEN,
     ),
   );
   // Bulbous rounded rudder overhanging slightly below tailplane (X4009 profile!)
   const rudder = named(new Group(), 'rudder');
   rudder.position.set(0, 0.02, 4.54);
+  const rudderEdge = catmullRom2(
+    [[-0.06, 0.36], [0.18, 0.55], [0.62, 0.60], [1.06, 0.50], [1.32, 0.33], [1.45, 0.12]],
+    3,
+  );
   rudder.add(
     buildSpitVerticalFin(
-      [
-        { y: -0.06, leZ: -0.02, teZ: 0.36, thick: 0.054, teThick: 0.012 },
-        { y: 0.18, leZ: -0.02, teZ: 0.56, thick: 0.056, teThick: 0.012 },
-        { y: 0.62, leZ: -0.02, teZ: 0.60, thick: 0.052, teThick: 0.012 },
-        { y: 1.06, leZ: -0.02, teZ: 0.50, thick: 0.042, teThick: 0.012 },
-        { y: 1.32, leZ: -0.02, teZ: 0.34, thick: 0.028, teThick: 0.010 },
-        { y: 1.46, leZ: -0.02, teZ: 0.12, thick: 0.018, teThick: 0.010 },
-      ],
-      (seg) => (seg <= 1 ? DARK_EARTH : DARK_GREEN),
+      rudderEdge.map(([y, teZ]) => {
+        const u = (y + 0.06) / 1.51;
+        return { y, leZ: -0.02, teZ, thick: 0.056 - 0.036 * u, teThick: 0.012 - 0.002 * u };
+      }),
+      (seg) => (rudderEdge[seg][0] < 0.3 ? DARK_EARTH : DARK_GREEN),
     ),
   );
   exterior.add(rudder);
@@ -732,6 +764,7 @@ export function createSpitfireMkIa(): Group {
     { z: -0.08, hw: 0.34, yBase: 0.49, yTop: 0.945 },
     { z: 0.12, hw: 0.34, yBase: 0.49, yTop: 0.945 },
     { z: 0.34, hw: 0.325, yBase: 0.49, yTop: 0.88 },
+    { z: 0.46, hw: 0.31, yBase: 0.50, yTop: 0.84 }, // overlaps the raised rear fairing
   ];
   const hoodRings = hoodStations.map((st) => {
     const pts: [number, number, number][] = [];
@@ -763,24 +796,39 @@ export function createSpitfireMkIa(): Group {
   }
   exterior.add(spitCanopy);
 
-  // Piece 3: Flush rectangular rear transparency + flat top cap + visible dark armor headrest
-  const rearGlass = mat(0xb8dce8, {
-    roughness: 0.08,
-    metalness: 0.45,
-    transparent: true,
-    opacity: 0.34,
+  // Piece 3: small rear-quarter windows set flush into the raised fairing behind the hood.
+  // Each pane lies on one facet of the fuselage loft (between two outline points), nudged out
+  // along the facet normal, so it follows the fuselage instead of floating beside it.
+  const rearGlass = mat(0x2c3a42, {
+    side: DoubleSide,
+    roughness: 0.1,
+    metalness: 0.5,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,
   });
-  for (const s of [-1, 1] as const) {
-    const pane = new Mesh(new PlaneGeometry(0.46, 0.26), rearGlass);
-    pane.rotation.y = (s * Math.PI) / 2;
-    add(exterior, pane, s * 0.312, 0.64, 0.56);
-    exterior.add(bar(new Vector3(s * 0.312, 0.48, 0.78), new Vector3(s * 0.312, 0.78, 0.78), 0.011, frameMat, 5));
+  const loftPoint = (z: number, i: number, f: number): Vector3 => {
+    const k = fuseStations.findIndex((_st, n) => n < fuseStations.length - 1 && z <= fuseStations[n + 1].z);
+    const s0 = fuseStations[k], s1 = fuseStations[k + 1];
+    const t = (z - s0.z) / (s1.z - s0.z);
+    const n = s0.points.length;
+    const at = (st: LoftStation, j: number) => new Vector2(...st.points[j % n]);
+    const p0 = at(s0, i).lerp(at(s0, i + 1), f);
+    const p1 = at(s1, i).lerp(at(s1, i + 1), f);
+    const p = p0.lerp(p1, t);
+    return new Vector3(p.x, p.y, z);
+  };
+  for (const edge of [4, 8]) {
+    // edge 4 = right upper flank facet, edge 8 = its mirror on the left.
+    const [lo, hi] = edge === 4 ? [0.3, 0.92] : [0.08, 0.7];
+    const q = [loftPoint(0.50, edge, lo), loftPoint(0.74, edge, lo), loftPoint(0.72, edge, hi), loftPoint(0.52, edge, hi)];
+    const normal = new Vector3().subVectors(q[1], q[0]).cross(new Vector3().subVectors(q[3], q[0])).normalize();
+    if (normal.x * (edge === 4 ? 1 : -1) < 0) normal.negate();
+    for (const v of q) v.addScaledVector(normal, 0.004);
+    const geo = new BufferGeometry().setFromPoints([q[0], q[1], q[2], q[0], q[2], q[3]]);
+    geo.computeVertexNormals();
+    exterior.add(new Mesh(geo, rearGlass));
   }
-  add(exterior, new Mesh(new BoxGeometry(0.56, 0.024, 0.48), greenMat), 0, 0.775, 0.56);
-  add(exterior, new Mesh(new BoxGeometry(0.18, 0.19, 0.028), darkMetal), 0, 0.66, 0.36);
 
   // Straight vertical Mk Ia aerial mast + taut wire back to fin tip
   exterior.add(bar(new Vector3(0, 0.75, 1.00), new Vector3(0, 1.24, 1.00), 0.014, earthMat, 5));
@@ -789,15 +837,8 @@ export function createSpitfireMkIa(): Group {
   // -------------------------------------------------------------------------
   // 7. Unique RAF seated pilot + Spitfire spade-grip cockpit
   // -------------------------------------------------------------------------
-  const pilot = new Group();
-  pilot.userData.hideInCockpit = true;
-  add(pilot, new Mesh(new BoxGeometry(0.35, 0.24, 0.23), mat(0x4b3b2a)), EYE.x, EYE.y - 0.30, EYE.z + 0.14);
-  add(pilot, new Mesh(new BoxGeometry(0.24, 0.05, 0.18), mat(0xd8ccb4)), EYE.x, EYE.y - 0.17, EYE.z + 0.12); // Irvin fleece collar
-  const head = new Mesh(new SphereGeometry(0.086, 10, 8), mat(0x3a2518));
-  head.scale.set(0.92, 1.04, 1.02);
-  add(pilot, head, EYE.x, EYE.y - 0.09, EYE.z + 0.10);
-  add(pilot, new Mesh(new BoxGeometry(0.13, 0.03, 0.035), chromeMat), EYE.x, EYE.y - 0.075, EYE.z + 0.015);
-  exterior.add(pilot);
+  // Irvin sheepskin jacket with fleece collar.
+  exterior.add(buildWW2Pilot(EYE, 0x4b3b2a, { collar: 0xd8ccb4 }));
 
   // First-person Spitfire cockpit (RAF Grey-Green sidewalls, 6-pack panel, spade-grip stick)
   const intMat = mat(COCKPIT_GREY_GREEN, { roughness: 0.85 });

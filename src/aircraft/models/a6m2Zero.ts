@@ -72,7 +72,6 @@ export function createA6M2Zero(): Group {
     buildLoftMesh(
       fuselage,
       (seg, edge) => {
-        if (seg === 0) return COWL;
         if (seg === 6) return HINOMARU; // clean crimson band baked directly in loft
         if (ww2UndersideEdge(edge)) return UNDERSIDE;
         return AME_IRO;
@@ -81,15 +80,18 @@ export function createA6M2Zero(): Group {
     ),
   );
 
-  // Sculpted rounded-lip matte-black NACA radial cowling (seamless transition to fuselage).
+  // Short, rounded matte-black NACA radial cowling: a thick rounded lip that swells slightly
+  // before easing into the pale fuselage (the black stops at the cowl, not the gun deck).
   const nacaCowl = buildRadialCowling(
     [
-      [-3.26, 0.38],
-      [-3.28, 0.44],
-      [-3.22, 0.52],
-      [-3.04, 0.57],
-      [-2.62, 0.575],
-      [-2.38, 0.54],
+      [-3.25, 0.36],
+      [-3.28, 0.43],
+      [-3.25, 0.5],
+      [-3.16, 0.55],
+      [-3.0, 0.578],
+      [-2.76, 0.586],
+      [-2.54, 0.568],
+      [-2.38, 0.545],
     ],
     COWL,
     0.58,
@@ -363,9 +365,9 @@ export function createA6M2Zero(): Group {
     buildWW2Canopy({
       stations: [
         { z: -0.66, hw: 0.38, yBase: 0.45, yTop: 0.56, arch: 'round' },
-        { z: -0.34, hw: 0.40, yBase: 0.46, yTop: 0.96, arch: 'round' },
-        { z: 0.06, hw: 0.40, yBase: 0.46, yTop: 0.99, arch: 'round' },
-        { z: 0.52, hw: 0.37, yBase: 0.46, yTop: 0.93, arch: 'round' },
+        { z: -0.34, hw: 0.40, yBase: 0.46, yTop: 0.98, arch: 'round' },
+        { z: 0.06, hw: 0.41, yBase: 0.46, yTop: 1.02, arch: 'round' },
+        { z: 0.52, hw: 0.38, yBase: 0.46, yTop: 0.96, arch: 'round' },
         { z: 1.02, hw: 0.31, yBase: 0.45, yTop: 0.78, arch: 'round' },
       ],
       frameColor: AME_IRO,

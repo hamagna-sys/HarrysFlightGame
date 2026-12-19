@@ -784,25 +784,83 @@ export function buildCanopyShell(rings: [number, number, number][][], glassMat: 
   return new Mesh(geo, glassMat);
 }
 
+export interface WW2PilotOptions {
+  /** Collar / scarf colour (defaults to a cream silk scarf). */
+  collar?: number;
+  /** Make the collar a puffy life vest (e.g. the Luftwaffe yellow Schwimmweste). */
+  lifeVest?: boolean;
+  /** Flying helmet colour. */
+  helmet?: number;
+  /** Goggle lens colour. */
+  goggles?: number;
+}
+
 /**
  * Low-profile seated WW2 pilot (hidden in cockpit view) sized so the helmet sits naturally
- * inside closed fighter canopies without clipping through the upper glass.
+ * inside closed fighter canopies without clipping through the upper glass. The torso is a
+ * rounded chest with sloping shoulders and arms reaching down to the controls, so it reads
+ * as a person through the glass rather than a box.
  */
-export function buildWW2Pilot(eye: Vector3, jacket: number): Group {
+export function buildWW2Pilot(eye: Vector3, jacket: number, opts: WW2PilotOptions = {}): Group {
   const pilot = new Group();
   pilot.userData.hideInCockpit = true;
-  const leather = mat(0x3b2416, { roughness: 0.88 });
-  // Shoulders / torso tucked down inside cockpit coaming.
-  add(pilot, new Mesh(new BoxGeometry(0.36, 0.24, 0.24), mat(jacket)), eye.x, eye.y - 0.30, eye.z + 0.14);
-  // White/cream silk scarf collar accent.
-  add(pilot, new Mesh(new BoxGeometry(0.16, 0.04, 0.14), mat(0xe6dfd0, { roughness: 0.9 })), eye.x, eye.y - 0.17, eye.z + 0.10);
+  const jacketMat = mat(jacket, { roughness: 0.86 });
+  const leather = mat(opts.helmet ?? 0x3b2416, { roughness: 0.88 });
+  const x = eye.x, y = eye.y, z = eye.z;
+
+  // Rounded chest, wider than deep, tucked down inside the cockpit coaming.
+  const chest = new Mesh(new SphereGeometry(0.17, 12, 8), jacketMat);
+  chest.scale.set(1.0, 0.9, 0.62);
+  add(pilot, chest, x, y - 0.32, z + 0.15);
+  // Sloping shoulders and upper arms reaching forward and down towards stick and throttle.
+  for (const s of [-1, 1] as const) {
+    add(pilot, new Mesh(new SphereGeometry(0.068, 8, 6), jacketMat), x + s * 0.145, y - 0.245, z + 0.15);
+    pilot.add(bar(new Vector3(x + s * 0.16, y - 0.26, z + 0.15), new Vector3(x + s * 0.15, y - 0.44, z + 0.0), 0.05, jacketMat, 8));
+  }
+  // Neck.
+  const neck = new Mesh(new CylinderGeometry(0.042, 0.048, 0.09, 10), mat(0xc49a7c, { roughness: 0.8 }));
+  add(pilot, neck, x, y - 0.165, z + 0.11);
+  // Scarf, or a puffy life-vest collar.
+  const collar = new Mesh(
+    new SphereGeometry(opts.lifeVest ? 0.11 : 0.075, 10, 6),
+    mat(opts.collar ?? 0xe6dfd0, { roughness: 0.9 }),
+  );
+  collar.scale.set(opts.lifeVest ? 1.35 : 1.25, 0.42, opts.lifeVest ? 0.95 : 0.9);
+  add(pilot, collar, x, y - 0.2, z + 0.11);
   // Rounded leather flying helmet seated cleanly below canopy crest.
   const head = new Mesh(new SphereGeometry(0.088, 10, 8), leather);
   head.scale.set(0.92, 1.04, 1.02);
-  add(pilot, head, eye.x, eye.y - 0.09, eye.z + 0.10);
-  // Goggles across brow.
-  add(pilot, new Mesh(new BoxGeometry(0.13, 0.032, 0.035), mat(0x9fb7c0, { metalness: 0.6, roughness: 0.2 })), eye.x, eye.y - 0.075, eye.z + 0.015);
+  add(pilot, head, x, y - 0.09, z + 0.10);
+  // Goggles across the brow.
+  add(
+    pilot,
+    new Mesh(new BoxGeometry(0.13, 0.032, 0.035), mat(opts.goggles ?? 0x9fb7c0, { metalness: 0.6, roughness: 0.2 })),
+    x,
+    y - 0.075,
+    z + 0.015,
+  );
   return pilot;
+}
+
+/**
+ * Smooth Catmull-Rom curve through 2D points, with `perSegment` samples between each pair.
+ * Handy for turning a few profile points (e.g. a fin's leading edge) into a rounded outline.
+ */
+export function catmullRom2(points: [number, number][], perSegment = 4): [number, number][] {
+  const out: [number, number][] = [];
+  const n = points.length;
+  const pt = (i: number) => points[Math.max(0, Math.min(n - 1, i))];
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pt(i - 1), p1 = pt(i), p2 = pt(i + 1), p3 = pt(i + 2);
+    for (let k = 0; k < perSegment; k++) {
+      const t = k / perSegment, t2 = t * t, t3 = t2 * t;
+      const f = (a: number, b: number, c: number, d: number) =>
+        0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push([...points[n - 1]]);
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -1302,4 +1360,192 @@ export function addRadioMastAndWire(
 ): void {
   parent.add(bar(new Vector3(...base), new Vector3(...top), 0.014, mat(mastColor, { roughness: 0.6, metalness: 0.2 }), 5));
   parent.add(bar(new Vector3(...top), new Vector3(...finAnchor), 0.004, mat(wireColor, { roughness: 0.5, metalness: 0.5 }), 3));
+}
+
+// ---------------------------------------------------------------------------
+// Camouflage edge refinement
+// ---------------------------------------------------------------------------
+
+/** A camouflage pattern: scalar fields whose zero lines are the paint edges, and a colour rule. */
+export interface CamoPattern {
+  /** Fields of model-space position; each field's sign (>= 0 or < 0) splits the surface in two. */
+  fields: ((x: number, y: number, z: number) => number)[];
+  /** Colour (an exact sRGB hex, e.g. a livery key) for a region, given each field's sign there. */
+  colorOf: (positive: boolean[]) => number;
+  /** True when every field is linear in position, so cuts are exact without pre-splitting. */
+  linear?: boolean;
+}
+
+interface CamoVert {
+  p: Vector3;
+  n: Vector3;
+}
+
+/**
+ * Give baked per-face camouflage crisp, smooth paint edges without changing the shape.
+ *
+ * Coarse loft and wing faces each carry a single colour, so a pattern sampled once per face
+ * shows up as a blocky checkerboard. This takes every triangle whose colour is one of
+ * `camoKeys`, cuts it (in its own plane) exactly along each field's zero line, and colours
+ * each piece with `pattern.colorOf`. Straight-line fields (splinter schemes) come out exact;
+ * curved ones are followed closely because large triangles are first split to `maxEdge`.
+ * Triangles of any other colour (undersides, markings) are left alone.
+ *
+ * Fields get model-space coordinates: the geometry's local position plus `offset` (the
+ * mesh's position in the model, e.g. a control-surface hinge pivot).
+ */
+export function refineCamo(
+  geo: BufferGeometry,
+  camoKeys: number[],
+  pattern: CamoPattern,
+  opts: { offset?: Vector3; maxEdge?: number } = {},
+): BufferGeometry {
+  const src = geo.index ? geo.toNonIndexed() : geo;
+  const pos = src.getAttribute('position');
+  const col = src.getAttribute('color');
+  if (!col) return geo;
+  if (!src.getAttribute('normal')) src.computeVertexNormals();
+  const nrm = src.getAttribute('normal');
+  const off = opts.offset ?? new Vector3();
+  const maxEdge = pattern.linear ? Infinity : (opts.maxEdge ?? 0.5);
+  const keys = camoKeys.map((k) => new Color(k));
+  const c = new Color();
+  const isCamo = (i: number) => {
+    c.fromBufferAttribute(col, i);
+    return keys.some((k) => Math.abs(k.r - c.r) + Math.abs(k.g - c.g) + Math.abs(k.b - c.b) < 0.02);
+  };
+  const field = (f: number, v: Vector3) => pattern.fields[f](v.x + off.x, v.y + off.y, v.z + off.z);
+
+  const outPos: number[] = [];
+  const outCol: number[] = [];
+  const outNrm: number[] = [];
+  const emit = (v: CamoVert) => {
+    outPos.push(v.p.x, v.p.y, v.p.z);
+    outNrm.push(v.n.x, v.n.y, v.n.z);
+    outCol.push(c.r, c.g, c.b);
+  };
+  const lerpV = (a: CamoVert, b: CamoVert, t: number): CamoVert => ({
+    p: a.p.clone().lerp(b.p, t),
+    n: a.n.clone().lerp(b.n, t).normalize(),
+  });
+
+  /** Split a convex polygon by field `f`; returns its non-empty [positive, negative] parts. */
+  const split = (poly: CamoVert[], f: number): [CamoVert[], CamoVert[]] => {
+    const vals = poly.map((v) => field(f, v.p));
+    const pos: CamoVert[] = [];
+    const neg: CamoVert[] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const j = (i + 1) % poly.length;
+      const a = vals[i], b = vals[j];
+      (a >= 0 ? pos : neg).push(poly[i]);
+      if ((a >= 0) !== (b >= 0)) {
+        const cut = lerpV(poly[i], poly[j], a / (a - b));
+        pos.push(cut);
+        neg.push(cut);
+      }
+    }
+    return [pos.length >= 3 ? pos : [], neg.length >= 3 ? neg : []];
+  };
+
+  const piece = (tri: CamoVert[]) => {
+    let parts: { poly: CamoVert[]; signs: boolean[] }[] = [{ poly: tri, signs: [] }];
+    for (let f = 0; f < pattern.fields.length; f++) {
+      const next: typeof parts = [];
+      for (const part of parts) {
+        const [pp, nn] = split(part.poly, f);
+        if (pp.length) next.push({ poly: pp, signs: [...part.signs, true] });
+        if (nn.length) next.push({ poly: nn, signs: [...part.signs, false] });
+      }
+      parts = next;
+    }
+    for (const { poly, signs } of parts) {
+      c.setHex(pattern.colorOf(signs));
+      for (let k = 1; k < poly.length - 1; k++) {
+        emit(poly[0]);
+        emit(poly[k]);
+        emit(poly[k + 1]);
+      }
+    }
+  };
+
+  const vert = (i: number): CamoVert => ({
+    p: new Vector3().fromBufferAttribute(pos, i),
+    n: new Vector3().fromBufferAttribute(nrm, i),
+  });
+  for (let t = 0; t < pos.count; t += 3) {
+    const a = vert(t), b = vert(t + 1), d = vert(t + 2);
+    if (!isCamo(t)) {
+      for (const k of [0, 1, 2]) {
+        c.fromBufferAttribute(col, t + k);
+        emit(k === 0 ? a : k === 1 ? b : d);
+      }
+      continue;
+    }
+    // Probe the paint colour over the triangle; where it doesn't change, keep the triangle whole.
+    const probe = new Vector3();
+    const colorAt = (v: Vector3) => pattern.colorOf(pattern.fields.map((_, f) => field(f, v) >= 0));
+    let first = -1;
+    let uniform = true;
+    for (let i = 0; i <= 4 && uniform; i++) {
+      for (let j = 0; j <= 4 - i; j++) {
+        probe.set(0, 0, 0).addScaledVector(a.p, 1 - (i + j) / 4).addScaledVector(b.p, i / 4).addScaledVector(d.p, j / 4);
+        const hex = colorAt(probe);
+        if (first < 0) first = hex;
+        else if (hex !== first) {
+          uniform = false;
+          break;
+        }
+      }
+    }
+    if (uniform) {
+      c.setHex(first);
+      emit(a);
+      emit(b);
+      emit(d);
+      continue;
+    }
+    // Large triangles are first split evenly so curved paint edges can bend smoothly.
+    const longest = Math.max(a.p.distanceTo(b.p), b.p.distanceTo(d.p), d.p.distanceTo(a.p));
+    const n = Math.min(12, Math.max(1, Math.ceil(longest / maxEdge)));
+    const at = (i: number, j: number): CamoVert => {
+      const wa = 1 - (i + j) / n, wb = i / n, wd = j / n;
+      return {
+        p: new Vector3().addScaledVector(a.p, wa).addScaledVector(b.p, wb).addScaledVector(d.p, wd),
+        n: new Vector3().addScaledVector(a.n, wa).addScaledVector(b.n, wb).addScaledVector(d.n, wd).normalize(),
+      };
+    };
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n - i; j++) {
+        piece([at(i, j), at(i + 1, j), at(i, j + 1)]);
+        if (j < n - i - 1) piece([at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
+      }
+    }
+  }
+
+  const out = new BufferGeometry();
+  out.setAttribute('position', new Float32BufferAttribute(outPos, 3));
+  out.setAttribute('normal', new Float32BufferAttribute(outNrm, 3));
+  out.setAttribute('color', new Float32BufferAttribute(outCol, 3));
+  return out;
+}
+
+/**
+ * Luftwaffe-style splinter camouflage: straight cuts at a few fixed angles divide the surface
+ * into sharp-cornered polygons that alternate between two colours, mirrored about x = 0.
+ * Each line is [nx, nz, d]: points with |x|*nx + z*nz > d lie on its far side.
+ */
+export function splinterCamo(
+  colorA: number,
+  colorB: number,
+  lines: [nx: number, nz: number, d: number][],
+): CamoPattern {
+  return {
+    // The first field splits at x = 0 so each line is a straight cut on either side.
+    fields: [
+      (x) => x,
+      ...lines.map(([nx, nz, d]) => (x: number, _y: number, z: number) => Math.abs(x) * nx + z * nz - d),
+    ],
+    colorOf: (sg) => (sg.slice(1).filter(Boolean).length % 2 ? colorB : colorA),
+    linear: true,
+  };
 }
