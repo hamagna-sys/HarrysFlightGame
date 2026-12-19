@@ -41,6 +41,12 @@ export interface Matchup {
   verticalPower: boolean;
   /** Turns worse but has speed or climb to use instead: fight with energy, not by turning. */
   energyFighter: boolean;
+  /** Enough level speed in hand to run away from the other plane. */
+  outruns: boolean;
+  /** Enough dive speed in hand to dive away from it, given the height. */
+  outdives: boolean;
+  /** Metres of separation needed to turn round and face the other plane before it arrives. */
+  turnRoom: number;
 }
 
 /** How the two planes compare at an altitude: engines fade differently with height, so it can change. */
@@ -51,11 +57,14 @@ export function matchup(own: AircraftSpec, their: AircraftSpec, altitude = 0): M
   const climbsBetter = a.climbRate > b.climbRate * 1.08;
   const faster = a.topSpeed > b.topSpeed * 1.02;
   const divesBetter = a.vne > b.vne * 1.02 && a.topSpeed > b.topSpeed * 0.97;
-  return { turnsWell, climbsBetter, climbRatio: a.climbRate / Math.max(b.climbRate, 0.1), faster, verticalPower: a.climbRate > 0.37 * a.stallSpeed, divesBetter, energyFighter: !turnsWell && (climbsBetter || faster || divesBetter) };
+  const outruns = a.topSpeed > b.topSpeed * 1.04;
+  const outdives = a.vne > b.vne * 1.03 && a.topSpeed > b.topSpeed * 0.97;
+  const turnRoom = (Math.PI / Math.max(a.turnRate, 0.05)) * b.topSpeed * 1.3;
+  return { outruns, outdives, turnRoom, turnsWell, climbsBetter, climbRatio: a.climbRate / Math.max(b.climbRate, 0.1), faster, verticalPower: a.climbRate > 0.37 * a.stallSpeed, divesBetter, energyFighter: !turnsWell && (climbsBetter || faster || divesBetter) };
 }
 
 /** An energy fighter's fight: climb into the merge ('gain'), then fight with its speed ('engage'). */
-type EnergyPhase = 'gain' | 'engage';
+type EnergyPhase = 'gain' | 'engage' | 'extend';
 /** How to get a fighter off its tail. */
 type Escape = 'break' | 'dive' | 'climb';
 
@@ -77,8 +86,10 @@ type Escape = 'break' | 'dive' | 'climb';
  *     If it has the power (the WW2 fighters), it fights in the vertical, pulling up through its
  *     turns instead of turning flat with the better turner.
  *
- *   (Extending away after a pass to come back for another was tried, and lost more fights:
- *   these planes are too close in speed to get out of gun range before the turner is round.)
+ *     And it never turns to face a better turner that is already behind it: that is a race the
+ *     turner wins. If it can outrun or out-dive the target it breaks away instead, straight and
+ *     slightly downhill at full power, until it has the room to turn round and come back
+ *     head-on (`breakAway`). Without the speed for that, it has to turn and fight.
  *
  * `skill` (0..1) sets how quickly it reacts, how steady its aim is and how keen it is to shoot.
  */
@@ -195,6 +206,8 @@ export class EnemyPilot {
       _want.normalize();
     } else if (m!.energyFighter && this.energyPhase === 'gain' && this.gainHeight(target!, m!)) {
       wep = true;
+    } else if (m!.energyFighter && this.breakAway(target!, m!, ground)) {
+      wep = true;
     } else {
       const t = target!;
       const mv = this.self.guns?.spec.muzzleVelocity ?? 750;
@@ -261,6 +274,37 @@ export class EnemyPilot {
     }
     _flat.set(_toTarget.x, 0, _toTarget.z).normalize();
     const pitch = m.climbsBetter ? this.climbPitch() : 0.02;
+    _want.copy(_flat).multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
+    return true;
+  }
+
+  /**
+   * Out-turned, with the target behind: turning to face it is a race the better turner wins.
+   * Run straight instead, in a shallow dive at full power, until there is room to turn round
+   * and come back at it head-on. Sets `_want` and returns true while running.
+   */
+  private breakAway(t: Combatant, m: Matchup, ground: GroundProvider | null): boolean {
+    const fm = this.self.fm;
+    _toTarget.copy(t.fm.position).sub(fm.position);
+    const dist = _toTarget.length();
+    if (this.energyPhase !== 'extend') {
+      // Only from outside the worst of its gun range, close enough that turning in would be a
+      // losing race, and with the speed (or the dive, given height) to actually get away.
+      const behind = _fwd.angleTo(_toTarget) > 1.7;
+      const height = fm.position.y - (ground ? ground.heightAt(fm.position.x, fm.position.z) : 0);
+      if (!(behind && dist > 300 && dist < m.turnRoom * 0.5 && (m.outruns || (m.outdives && height > 700)))) return false;
+      this.energyPhase = 'extend';
+      this.phaseTime = 0;
+    } else if (dist > m.turnRoom || this.phaseTime > 30) {
+      this.energyPhase = 'engage';
+      return false;
+    }
+    _away.copy(_toTarget).negate().setY(0);
+    if (_away.lengthSq() < 1) _away.set(_fwd.x, 0, _fwd.z);
+    _away.normalize();
+    _flat.set(_fwd.x, 0, _fwd.z).normalize().multiplyScalar(0.6).addScaledVector(_away, 0.4).normalize();
+    const agl = fm.position.y - (ground ? ground.heightAt(fm.position.x, fm.position.z) : 0);
+    const pitch = agl > 400 ? -0.25 : 0.02;
     _want.copy(_flat).multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
     return true;
   }

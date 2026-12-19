@@ -12,26 +12,12 @@
       ],
       "note": "Known and historical: the Nieuport 17 outclassed the 1915 Eindecker. The Eindecker is the weak plane of its tier."
     },
-    "a6m2-zero v p40-warhawk": {
-      "band": [
-        70,
-        92
-      ],
-      "note": "Known: the P-40 loses to everything in its tier in AI hands. Its speed, climb and turn match the real aircraft; the AI cannot fly the dive-and-zoom tactics that made it work."
-    },
     "spitfire-mk1a v p40-warhawk": {
       "band": [
-        72,
-        98
+        45,
+        90
       ],
-      "note": "Known: see the Zero v P-40 note."
-    },
-    "bf109-e v p40-warhawk": {
-      "band": [
-        70,
-        92
-      ],
-      "note": "Known: see the Zero v P-40 note."
+      "note": "Known: the Spitfire out-turns and out-climbs the P-40 and is nearly as fast, so the P-40 has little to break away with, least of all from a low start."
     }
   }
 }

@@ -48,6 +48,13 @@
   (Spitfire 18 s, Bf 109 E 20 s, P-40E 19.5 s; the Zero's 15.5 s is an estimate). Before, the Zero,
   Spitfire and 109 turned 15-25% too fast. The P-40 still loses in AI hands: its figures are right,
   the AI just cannot fly it the way it was flown.
+- AI breakaway: a fighter that is out-turned no longer turns to face an enemy already behind it (a
+  race the turner wins). If it can outrun or out-dive the enemy it runs straight and slightly
+  downhill at full power until it has room to turn round, then comes back head-on. This is what the
+  P-40 was missing: it had been shot down in half its duels and won 6-8%; it is now shot down in
+  13-25% and inside the balance target against the Zero and the Bf 109. The 109 gains at height too.
+  The balance tool flies every pool from a low and a high start. Open: the Junkers D.I dominates the
+  Fokker D.VII from a high start.
 - Balance tool (`npm run balance`, see balance/README.md): AI-vs-AI duels inside every era and tier,
   compared with a saved baseline and per-pair targets, so a change to a plane or to the AI shows its
   effect on every matchup.

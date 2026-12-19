@@ -243,6 +243,35 @@ describe('enemy tactics', () => {
     expect(vertical).toBeGreaterThan(flat + 20);
   });
 
+  it('breaks away from a better turner behind it instead of turning to face it', () => {
+    // The other plane is 600 m behind and off to one side, flying the same way.
+    const after = (spec: AircraftSpec, vs: AircraftSpec, seconds: number) => {
+      const me = fighter(spec, 'enemy', new Vector3(0, 3000, 0), 0);
+      const them = fighter(vs, 'player', new Vector3(250, 3000, 550), 0);
+      const pilot = new EnemyPilot(me, 0.6, rng(5));
+      pilot.energyPhase = 'engage';
+      for (let t = 0; t < seconds; t += DT) {
+        pilot.update(DT, them, FLAT);
+        me.fm.step(DT, me.aircraft.controls);
+        them.fm.step(DT, them.aircraft.controls);
+      }
+      return { pilot, turned: Math.abs(me.fm.heading()), sank: 3000 - me.fm.position.y };
+    };
+    // A P-40 can outrun a Zero: it runs straight and slightly downhill.
+    const p40 = after(p40Warhawk, a6m2Zero, 6);
+    expect(p40.pilot.energyPhase).toBe('extend');
+    expect(p40.turned).toBeLessThan(0.6);
+    expect(p40.sank).toBeGreaterThan(40);
+    // A Zero turns better, so it turns round to fight.
+    const zero = after(a6m2Zero, p40Warhawk, 6);
+    expect(zero.pilot.energyPhase).not.toBe('extend');
+    expect(zero.turned).toBeGreaterThan(1.2);
+    // The matchup says who can: the P-40 outruns the Zero, never the other way round.
+    expect(matchup(p40Warhawk, a6m2Zero).outruns).toBe(true);
+    expect(matchup(a6m2Zero, p40Warhawk).outruns).toBe(false);
+    expect(matchup(p40Warhawk, a6m2Zero).turnRoom).toBeGreaterThan(1200);
+  });
+
   it('dives away from a fighter it out-dives, and breaks from one it does not', () => {
     const escapeFrom = (spec: AircraftSpec, vs: AircraftSpec) => {
       const me = fighter(spec, 'enemy', new Vector3(0, 2000, 0), 0);
