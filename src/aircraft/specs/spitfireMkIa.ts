@@ -11,7 +11,7 @@ export const spitfireMkIa: AircraftSpec = {
   id: 'spitfire-mk1a',
   name: 'Spitfire Mk Ia',
   shortName: 'Spitfire Mk Ia',
-  description: 'British elliptic-wing fighter with a 1,100 hp Merlin III. Graceful turning, strong speed on 100-octane boost, and eight .303 wing Brownings.',
+  description: 'British elliptic-wing fighter with a Rolls-Royce Merlin III. Graceful turning, strong speed on 100-octane boost, and eight .303 wing Brownings.',
   year: 1939,
   era: 'WW2',
   tier: 2,

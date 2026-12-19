@@ -10,7 +10,7 @@ export const p40Warhawk: AircraftSpec = {
   id: 'p40-warhawk',
   name: 'P-40E Warhawk',
   shortName: 'P-40 Warhawk',
-  description: 'Rugged American fighter with a 1,153 hp Allison V-1710. Heavy climber, but unbeatable in a high-speed dive with snappy roll and six .50 cals.',
+  description: 'Rugged American fighter with an Allison V-1710. Heavy climber, but unbeatable in a high-speed dive with snappy roll and six .50 cals.',
   year: 1941,
   era: 'WW2',
   tier: 2,

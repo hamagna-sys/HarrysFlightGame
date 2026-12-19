@@ -80,6 +80,57 @@ describe('the performance estimate matches the flight model', () => {
   }
 });
 
+/** Radians per second in a level full-throttle turn, measured once it has settled. */
+function flownTurn(spec: AircraftSpec, side: number, lead: number): { rate: number; drift: number } {
+  const fm = new FlightModel(spec);
+  fm.reset(new Vector3(0, 1000, 0), 0, estimatePerformance(spec, 1000).stallSpeed * 1.6, 1);
+  const ins = new Instructor();
+  const c = createInputs();
+  let turned = 0;
+  let last = fm.heading();
+  let y0 = 0;
+  for (let i = 0; i < 45 / DT; i++) {
+    c.throttle = 1;
+    const h = fm.heading() + side * lead;
+    ins.update(fm, new Vector3(Math.sin(h), (1000 - fm.position.y) * 0.004, -Math.cos(h)).normalize(), c, DT);
+    fm.step(DT, c);
+    let d = fm.heading() - last;
+    if (d > Math.PI) d -= 2 * Math.PI;
+    if (d < -Math.PI) d += 2 * Math.PI;
+    last = fm.heading();
+    if (i * DT >= 25) {
+      if (!y0) y0 = fm.position.y;
+      turned += Math.abs(d);
+    }
+  }
+  return { rate: turned / 20, drift: fm.position.y - y0 };
+}
+
+describe('the sustained turn estimate', () => {
+  for (const spec of AIRCRAFT.filter((s) => s.planeType === 'Fighter')) {
+    it(`${spec.name}: matches a flown level turn`, () => {
+      let best = 0;
+      for (const lead of [0.5, 0.8, 1.2]) {
+        for (const side of [1, -1]) {
+          const t = flownTurn(spec, side, lead);
+          if (Math.abs(t.drift) < 60) best = Math.max(best, t.rate);
+        }
+      }
+      // The flown turn sinks a few metres, which buys it a little extra rate.
+      const est = estimatePerformance(spec, 1000).turnRate;
+      expect(best / est, `flown ${best.toFixed(3)} rad/s, estimate ${est.toFixed(3)}`).toBeGreaterThan(0.88);
+      expect(best / est, `flown ${best.toFixed(3)} rad/s, estimate ${est.toFixed(3)}`).toBeLessThan(1.2);
+    });
+  }
+  it('ranks the turners as the planes fly: Zero, Spitfire, 109, P-40; the Dr.I inside the SPAD', () => {
+    const turn = (id: string) => estimatePerformance(AIRCRAFT.find((s) => s.id === id)!).turnRate;
+    expect(turn('a6m2-zero')).toBeGreaterThan(turn('spitfire-mk1a'));
+    expect(turn('spitfire-mk1a')).toBeGreaterThan(turn('bf109-e'));
+    expect(turn('bf109-e')).toBeGreaterThan(turn('p40-warhawk'));
+    expect(turn('fokker-dr1')).toBeGreaterThan(turn('spad-xiii') * 1.2);
+  });
+});
+
 describe('engine power with altitude', () => {
   it('an unsupercharged engine fades from the ground up; a supercharged one holds to its critical altitude', () => {
     expect(powerLapse(sopwithCamel, 0)).toBe(1);

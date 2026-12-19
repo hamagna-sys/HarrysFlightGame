@@ -10,7 +10,7 @@ export const bf109E: AircraftSpec = {
   id: 'bf109-e',
   name: 'Bf 109 E',
   shortName: 'Bf 109 E',
-  description: 'German energy fighter with a 1,126 hp fuel-injected DB 601A. Fastest climber of the Battle of Britain, armed with twin 20 mm wing cannons.',
+  description: 'German energy fighter with a fuel-injected DB 601A. Fastest climber of the Battle of Britain, armed with twin 20 mm wing cannons.',
   year: 1939,
   era: 'WW2',
   tier: 2,

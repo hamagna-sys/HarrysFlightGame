@@ -40,6 +40,9 @@
   rates, which were 20-70% too high, now match the timed climbs. The D.VII is the BMW-engined D.VII F.
   The AI sizes up a matchup at the height the fight is at. The Gotha has no historical block: the
   model cannot reproduce its ceiling.
+- Hangar stats are all real figures now: the invented Agility score is replaced by Turn (seconds for a
+  full sustained circle, from the same thrust and drag the game flies, checked against a flown turn)
+  and Roll (degrees per second).
 - Balance tool (`npm run balance`, see balance/README.md): AI-vs-AI duels inside every era and tier,
   compared with a saved baseline and per-pair targets, so a change to a plane or to the AI shows its
   effect on every matchup.

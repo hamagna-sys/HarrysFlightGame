@@ -347,7 +347,10 @@ interface PlaneMetrics {
   /** Altitude in metres where topKmh is reached (0 = sea level). */
   topAltitude: number;
   climbMs: number;
-  agility: number; // 0..100
+  /** Seconds for a full sustained circle at sea level, holding speed and height. */
+  turnSeconds: number;
+  /** Full-stick roll rate in degrees per second. */
+  rollDeg: number;
   diveKmh: number;
 }
 
@@ -366,25 +369,12 @@ function computeMetrics(spec: AircraftSpec): PlaneMetrics {
   const topKmh = Number.isFinite(top) ? top * 3.6 : NaN;
   const climbMs = perf.climbRate;
 
-  // Era-aware agility score combining low wing loading, pitch/roll rates, low turn drag, and low-speed authority.
-  const era = eraOf(spec);
-  const eraIdx = ERA_ORDER.indexOf(era);
-  const [wlScale, refBase] = eraIdx <= 0 ? [30, 38] : eraIdx === 1 ? [55, 60] : [95, 84];
-  const rawAgility =
-    spec.mass > 0
-      ? (spec.wingArea / spec.mass) *
-        wlScale *
-        ((spec.maxPitchRate + spec.maxRollRate * 0.35) / 1.85) *
-        Math.sqrt(0.095 / Math.max(0.04, spec.inducedDragK)) *
-        (refBase / Math.max(25, spec.controlRefSpeed))
-      : 0.5;
-  // Widen WW2 upper bound so Zero (≈1.88) clearly beats Spitfire (≈1.48) instead of both capping at 100.
-  const [agMin, agMax] = eraIdx >= 2 ? [0.42, 1.98] : [0.38, 1.52];
-  const agility = clampPct(rawAgility, agMin, agMax);
+  const turnSeconds = perf.turnRate > 0 ? (2 * Math.PI) / perf.turnRate : NaN;
+  const rollDeg = (spec.maxRollRate * 180) / Math.PI;
 
   const diveKmh = spec.overspeed && Number.isFinite(spec.overspeed.vne) ? spec.overspeed.vne * 3.6 : NaN;
 
-  return { hp, engineKind, mass: spec.mass, stallKmh, topKmh, topAltitude, climbMs, agility, diveKmh };
+  return { hp, engineKind, mass: spec.mass, stallKmh, topKmh, topAltitude, climbMs, turnSeconds, rollDeg, diveKmh };
 }
 
 /** How well the airframe takes hits (spec.toughness: damage taken is divided by it). */
@@ -393,14 +383,6 @@ function toughnessWord(t: number): string {
   if (t >= 1.1) return 'Sturdy';
   if (t > 0.95) return 'Standard';
   return 'Fragile';
-}
-
-function agilityWord(pct: number): string {
-  if (pct >= 84) return 'Razor-sharp';
-  if (pct >= 68) return 'Nimble';
-  if (pct >= 52) return 'Balanced';
-  if (pct >= 36) return 'Steady';
-  return 'Wide turner';
 }
 
 function loadoutSummary(spec: AircraftSpec): string {
@@ -486,6 +468,8 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
   );
   const topRange: [number, number] = maxEraIdx <= 0 ? [125, 232] : maxEraIdx === 1 ? [200, 460] : [300, 660];
   const climbRange: [number, number] = maxEraIdx <= 0 ? [2.5, 8.5] : maxEraIdx === 1 ? [6.0, 15.0] : [8.0, 18.0];
+  const turnRange: [number, number] = maxEraIdx <= 0 ? [9, 20] : maxEraIdx === 1 ? [10, 24] : [12, 26];
+  const rollRange: [number, number] = [40, 170];
   const diveRange: [number, number] = maxEraIdx <= 0 ? [200, 350] : maxEraIdx === 1 ? [350, 620] : [450, 820];
 
   const bars = document.createElement('div');
@@ -493,9 +477,9 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
   const rows: { label: string; pct: number; value: string; enemyPct?: number }[] = [];
   if (Number.isFinite(m.topKmh)) {
     rows.push({
-      label: 'Top speed',
+      label: m.topAltitude > 0 ? `Top at ${(m.topAltitude / 1000).toFixed(1)} km` : 'Top speed',
       pct: clampPct(m.topKmh, topRange[0], topRange[1]),
-      value: `${Math.round(m.topKmh)} km/h` + (m.topAltitude > 0 ? ` at ${(Math.round(m.topAltitude / 100) * 100).toLocaleString('en-US')} m` : ''),
+      value: `${Math.round(m.topKmh)} km/h`,
       enemyPct: em && Number.isFinite(em.topKmh) ? clampPct(em.topKmh, topRange[0], topRange[1]) : undefined,
     });
   }
@@ -507,11 +491,21 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
       enemyPct: em && Number.isFinite(em.climbMs) ? clampPct(em.climbMs, climbRange[0], climbRange[1]) : undefined,
     });
   }
+  // A quicker circle is better, so the bar runs the other way.
+  const turnPct = (t: number) => clampPct(-t, -turnRange[1], -turnRange[0]);
+  if (Number.isFinite(m.turnSeconds)) {
+    rows.push({
+      label: 'Full circle',
+      pct: turnPct(m.turnSeconds),
+      value: `${m.turnSeconds.toFixed(1)} s`,
+      enemyPct: em && Number.isFinite(em.turnSeconds) ? turnPct(em.turnSeconds) : undefined,
+    });
+  }
   rows.push({
-    label: 'Agility',
-    pct: m.agility,
-    value: agilityWord(m.agility),
-    enemyPct: em ? em.agility : undefined,
+    label: 'Roll',
+    pct: clampPct(m.rollDeg, rollRange[0], rollRange[1]),
+    value: `${Math.round(m.rollDeg)}°/s`,
+    enemyPct: em ? clampPct(em.rollDeg, rollRange[0], rollRange[1]) : undefined,
   });
   if (Number.isFinite(m.diveKmh)) {
     rows.push({

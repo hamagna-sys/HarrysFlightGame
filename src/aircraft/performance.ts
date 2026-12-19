@@ -9,6 +9,8 @@ export interface PerformanceEstimate {
   topSpeed: number;
   /** Best steady climb rate. */
   climbRate: number;
+  /** Best sustained level turn at full throttle, in radians per second: holds speed and height. */
+  turnRate: number;
   /** Never-exceed speed; Infinity when the airframe has no dive limit. */
   vne: number;
   /** kg/m²: the lower, the tighter it turns. */
@@ -30,7 +32,7 @@ export function estimatePerformance(spec: AircraftSpec, altitude = 0): Performan
   const stallSpeed = qS * clMax > 0 ? Math.sqrt(weight / (qS * clMax)) : NaN;
   const vne = spec.overspeed && Number.isFinite(spec.overspeed.vne) ? spec.overspeed.vne : Infinity;
   const wingLoading = spec.wingArea > 0 ? spec.mass / spec.wingArea : Infinity;
-  if (!Number.isFinite(stallSpeed) || !(spec.cd0 > 0)) return { stallSpeed, topSpeed: NaN, climbRate: NaN, vne, wingLoading };
+  if (!Number.isFinite(stallSpeed) || !(spec.cd0 > 0)) return { stallSpeed, topSpeed: NaN, climbRate: NaN, turnRate: NaN, vne, wingLoading };
 
   /** Thrust power minus drag power in level flight, per newton of weight: the climb rate at v. */
   const excess = (v: number): number => {
@@ -38,14 +40,30 @@ export function estimatePerformance(spec: AircraftSpec, altitude = 0): Performan
     return ((thrustAvailable(spec, v, altitude) - drag) * v) / weight;
   };
 
+  /**
+   * Steady turn rate at v: the load factor is capped by the wing (stall), by the thrust left
+   * to pay for the extra drag, and by the airframe; the elevator caps the rate itself.
+   */
+  const turn = (v: number): number => {
+    const q = qS * v * v;
+    const spare = thrustAvailable(spec, v, altitude) / q - spec.cd0;
+    if (spare <= 0) return 0;
+    const n = Math.min((q * clMax) / weight, (q * Math.sqrt(spare / spec.inducedDragK)) / weight, spec.maxG);
+    if (n <= 1) return 0;
+    const authority = Math.min(1, Math.max(0.15, v / spec.controlRefSpeed)) * (1 - Math.min(0.65, Math.max(0, (v - spec.controlLockSpeed) / 80)));
+    return Math.min((G * Math.sqrt(n * n - 1)) / v, spec.maxPitchRate * authority);
+  };
+
   // Top speed: the fastest speed with no thrust to spare. Excess falls steadily past the best
   // climb speed, so walk up to find where it goes negative, then bisect.
   let lo = stallSpeed;
   let hi = stallSpeed;
   let climbRate = 0;
+  let turnRate = 0;
   for (let v = stallSpeed * 1.1; v < 400; v *= 1.04) {
     const e = excess(v);
     if (e > climbRate) climbRate = e;
+    turnRate = Math.max(turnRate, turn(v));
     if (e > 0) lo = v;
     else if (lo > stallSpeed) {
       hi = v;
@@ -57,7 +75,7 @@ export function estimatePerformance(spec: AircraftSpec, altitude = 0): Performan
     if (excess(mid) > 0) lo = mid;
     else hi = mid;
   }
-  return { stallSpeed, topSpeed: lo, climbRate, vne, wingLoading };
+  return { stallSpeed, topSpeed: lo, climbRate, turnRate, vne, wingLoading };
 }
 
 /** Seconds to climb from sea level to an altitude at the best climb rate; Infinity above the ceiling. */
