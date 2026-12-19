@@ -23,8 +23,9 @@ export const spitfireMkIa: AircraftSpec = {
   historical: {
     topSpeed: [{ altitude: 0, kmh: 460 }, { altitude: 5_760, kmh: 570 }],
     climb: { altitude: 6_096, seconds: 462 },
+    turnSeconds: 18,
     source:
-      'A&AEE trials of N.3171 with a constant-speed propeller at +6¼ lb boost: 283 mph at sea level, 354 mph at 18,900 ft. 20,000 ft in about 7.7 minutes.',
+      'A&AEE trials of N.3171 with a constant-speed propeller at +6¼ lb boost: 283 mph at sea level, 354 mph at 18,900 ft. 20,000 ft in about 7.7 minutes. Circle of 18 to 18.5 s (R&M 2381, 1940).',
   },
   mass: 2624,
   wingArea: 22.48,
@@ -33,6 +34,7 @@ export const spitfireMkIa: AircraftSpec = {
   stallAlpha: 0.295,
   cd0: 0.0146,
   inducedDragK: 0.056,
+  highLiftDrag: 0.12, // fitted to the sustained turn time
   sideForceCoef: 1.15,
   idleDrag: 0.018,
 

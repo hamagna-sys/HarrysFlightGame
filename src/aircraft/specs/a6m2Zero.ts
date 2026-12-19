@@ -24,8 +24,9 @@ export const a6m2Zero: AircraftSpec = {
   historical: {
     topSpeed: [{ altitude: 0, kmh: 435 }, { altitude: 4_550, kmh: 533 }],
     climb: { altitude: 6_000, seconds: 447 },
+    turnSeconds: 15.5,
     source:
-      '270 mph at sea level in US tests of a captured A6M2; 533 km/h at 4,550 m and 6,000 m in 7 min 27 s are the Japanese figures.',
+      '270 mph at sea level in US tests of a captured A6M2; 533 km/h at 4,550 m and 6,000 m in 7 min 27 s are the Japanese figures. No measured turn time was found: the 15.5 s circle is an estimate, placed ahead of the Spitfire.',
   },
   mass: 2410,
   wingArea: 22.44,
@@ -34,6 +35,7 @@ export const a6m2Zero: AircraftSpec = {
   stallAlpha: 0.29,
   cd0: 0.0169,
   inducedDragK: 0.052,
+  highLiftDrag: 0.09, // fitted to the sustained turn time
   sideForceCoef: 1.15,
   idleDrag: 0.018,
 

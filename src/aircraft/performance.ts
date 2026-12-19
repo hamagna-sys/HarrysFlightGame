@@ -1,4 +1,4 @@
-import { airDensity, thrustAvailable } from './powerplant';
+import { airDensity, dragPolar, thrustAvailable } from './powerplant';
 import type { AircraftSpec } from './types';
 
 /** Performance worked out straight from a spec (no flying needed). Speeds are true airspeeds in m/s. */
@@ -36,8 +36,8 @@ export function estimatePerformance(spec: AircraftSpec, altitude = 0): Performan
 
   /** Thrust power minus drag power in level flight, per newton of weight: the climb rate at v. */
   const excess = (v: number): number => {
-    const drag = qS * spec.cd0 * v * v + (spec.inducedDragK * weight * weight) / (qS * v * v);
-    return ((thrustAvailable(spec, v, altitude) - drag) * v) / weight;
+    const q = qS * v * v;
+    return ((thrustAvailable(spec, v, altitude) - q * dragPolar(spec, weight / q)) * v) / weight;
   };
 
   /**
@@ -46,9 +46,20 @@ export function estimatePerformance(spec: AircraftSpec, altitude = 0): Performan
    */
   const turn = (v: number): number => {
     const q = qS * v * v;
-    const spare = thrustAvailable(spec, v, altitude) / q - spec.cd0;
-    if (spare <= 0) return 0;
-    const n = Math.min((q * clMax) / weight, (q * Math.sqrt(spare / spec.inducedDragK)) / weight, spec.maxG);
+    const thrust = thrustAvailable(spec, v, altitude) / q;
+    if (thrust <= dragPolar(spec, weight / q)) return 0;
+    // The most lift the thrust can pay for, up to the stall (drag only rises with lift).
+    let cl = clMax;
+    if (dragPolar(spec, clMax) > thrust) {
+      let lo = weight / q;
+      for (let i = 0; i < 14; i++) {
+        const mid = (lo + cl) / 2;
+        if (dragPolar(spec, mid) > thrust) cl = mid;
+        else lo = mid;
+      }
+      cl = lo;
+    }
+    const n = Math.min((q * cl) / weight, spec.maxG);
     if (n <= 1) return 0;
     const authority = Math.min(1, Math.max(0.15, v / spec.controlRefSpeed)) * (1 - Math.min(0.65, Math.max(0, (v - spec.controlLockSpeed) / 80)));
     return Math.min((G * Math.sqrt(n * n - 1)) / v, spec.maxPitchRate * authority);

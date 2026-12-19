@@ -22,8 +22,9 @@ export const bf109E: AircraftSpec = {
   historical: {
     topSpeed: [{ altitude: 0, kmh: 467 }, { altitude: 4_800, kmh: 560 }],
     climb: { altitude: 6_000, seconds: 400 },
+    turnSeconds: 20,
     source:
-      'E-3: 290 mph at sea level in a US test of a captured aircraft at 1.3 ata; 555 to 570 km/h at 4,500 to 5,000 m. 6,000 m in 6.3 to 7.1 minutes by source.',
+      'E-3: 290 mph at sea level in a US test of a captured aircraft at 1.3 ata; 555 to 570 km/h at 4,500 to 5,000 m. 6,000 m in 6.3 to 7.1 minutes by source. Circle of 18.9 s at sea level in German tests, 23 to 26 s by British estimates; 20 s is used.',
   },
   mass: 2505,
   wingArea: 16.17,
@@ -32,6 +33,7 @@ export const bf109E: AircraftSpec = {
   stallAlpha: 0.34, // automatic leading-edge slats let the wing fly to a higher angle
   cd0: 0.0221,
   inducedDragK: 0.066,
+  highLiftDrag: 0.14, // fitted to the sustained turn time
   sideForceCoef: 1.15,
   idleDrag: 0.019,
 

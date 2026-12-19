@@ -43,6 +43,11 @@
 - Hangar stats are all real figures now: the invented Agility score is replaced by Turn (seconds for a
   full sustained circle, from the same thrust and drag the game flies, checked against a flown turn)
   and Roll (degrees per second).
+- WW2 turn times fitted to history: a new near-stall drag term (`highLiftDrag`) makes a wing pulled
+  close to its limit cost more, and each WW2 fighter's sustained circle now matches a real figure
+  (Spitfire 18 s, Bf 109 E 20 s, P-40E 19.5 s; the Zero's 15.5 s is an estimate). Before, the Zero,
+  Spitfire and 109 turned 15-25% too fast. The P-40 still loses in AI hands: its figures are right,
+  the AI just cannot fly it the way it was flown.
 - Balance tool (`npm run balance`, see balance/README.md): AI-vs-AI duels inside every era and tier,
   compared with a saved baseline and per-pair targets, so a change to a plane or to the AI shows its
   effect on every matchup.

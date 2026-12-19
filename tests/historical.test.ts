@@ -48,6 +48,13 @@ describe('specs reproduce the real aircraft', () => {
       expect(got / h.climb.seconds, `${got.toFixed(0)} s to ${h.climb.altitude} m, real ${h.climb.seconds}`).toBeGreaterThan(0.92);
       expect(got / h.climb.seconds, `${got.toFixed(0)} s to ${h.climb.altitude} m, real ${h.climb.seconds}`).toBeLessThan(1.08);
     });
+    if (h.turnSeconds) {
+      it(`${spec.name}: sustained circle within 8%`, () => {
+        const got = (2 * Math.PI) / estimatePerformance(spec).turnRate;
+        expect(got / h.turnSeconds!, `${got.toFixed(1)} s, real ${h.turnSeconds}`).toBeGreaterThan(0.92);
+        expect(got / h.turnSeconds!, `${got.toFixed(1)} s, real ${h.turnSeconds}`).toBeLessThan(1.08);
+      });
+    }
   }
 });
 

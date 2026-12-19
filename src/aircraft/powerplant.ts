@@ -30,3 +30,15 @@ export function thrustAvailable(spec: AircraftSpec, speed: number, altitude: num
   const grip = spec.staticThrust * Math.cbrt(boost * boost * lapse * lapse * (airDensity(altitude) / SEA_LEVEL_DENSITY));
   return Math.min(grip, (power * spec.propEfficiency) / Math.max(speed, 1));
 }
+
+/**
+ * Drag coefficient of the clean airframe at a lift coefficient: profile drag, induced drag, and
+ * the extra drag of a wing worked close to its stall (spec.highLiftDrag), which grows with the
+ * fourth power of lift so it costs nothing in a climb and a lot in a hard turn.
+ */
+export function dragPolar(spec: AircraftSpec, cl: number): number {
+  const cl2 = cl * cl;
+  const clMax = spec.clAlpha * spec.stallAlpha;
+  const near = clMax > 0 ? cl2 / (clMax * clMax) : 0;
+  return spec.cd0 + spec.inducedDragK * cl2 + (spec.highLiftDrag ?? 0) * near * near;
+}

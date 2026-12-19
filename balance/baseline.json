@@ -208,71 +208,71 @@
    "planes": {
     "a6m2-zero": {
      "duels": 720,
-     "wins": 299,
-     "shot": 135,
-     "accident": 5
+     "wins": 336,
+     "shot": 131,
+     "accident": 9
     },
     "spitfire-mk1a": {
      "duels": 720,
-     "wins": 297,
-     "shot": 114,
-     "accident": 6
+     "wins": 316,
+     "shot": 141,
+     "accident": 8
     },
     "bf109-e": {
      "duels": 720,
-     "wins": 220,
-     "shot": 180,
-     "accident": 14
+     "wins": 178,
+     "shot": 172,
+     "accident": 13
     },
     "p40-warhawk": {
      "duels": 720,
-     "wins": 62,
-     "shot": 364,
-     "accident": 60
+     "wins": 58,
+     "shot": 367,
+     "accident": 47
     }
    },
    "pairs": [
     {
      "a": "a6m2-zero",
      "b": "spitfire-mk1a",
-     "aWins": 61,
-     "bWins": 68,
-     "draws": 111
+     "aWins": 90,
+     "bWins": 67,
+     "draws": 83
     },
     {
      "a": "a6m2-zero",
      "b": "bf109-e",
-     "aWins": 99,
-     "bWins": 45,
-     "draws": 96
+     "aWins": 87,
+     "bWins": 49,
+     "draws": 104
     },
     {
      "a": "a6m2-zero",
      "b": "p40-warhawk",
-     "aWins": 139,
-     "bWins": 27,
-     "draws": 74
+     "aWins": 159,
+     "bWins": 24,
+     "draws": 57
     },
     {
      "a": "spitfire-mk1a",
      "b": "bf109-e",
-     "aWins": 74,
-     "bWins": 45,
-     "draws": 121
+     "aWins": 76,
+     "bWins": 47,
+     "draws": 117
     },
     {
      "a": "spitfire-mk1a",
      "b": "p40-warhawk",
-     "aWins": 155,
-     "bWins": 14,
-     "draws": 71
+     "aWins": 173,
+     "bWins": 12,
+     "draws": 55
     },
     {
      "a": "bf109-e",
      "b": "p40-warhawk",
-     "aWins": 130,
-     "bWins": 21,
-     "draws": 89
+     "aWins": 82,
+     "bWins": 22,
+     "draws": 136
     }
    ]
   }

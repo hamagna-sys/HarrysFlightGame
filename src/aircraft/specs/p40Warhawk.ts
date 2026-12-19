@@ -23,8 +23,9 @@ export const p40Warhawk: AircraftSpec = {
   historical: {
     topSpeed: [{ altitude: 4_572, kmh: 580 }],
     climb: { altitude: 4_572, seconds: 456 },
+    turnSeconds: 19.5,
     source:
-      'P-40E: 361 mph at 15,000 ft; initial climb 2,100 ft/min, about 7.6 minutes to 15,000 ft.',
+      'P-40E: 361 mph at 15,000 ft; initial climb 2,100 ft/min, about 7.6 minutes to 15,000 ft. Circle of 19.2 s, or a little under 20 s at 1 km, in Soviet tests as quoted in secondary sources.',
   },
   mass: 3756,
   wingArea: 21.92,
@@ -32,7 +33,7 @@ export const p40Warhawk: AircraftSpec = {
   clAlpha: 5.2,
   stallAlpha: 0.30,
   cd0: 0.0148,
-  inducedDragK: 0.068,
+  inducedDragK: 0.062,
   sideForceCoef: 1.2,
   idleDrag: 0.02,
 

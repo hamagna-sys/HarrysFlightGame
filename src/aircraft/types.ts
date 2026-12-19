@@ -18,6 +18,8 @@ export interface HistoricalFigures {
   topSpeed: { altitude: number; kmh: number }[];
   /** A timed climb from the ground: the height reached in metres and the seconds it took. */
   climb: { altitude: number; seconds: number };
+  /** Seconds for a full sustained level circle at low altitude, where a figure exists. */
+  turnSeconds?: number;
   /** Where the figures come from, and how far they can be trusted. */
   source: string;
 }
@@ -67,6 +69,12 @@ export interface AircraftSpec {
   cd0: number;
   /** Induced drag factor (higher = loses more energy in turns). */
   inducedDragK: number;
+  /**
+   * Extra drag coefficient at the stall, on top of induced drag: a wing pulled close to its
+   * limit gets much draggier than the smooth curve says. It rises with the fourth power of
+   * lift, so it sets how long a hard turn can be held and hardly touches climb or top speed.
+   */
+  highLiftDrag?: number;
   /** How strongly the fuselage resists sideslip. */
   sideForceCoef: number;
   /**

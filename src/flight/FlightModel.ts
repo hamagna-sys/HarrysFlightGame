@@ -1,5 +1,5 @@
 import { Euler, Quaternion, Vector3 } from 'three';
-import { airDensity, SEA_LEVEL_DENSITY, thrustAvailable } from '../aircraft/powerplant';
+import { airDensity, dragPolar, SEA_LEVEL_DENSITY, thrustAvailable } from '../aircraft/powerplant';
 import type { AircraftSpec } from '../aircraft/types';
 import { clamp } from './math';
 
@@ -494,8 +494,7 @@ export class FlightModel {
       }
 
       const cd =
-        s.cd0 +
-        s.inducedDragK * cl * cl +
+        dragPolar(s, cl) +
         s.idleDrag * (1 - this.throttle) +
         (s.airbrake?.dragCoef ?? 0) * this.airbrakeDeploy +
         stallSeverity * 0.12 +
