@@ -164,6 +164,71 @@ describe('Defensive Gunners (AI + Player Seat)', () => {
     expect(scene).toBeDefined();
   });
 
+  it('AI gunners take time to swing onto a target off to the side', () => {
+    const bomber = new Combatant(gothaGV, 'player');
+    bomber.fm.reset(new Vector3(0, 1000, 0), 0, 34, 0.8);
+    const enemy = new Combatant(sopwithCamel, 'enemy');
+    // Abeam, 250 m out: inside the dorsal gunner's arc but 90° from where its gun rests.
+    enemy.fm.reset(new Vector3(250, 1030, 0), 0, 34, 0.8);
+    const bullets = new BulletSystem();
+    const dt = 1 / 60;
+    let firstShot = -1;
+    for (let t = 0; t < 4 && firstShot < 0; t += dt) {
+      bomber.gunners!.update(dt, bomber, [enemy], bullets, () => 0.5);
+      if (bullets.bullets.length > 0) firstShot = t;
+    }
+    expect(firstShot).toBeGreaterThan(1);
+    expect(firstShot).toBeLessThan(3);
+  });
+
+  it('AI gunners fire in bursts, not one long stream', () => {
+    const bomber = new Combatant(gothaGV, 'player');
+    bomber.fm.reset(new Vector3(0, 1000, 0), 0, 34, 0.8);
+    const enemy = new Combatant(sopwithCamel, 'enemy');
+    enemy.fm.reset(new Vector3(0, 1030, 250), 0, 34, 0.8);
+    const bullets = new BulletSystem();
+    const dt = 1 / 60;
+    let r = 7;
+    const rng = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    const start = bomber.gunners!.ammo;
+    const seconds = 12;
+    for (let t = 0; t < seconds; t += dt) {
+      enemy.fm.position.copy(bomber.fm.position).add(new Vector3(0, 30, 250));
+      bomber.gunners!.update(dt, bomber, [enemy], bullets, rng);
+      bomber.fm.step(dt, bomber.aircraft.controls);
+    }
+    // Rounds fired against what the one gun that bears could fire flat out.
+    const duty = (start - bomber.gunners!.ammo) / ((gothaGV.guns!.rpm / 60) * seconds);
+    expect(duty).toBeGreaterThan(0.25);
+    expect(duty).toBeLessThan(0.8);
+  });
+
+  it('a fighter can close on a lone bomber from astern and live', () => {
+    const DT = 1 / 60;
+    const ZONES = ['wing_L', 'wing_R', 'tail', 'fuselage', 'engine', 'pilot', 'fuel'] as const;
+    let survived = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      let r = seed;
+      const rng = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+      const bomber = new Combatant(gothaGV, 'enemy');
+      bomber.fm.ground = flatGround;
+      bomber.fm.reset(new Vector3(0, 1500, 0), 0, gothaGV.cruiseSpeed, 0.9);
+      const camel = new Combatant(sopwithCamel, 'player');
+      const bullets = new BulletSystem();
+      // Close from 800 m to 150 m astern at a slow 25 m/s, from slightly above.
+      for (let range = 800; range > 150 && camel.alive; range -= 25 * DT) {
+        bomber.fm.step(DT, bomber.aircraft.controls);
+        camel.fm.position.copy(bomber.fm.position).add(new Vector3(0, (40 * range) / 800, range));
+        camel.fm.velocity.copy(bomber.fm.velocity).add(new Vector3(0, 0, -25));
+        bomber.gunners!.update(DT, bomber, [camel], bullets, rng);
+        for (const h of bullets.step(DT, [camel], flatGround)) camel.damage.hit(h.zone, h.bullet.damage, camel.fm, rng);
+        camel.damage.update(DT, camel.fm);
+      }
+      if (camel.alive && Math.min(...ZONES.map((z) => camel.damage.zone(z))) > 0) survived++;
+    }
+    expect(survived).toBeGreaterThanOrEqual(8);
+  });
+
   it('player gunner seat fires along aim when inside arc and blocks outside arc', () => {
     const bomber = new Combatant(handleyPageO400, 'player');
     bomber.fm.reset(new Vector3(0, 1000, 0), 0, 38, 0.8);

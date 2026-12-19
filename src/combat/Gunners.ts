@@ -6,9 +6,15 @@ import type { BulletSystem } from './Bullets';
 import type { Combatant } from './Combatant';
 
 /** Maximum range (m) at which AI defensive gunners engage hostile fighters. */
-const AI_GUNNER_RANGE = 680;
-/** Extra dispersion (rad) for AI gunners so they are dangerous without being laser-accurate. */
-const AI_GUNNER_SPREAD = 0.022;
+const AI_GUNNER_RANGE = 450;
+/** Extra dispersion (rad) for AI gunners at full range; half that up close. */
+const AI_GUNNER_SPREAD = 0.03;
+/** How fast (rad/s) an AI gunner can swing a hand-held gun on its ring onto a target. */
+const AI_GUNNER_SLEW = 1.0;
+/** It only fires once the gun is this close (rad) to where it wants to aim. */
+const AI_GUNNER_ON_TARGET = 0.06;
+/** How long (s) a gunner takes to read a change in the target's flight path. */
+const AI_GUNNER_READ_TIME = 0.8;
 
 const _qInv = new Quaternion();
 const _localDir = new Vector3();
@@ -30,6 +36,14 @@ export interface GunnerStation {
   readonly pitchMin: number;
   readonly pitchMax: number;
   cooldown: number;
+  /** Where an AI gunner is pointing its gun (world, unit), or null before it has a target. */
+  aim: Vector3 | null;
+  /** Seconds left of the current burst, and of the pause before the next. */
+  burst: number;
+  pause: number;
+  /** The target it is tracking, and its velocity as the gunner reads it: by eye, so it lags. */
+  tracking: Combatant | null;
+  readonly seenVel: Vector3;
 }
 
 /**
@@ -48,6 +62,10 @@ export function isDirectionInGunnerArc(station: Pick<GunnerStation, 'facing' | '
 /**
  * Defensive turret gunners for multi-crew aircraft (bombers and two-seaters).
  * Supports AI gunners engaging enemy aircraft in their arc AND a player-controlled gunner seat.
+ * AI gunners handle their guns like WW1 gunners on a ring mount: they open up at 450 m, swing
+ * the gun onto a target at a limited rate, judge the lead by eye (so a jinking fighter throws
+ * them off), fire in bursts and grow less accurate with range. A formation is dangerous to
+ * approach from astern, but not a wall of lead.
  */
 export class GunnerBattery {
   readonly stations: GunnerStation[];
@@ -71,6 +89,11 @@ export class GunnerBattery {
         pitchMin: m.pitchMin,
         pitchMax: m.pitchMax,
         cooldown: 0,
+        aim: null,
+        burst: 0,
+        pause: 0,
+        tracking: null,
+        seenVel: new Vector3(),
       };
     });
     this.maxAmmo = this.ammo = spec.ammo * Math.max(1, this.stations.length);
@@ -154,14 +177,39 @@ export class GunnerBattery {
         bestDist = d;
       }
 
+      s.pause = Math.max(0, s.pause - dt);
       if (!bestTarget) {
         s.cooldown = Math.max(0, s.cooldown);
+        s.burst = 0;
+        s.tracking = null;
         continue;
       }
 
-      leadDirection(_worldPos, fm.velocity, bestTarget.fm.position, bestTarget.fm.velocity, this.spec.muzzleVelocity, _aimDir);
+      // Judge the lead from how the target has been moving over the last second or so, as a gunner
+      // would by eye: a fighter that jinks throws the aim off.
+      if (s.tracking !== bestTarget) {
+        s.tracking = bestTarget;
+        s.seenVel.copy(bestTarget.fm.velocity);
+      } else s.seenVel.lerp(bestTarget.fm.velocity, Math.min(1, dt / AI_GUNNER_READ_TIME));
+      leadDirection(_worldPos, fm.velocity, bestTarget.fm.position, s.seenVel, this.spec.muzzleVelocity, _aimDir);
+      // Swing the gun onto the target at a hand-held gun's pace: a fighter that jinks or
+      // crosses quickly is hard to follow. A fresh target is picked up from where the gun
+      // rests, pointing along its arc.
+      if (!s.aim) s.aim = new Vector3(0, 0, s.facing === 'front' ? -1 : 1).applyQuaternion(fm.orientation);
+      const gap = s.aim.angleTo(_aimDir);
+      if (gap > 1e-4) s.aim.lerp(_aimDir, Math.min(1, (AI_GUNNER_SLEW * dt) / gap)).normalize();
+      if (s.pause > 0 || s.aim.angleTo(_aimDir) > AI_GUNNER_ON_TARGET) {
+        s.cooldown = Math.max(0, s.cooldown);
+        continue;
+      }
+      // Fire in bursts, with pauses to re-aim and (on a drum-fed gun) change drums.
+      if (s.burst <= 0) s.burst = 1.2 + rng() * 1.6;
+      s.burst -= dt;
+      if (s.burst <= 0) s.pause = 0.8 + rng() * 1.2;
+      // Worse at long range: a ring-mounted gun with iron sights, firing from a moving aircraft.
+      const spread = this.spec.dispersion + AI_GUNNER_SPREAD * (0.5 + 0.5 * (bestDist / AI_GUNNER_RANGE));
       while (s.cooldown <= 0 && this.ammo > 0) {
-        this.fireRound(s, _aimDir, owner, bullets, rng, this.spec.dispersion + AI_GUNNER_SPREAD, -s.cooldown);
+        this.fireRound(s, s.aim, owner, bullets, rng, spread, -s.cooldown);
         s.cooldown += this.interval;
       }
     }
