@@ -32,6 +32,9 @@
   target, it was close to unkillable in a player's hands. Back to toughness 1.1 (Sturdy) and its
   original handling; the Nieuport 17, which historically ended the "Fokker Scourge", now shoots it down
   more than twice as often in AI duels.
+- Balance tool (`npm run balance`, see balance/README.md): AI-vs-AI duels inside every era and tier,
+  compared with a saved baseline and per-pair targets, so a change to a plane or to the AI shows its
+  effect on every matchup.
 - AI tactics beyond turn fighting: each AI pilot sizes up its plane against the target's (turn, speed,
   climb, dive limit). A plane that turns worse fights with energy: it climbs into the first merge and won't
   pull itself slow chasing a turner. Someone on its tail gets a defence to suit: a spiral dive from a plane

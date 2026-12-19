@@ -1,0 +1,22 @@
+{
+  "band": [35, 65],
+  "changed": 10,
+  "pairs": {
+    "nieuport-17 v fokker-eiii": {
+      "band": [85, 100],
+      "note": "Known and historical: the Nieuport 17 outclassed the 1915 Eindecker. The Eindecker is the weak plane of its tier."
+    },
+    "a6m2-zero v p40-warhawk": {
+      "band": [70, 92],
+      "note": "Known: the P-40 loses a turning fight to everything in its tier. Six AI and spec fixes were tried without effect."
+    },
+    "spitfire-mk1a v p40-warhawk": {
+      "band": [72, 95],
+      "note": "Known: see the Zero v P-40 note."
+    },
+    "bf109-e v p40-warhawk": {
+      "band": [70, 92],
+      "note": "Known and mostly historical: the 109 E has far more power for its weight, plus slats."
+    }
+  }
+}
