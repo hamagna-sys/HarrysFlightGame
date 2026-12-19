@@ -1,4 +1,6 @@
 import { Vector3 } from 'three';
+import { estimatePerformance } from '../aircraft/performance';
+import type { AircraftSpec } from '../aircraft/types';
 import type { GroundProvider } from '../flight/FlightModel';
 import { Instructor } from '../flight/Instructor';
 import { leadDirection } from './aiming';
@@ -18,14 +20,60 @@ const _fwd = new Vector3();
 const _right = new Vector3();
 const _ahead = new Vector3();
 const _flat = new Vector3();
+const _away = new Vector3();
+
+/**
+ * How this plane stacks up against its target. Stall speed stands in for turning (it folds in
+ * wing loading and how much lift the wing can make); the rest come from the performance estimate.
+ */
+export interface Matchup {
+  /** Turns about as well as the target, or better: happy to turn-fight. */
+  turnsWell: boolean;
+  /** Clearly better climb. */
+  climbsBetter: boolean;
+  /** Own climb rate over the target's. */
+  climbRatio: number;
+  /** Clearly faster in level flight. */
+  faster: boolean;
+  /** Can dive clearly faster before the wings are at risk, and is no slower. */
+  divesBetter: boolean;
+  /** Turns worse but has speed or climb to use instead: fight with energy, not by turning. */
+  energyFighter: boolean;
+}
+
+export function matchup(own: AircraftSpec, their: AircraftSpec): Matchup {
+  const a = estimatePerformance(own);
+  const b = estimatePerformance(their);
+  const turnsWell = !(a.stallSpeed > b.stallSpeed * 1.05);
+  const climbsBetter = a.climbRate > b.climbRate * 1.08;
+  const faster = a.topSpeed > b.topSpeed * 1.02;
+  const divesBetter = a.vne > b.vne * 1.08 && a.topSpeed > b.topSpeed * 0.97;
+  return { turnsWell, climbsBetter, climbRatio: a.climbRate / b.climbRate, faster, divesBetter, energyFighter: !turnsWell && (climbsBetter || faster || divesBetter) };
+}
+
+/** An energy fighter's fight: climb into the merge ('gain'), then fight with its speed ('engage'). */
+type EnergyPhase = 'gain' | 'engage';
+/** How to get a fighter off its tail. */
+type Escape = 'break' | 'dive' | 'climb';
 
 /**
  * The enemy's brain. It decides where to point the nose and when to shoot, then
  * hands the aim to the same instructor the player uses, so it flies by the same rules.
+ * It fights to its plane's strengths against the plane it is fighting (see `matchup`):
  *
  *   - Too low, or about to hit the ground: climb away.
- *   - Someone on its tail and aiming at it: break hard to one side, and keep switching.
- *   - Otherwise: chase, aiming ahead of the target, and fire short bursts when lined up.
+ *   - Someone on its tail and aiming at it: get away the way its plane does best. Spiral dive
+ *     away from a plane it out-dives, climb away from one it far out-climbs (only with a head
+ *     start), otherwise break hard to one side and keep switching. A run that hasn't shaken
+ *     the attacker off after a few seconds becomes a break.
+ *   - Turns as well as the target: chase it round, aiming ahead, and fire short bursts.
+ *   - Turns worse, but is faster, climbs or dives better: fight with energy. Climb on the way
+ *     into the first merge to come down on the target with height in hand, and never pull
+ *     itself slow chasing a better turner: below a speed floor it eases the turn and lets the
+ *     nose drop to keep its speed.
+ *
+ *   (Extending away after a pass to come back for another was tried, and lost more fights:
+ *   these planes are too close in speed to get out of gun range before the turner is round.)
  *
  * `skill` (0..1) sets how quickly it reacts, how steady its aim is and how keen it is to shoot.
  */
@@ -34,6 +82,14 @@ export class EnemyPilot {
   /** Where it wants the nose (unit vector). Smoothed: this is its reaction time. */
   readonly aim = new Vector3(0, 0, -1);
   mode: 'climb' | 'attack' | 'evade' = 'attack';
+  /** Where it is in an energy fight (only used when it fights with energy). */
+  energyPhase: EnergyPhase = 'gain';
+  /** How it is getting away, while it evades. */
+  escape: Escape = 'break';
+  private phaseTime = 0;
+  /** Distance to the target when the last threat check ran. */
+  private attackerDistance = Infinity;
+  private escapeTime = 0;
   private breakSide = 1;
   private breakTimer = 0;
   private burstTimer = 0;
@@ -68,7 +124,21 @@ export class EnemyPilot {
     if (ground && this.tooLow(ground)) mode = 'climb';
     else if (!target || !target.alive) mode = 'climb';
     else if (this.threatened(target)) mode = 'evade';
+    const m = target ? matchup(this.self.aircraft.spec, target.aircraft.spec) : null;
+    if (mode === 'evade' && this.mode !== 'evade') {
+      this.escape = this.chooseEscape(m!, ground);
+      this.escapeTime = 0;
+    }
+    this.escapeTime += dt;
+    // A run that hasn't shaken the attacker off within a few seconds becomes a hard break.
+    if (mode === 'evade' && this.escape !== 'break' && this.escapeTime > 6 && this.attackerDistance < 450) this.escape = 'break';
+    if (mode === 'attack' && this.mode !== 'attack') {
+      this.energyPhase = 'gain';
+      this.phaseTime = 0;
+    }
     this.mode = mode;
+    this.phaseTime += dt;
+    let wep = false;
 
     if (mode === 'climb') {
       // Wings level, nose up 20° along the current track.
@@ -77,6 +147,21 @@ export class EnemyPilot {
       _flat.normalize();
       const climb = !target || !target.alive ? 0.12 : 0.35;
       _want.copy(_flat).multiplyScalar(Math.cos(climb)).setY(Math.sin(climb));
+    } else if (mode === 'evade' && this.escape !== 'break') {
+      // Run for it: straight away from the attacker, diving or climbing at full power.
+      _away.copy(pos).sub(target!.fm.position).setY(0);
+      if (_away.lengthSq() < 1) _away.set(_fwd.x, 0, _fwd.z);
+      _away.normalize();
+      // Keep most of the current track so it doesn't bleed speed turning away.
+      _flat.set(_fwd.x, 0, _fwd.z).normalize().multiplyScalar(0.55).addScaledVector(_away, 0.45).normalize();
+      if (this.escape === 'dive') {
+        // A spiralling dive: hard to track, and it soon runs away from a plane that can't follow.
+        fm.right(_right);
+        _flat.addScaledVector(_right.setY(0).normalize(), 0.5 * this.breakSide).normalize();
+      }
+      const pitch = this.escape === 'dive' ? -0.55 : this.climbPitch();
+      _want.copy(_flat).multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
+      wep = true;
     } else if (mode === 'evade') {
       this.breakTimer -= dt;
       if (this.breakTimer <= 0) {
@@ -89,6 +174,8 @@ export class EnemyPilot {
       _want.copy(_flat).multiplyScalar(0.9).addScaledVector(_fwd, 0.4);
       _want.y = -0.08;
       _want.normalize();
+    } else if (m!.energyFighter && this.energyPhase === 'gain' && this.gainHeight(target!, m!)) {
+      wep = true;
     } else {
       const t = target!;
       const mv = this.self.guns?.spec.muzzleVelocity ?? 750;
@@ -104,6 +191,13 @@ export class EnemyPilot {
       const dist = _toTarget.length();
       const closing = -_toTarget.dot(_ahead.copy(t.fm.velocity).sub(fm.velocity)) / Math.max(dist, 1);
       if (dist < 70 && closing > 15) _want.set(_fwd.x, 0.6, _fwd.z).normalize();
+      // An energy fighter won't pull itself slow chasing a better turner: below a speed floor it
+      // eases the turn and lets the nose drop a little to keep its speed up.
+      if (m!.energyFighter && fm.airspeed < estimatePerformance(this.self.aircraft.spec).stallSpeed * 1.5) {
+        _want.lerp(_fwd, 0.5);
+        _want.y = Math.min(_want.y, _fwd.y) - 0.08;
+        _want.normalize();
+      }
       this.shoot(dt, dist, _fwd.angleTo(_lead), t);
     }
 
@@ -122,8 +216,46 @@ export class EnemyPilot {
     this.instructor.update(fm, this.aim, c, dt);
     // Chop the throttle to get out of a spin, or to hold the speed down in a dive.
     c.throttle = fm.spinning || nearVne ? 0 : 1;
-    c.wep = false;
+    c.wep = wep && !nearVne;
     c.airbrake = false;
+  }
+
+  /**
+   * Before the first merge: climb while closing on the target, to meet it with height to trade
+   * for speed. Sets `_want` and returns true while still climbing; false once it is time to fight.
+   */
+  private gainHeight(t: Combatant, m: Matchup): boolean {
+    const fm = this.self.fm;
+    _toTarget.copy(t.fm.position).sub(fm.position);
+    const above = fm.position.y - t.fm.position.y;
+    if (_toTarget.length() < 700 || above > 250 || _fwd.angleTo(_toTarget) > 1.2 || this.phaseTime > 15) {
+      this.energyPhase = 'engage';
+      return false;
+    }
+    _flat.set(_toTarget.x, 0, _toTarget.z).normalize();
+    const pitch = m.climbsBetter ? this.climbPitch() : 0.02;
+    _want.copy(_flat).multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
+    return true;
+  }
+
+  /** Nose-up angle for a steady climb: steeper while there is speed to spare. */
+  private climbPitch(): number {
+    const stall = estimatePerformance(this.self.aircraft.spec).stallSpeed;
+    const spare = this.self.fm.airspeed / stall;
+    return spare > 1.9 ? 0.22 : spare > 1.6 ? 0.12 : 0.04;
+  }
+
+  /** How to escape an attacker, from what this plane does better than the attacker's. */
+  private chooseEscape(m: Matchup, ground: GroundProvider | null): Escape {
+    const fm = this.self.fm;
+    const agl = fm.position.y - (ground ? ground.heightAt(fm.position.x, fm.position.z) : 0);
+    const stall = estimatePerformance(this.self.aircraft.spec).stallSpeed;
+    this.breakSide = this.rng() < 0.5 ? -1 : 1;
+    if (m.divesBetter && agl > 500) return 'dive';
+    // Climbing away only works with a big climb advantage and a head start: otherwise a straight
+    // climb is the easiest shot there is.
+    if (m.climbRatio > 1.25 && fm.airspeed > stall * 1.8 && this.attackerDistance > 450) return 'climb';
+    return 'break';
   }
 
   /** Fly close escort alongside a friendly bomber when no enemy is threatening it. */
@@ -205,6 +337,7 @@ export class EnemyPilot {
     const fm = this.self.fm;
     _toTarget.copy(target.fm.position).sub(fm.position);
     const dist = _toTarget.length();
+    this.attackerDistance = dist;
     if (dist > 550) return false;
     const behind = -_toTarget.dot(fm.forward(_fwd)) / dist; // 1 = dead astern
     const theirNose = target.fm.forward(_ahead).dot(_toTarget) / -dist; // 1 = pointing at us

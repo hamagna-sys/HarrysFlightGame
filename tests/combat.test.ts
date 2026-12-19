@@ -3,11 +3,15 @@ import { Box3, Vector3 } from 'three';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
 import { fokkerDr1 } from '../src/aircraft/specs/fokkerDr1';
 import { p40Warhawk } from '../src/aircraft/specs/p40Warhawk';
+import { bf109E } from '../src/aircraft/specs/bf109E';
+import { spitfireMkIa } from '../src/aircraft/specs/spitfireMkIa';
+import { a6m2Zero } from '../src/aircraft/specs/a6m2Zero';
+import type { AircraftSpec } from '../src/aircraft/types';
 import { Instructor } from '../src/flight/Instructor';
 import type { GroundProvider } from '../src/flight/FlightModel';
 import { BulletSystem } from '../src/combat/Bullets';
 import { Combatant } from '../src/combat/Combatant';
-import { EnemyPilot } from '../src/combat/EnemyPilot';
+import { EnemyPilot, matchup } from '../src/combat/EnemyPilot';
 import { segmentHit } from '../src/combat/HitBoxes';
 import { leadDirection } from '../src/combat/aiming';
 
@@ -178,6 +182,78 @@ describe('enemy pilot', () => {
     expect(r.enemy.fm.crashReason).toBeNull();
     expect(r.minAgl).toBeGreaterThan(40);
     expect(r.firedAt).toBeGreaterThan(0);
+  });
+});
+
+describe('enemy tactics', () => {
+  function fighter(spec: AircraftSpec, team: 'player' | 'enemy', pos: Vector3, heading: number) {
+    const c = new Combatant(spec, team);
+    c.fm.ground = FLAT;
+    c.fm.reset(pos, heading, spec.cruiseSpeed, 0.9);
+    return c;
+  }
+
+  it('sizes up the matchup: a 109 fights a Spitfire with energy, not the other way round', () => {
+    expect(matchup(bf109E, spitfireMkIa).energyFighter).toBe(true);
+    expect(matchup(spitfireMkIa, bf109E).energyFighter).toBe(false);
+    expect(matchup(spitfireMkIa, bf109E).turnsWell).toBe(true);
+    // Two of a kind just turn-fight.
+    expect(matchup(sopwithCamel, sopwithCamel).energyFighter).toBe(false);
+    expect(matchup(p40Warhawk, a6m2Zero).divesBetter).toBe(true);
+  });
+
+  it('an energy fighter climbs into the merge; a turner meets it level', () => {
+    const climbIn = (spec: AircraftSpec, vs: AircraftSpec) => {
+      const me = fighter(spec, 'enemy', new Vector3(0, 1200, 1500), 0);
+      const them = fighter(vs, 'player', new Vector3(0, 1200, -1500), Math.PI);
+      const pilot = new EnemyPilot(me, 0.6, rng(2));
+      for (let t = 0; t < 4; t += DT) {
+        pilot.update(DT, them, FLAT);
+        me.fm.step(DT, me.aircraft.controls);
+        them.fm.step(DT, them.aircraft.controls);
+      }
+      return { gained: me.fm.position.y - 1200, pilot };
+    };
+    const energy = climbIn(bf109E, spitfireMkIa);
+    const turner = climbIn(spitfireMkIa, bf109E);
+    expect(energy.pilot.energyPhase).toBe('gain');
+    expect(energy.gained).toBeGreaterThan(30);
+    expect(energy.gained).toBeGreaterThan(turner.gained + 20);
+  });
+
+  it('dives away from a fighter it out-dives, and breaks from one it does not', () => {
+    const escapeFrom = (spec: AircraftSpec, vs: AircraftSpec) => {
+      const me = fighter(spec, 'enemy', new Vector3(0, 2000, 0), 0);
+      // The attacker sits 300 m dead astern, pointing at it.
+      const them = fighter(vs, 'player', new Vector3(0, 2000, 300), 0);
+      const pilot = new EnemyPilot(me, 0.6, rng(4));
+      pilot.update(DT, them, FLAT);
+      return pilot;
+    };
+    const p40 = escapeFrom(p40Warhawk, a6m2Zero);
+    expect(p40.mode).toBe('evade');
+    expect(p40.escape).toBe('dive');
+    const camel = escapeFrom(sopwithCamel, sopwithCamel);
+    expect(camel.mode).toBe('evade');
+    expect(camel.escape).toBe('break');
+  });
+
+  it('the P-40 dives away from a Zero on its tail without breaking up', () => {
+    const me = fighter(p40Warhawk, 'enemy', new Vector3(0, 2500, 0), 0);
+    const them = fighter(a6m2Zero, 'player', new Vector3(0, 2500, 250), 0);
+    const pilot = new EnemyPilot(me, 0.6, rng(6));
+    const chaser = new EnemyPilot(them, 0.6, rng(7));
+    for (let t = 0; t < 10; t += DT) {
+      pilot.update(DT, them, FLAT);
+      chaser.update(DT, me, FLAT);
+      them.firing = false; // just the chase
+      me.fm.step(DT, me.aircraft.controls);
+      them.fm.step(DT, them.aircraft.controls);
+    }
+    expect(me.fm.structuralFailure).toBe(false);
+    // It went down, fast, and the airframe held together.
+    expect(me.fm.position.y).toBeLessThan(2500 - 150);
+    expect(me.fm.overspeedRatio).toBeLessThan(1);
   });
 });
 

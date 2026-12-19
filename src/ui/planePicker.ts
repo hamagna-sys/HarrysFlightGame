@@ -1,4 +1,5 @@
 import { allAircraft, isCustomAircraft, type PlaneRole, planeParam, savePlane } from '../aircraft/specs';
+import { estimatePerformance } from '../aircraft/performance';
 import type { AircraftEra, AircraftPlaneType, AircraftSpec, AircraftTier, NicheGrade } from '../aircraft/types';
 
 export type PlaneSortMode = 'default' | 'tier' | 'era' | 'type';
@@ -353,45 +354,12 @@ const clampPct = (val: number, min: number, max: number) =>
 
 /** Estimate sea-level performance figures directly from an AircraftSpec for the dossier bars. */
 function computeMetrics(spec: AircraftSpec): PlaneMetrics {
-  const rho = 1.225;
-  const g = 9.81;
   const hp = Math.round(spec.enginePower / 745.7);
   const engineKind = spec.engineType ?? ((spec.propeller?.gyroscopic ?? 0) >= 0.12 ? 'Rotary' : 'Inline');
-  const clMax = spec.clAlpha * spec.stallAlpha;
-  const denom = rho * spec.wingArea * clMax;
-  const vStall = denom > 0 ? Math.sqrt((2 * spec.mass * g) / denom) : NaN;
-  const stallKmh = Number.isFinite(vStall) ? vStall * 3.6 : NaN;
-
-  // Sea-level top speed: solve P*eta/v = 0.5*rho*S*cd0*v^2 + k*(m*g)^2/(0.5*rho*S*v^2).
-  const pAvail = spec.enginePower * spec.propEfficiency;
-  let v = spec.wingArea > 0 && spec.cd0 > 0 ? Math.cbrt((2 * pAvail) / (rho * spec.wingArea * spec.cd0)) : NaN;
-  if (Number.isFinite(v) && v > 5) {
-    const qS = 0.5 * rho * spec.wingArea;
-    const w2 = (spec.mass * g) ** 2;
-    for (let i = 0; i < 6; i++) {
-      const drag = qS * spec.cd0 * v * v + (spec.inducedDragK * w2) / (qS * v * v);
-      const thrust = pAvail / v;
-      v = Math.max(10, v * Math.cbrt(thrust / Math.max(1, drag)));
-    }
-  }
-  const topKmh = Number.isFinite(v) ? v * 3.6 : NaN;
-
-  // Sea-level climb rate: find best excess specific power across v ∈ [1.15*vStall, 0.85*vTop], capped by static thrust.
-  let climbMs = NaN;
-  if (Number.isFinite(vStall) && vStall > 5 && Number.isFinite(v) && spec.mass > 0 && spec.wingArea > 0) {
-    const qS = 0.5 * rho * spec.wingArea;
-    const w2 = (spec.mass * g) ** 2;
-    const vMin = vStall * 1.15;
-    const vMax = Math.max(vMin + 5, v * 0.85);
-    let best = 0.5;
-    for (let i = 0; i <= 16; i++) {
-      const vc = vMin + ((vMax - vMin) * i) / 16;
-      const dragC = qS * spec.cd0 * vc * vc + (spec.inducedDragK * w2) / (qS * vc * vc);
-      const pClimb = Math.min(pAvail, spec.staticThrust * vc);
-      best = Math.max(best, (pClimb - dragC * vc) / (spec.mass * g));
-    }
-    climbMs = best;
-  }
+  const perf = estimatePerformance(spec);
+  const stallKmh = Number.isFinite(perf.stallSpeed) ? perf.stallSpeed * 3.6 : NaN;
+  const topKmh = Number.isFinite(perf.topSpeed) ? perf.topSpeed * 3.6 : NaN;
+  const climbMs = perf.climbRate;
 
   // Era-aware agility score combining low wing loading, pitch/roll rates, low turn drag, and low-speed authority.
   const era = eraOf(spec);

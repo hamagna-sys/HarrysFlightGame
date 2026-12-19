@@ -27,6 +27,13 @@
   Camel and Albatros helped. AI pilots now throttle back near their dive limit instead of breaking up.
   Note: the AI only turn-fights, so in AI hands the turners (Zero, Spitfire) still beat the boom-and-zoom
   WW2 planes; a player can use the Bf 109's and P-40's speed and dive.
+- AI tactics beyond turn fighting: each AI pilot sizes up its plane against the target's (turn, speed,
+  climb, dive limit). A plane that turns worse fights with energy: it climbs into the first merge and won't
+  pull itself slow chasing a turner. Someone on its tail gets a defence to suit: a spiral dive from a plane
+  it out-dives (P-40, Bf 109), a climb away from one it far out-climbs if it has a head start, otherwise a
+  hard break. In AI duels the Bf 109 now beats the Spitfire about one time in five, up from one in sixteen.
+  Extending away after a pass to come back for another was tried and lost more fights, because the
+  speed gaps are too small to get out of gun range before the turner comes round.
 - First WW2 fighter batch: A6M2 Zero (1940), Spitfire Mk Ia (1939), Bf 109 E (1939), and P-40E Warhawk (1941),
   with automatic retractable landing gear, framed canopies, enclosed cockpits, WEP/overspeed/compression
   tuning, enemy liveries, era-aware start-screen matchup badges and stat scaling, cruise-speed air starts,
