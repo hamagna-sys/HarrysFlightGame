@@ -30,8 +30,11 @@
 - AI tactics beyond turn fighting: each AI pilot sizes up its plane against the target's (turn, speed,
   climb, dive limit). A plane that turns worse fights with energy: it climbs into the first merge and won't
   pull itself slow chasing a turner. Someone on its tail gets a defence to suit: a spiral dive from a plane
-  it out-dives (P-40, Bf 109), a climb away from one it far out-climbs if it has a head start, otherwise a
-  hard break. In AI duels the Bf 109 now beats the Spitfire about one time in five, up from one in sixteen.
+  it out-dives (P-40, Bf 109, D.VIII), a climb away from one it far out-climbs if it has a head start,
+  otherwise a hard break. Energy fighters with the power for it (the WW2 ones) fight in the vertical,
+  pulling up through their turns instead of turning flat. In AI duels the Bf 109 now wins 46% of its
+  decided fights against the Spitfire (from 17%) and 42% against the Zero (from 16%); the P-40 still loses
+  most fights but escapes more of them.
   Extending away after a pass to come back for another was tried and lost more fights, because the
   speed gaps are too small to get out of gun range before the turner comes round.
 - First WW2 fighter batch: A6M2 Zero (1940), Spitfire Mk Ia (1939), Bf 109 E (1939), and P-40E Warhawk (1941),

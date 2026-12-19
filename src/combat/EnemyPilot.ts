@@ -35,8 +35,10 @@ export interface Matchup {
   climbRatio: number;
   /** Clearly faster in level flight. */
   faster: boolean;
-  /** Can dive clearly faster before the wings are at risk, and is no slower. */
+  /** Can dive faster before the wings are at risk, and is no slower. */
   divesBetter: boolean;
+  /** Has the power to fight in the vertical: climbs at over half its stall speed. */
+  verticalPower: boolean;
   /** Turns worse but has speed or climb to use instead: fight with energy, not by turning. */
   energyFighter: boolean;
 }
@@ -47,8 +49,8 @@ export function matchup(own: AircraftSpec, their: AircraftSpec): Matchup {
   const turnsWell = !(a.stallSpeed > b.stallSpeed * 1.05);
   const climbsBetter = a.climbRate > b.climbRate * 1.08;
   const faster = a.topSpeed > b.topSpeed * 1.02;
-  const divesBetter = a.vne > b.vne * 1.08 && a.topSpeed > b.topSpeed * 0.97;
-  return { turnsWell, climbsBetter, climbRatio: a.climbRate / b.climbRate, faster, divesBetter, energyFighter: !turnsWell && (climbsBetter || faster || divesBetter) };
+  const divesBetter = a.vne > b.vne * 1.02 && a.topSpeed > b.topSpeed * 0.97;
+  return { turnsWell, climbsBetter, climbRatio: a.climbRate / b.climbRate, faster, verticalPower: a.climbRate > 0.5 * a.stallSpeed, divesBetter, energyFighter: !turnsWell && (climbsBetter || faster || divesBetter) };
 }
 
 /** An energy fighter's fight: climb into the merge ('gain'), then fight with its speed ('engage'). */
@@ -62,15 +64,17 @@ type Escape = 'break' | 'dive' | 'climb';
  * It fights to its plane's strengths against the plane it is fighting (see `matchup`):
  *
  *   - Too low, or about to hit the ground: climb away.
- *   - Someone on its tail and aiming at it: get away the way its plane does best. Spiral dive
- *     away from a plane it out-dives, climb away from one it far out-climbs (only with a head
- *     start), otherwise break hard to one side and keep switching. A run that hasn't shaken
- *     the attacker off after a few seconds becomes a break.
+ *   - Someone on its tail and aiming at it: get away the way its plane does best. A steep
+ *     spiral dive from a plane it out-dives, a climb from one it far out-climbs (only with a
+ *     head start), otherwise a hard break to one side, switching sides. A dive that hasn't
+ *     shaken the attacker off after 12 s (a climb, 6 s) becomes a break.
  *   - Turns as well as the target: chase it round, aiming ahead, and fire short bursts.
  *   - Turns worse, but is faster, climbs or dives better: fight with energy. Climb on the way
  *     into the first merge to come down on the target with height in hand, and never pull
  *     itself slow chasing a better turner: below a speed floor it eases the turn and lets the
  *     nose drop to keep its speed.
+ *     If it has the power (the WW2 fighters), it fights in the vertical, pulling up through its
+ *     turns instead of turning flat with the better turner.
  *
  *   (Extending away after a pass to come back for another was tried, and lost more fights:
  *   these planes are too close in speed to get out of gun range before the turner is round.)
@@ -131,7 +135,7 @@ export class EnemyPilot {
     }
     this.escapeTime += dt;
     // A run that hasn't shaken the attacker off within a few seconds becomes a hard break.
-    if (mode === 'evade' && this.escape !== 'break' && this.escapeTime > 6 && this.attackerDistance < 450) this.escape = 'break';
+    if (mode === 'evade' && this.escape !== 'break' && this.escapeTime > (this.escape === 'dive' ? 12 : 6) && this.attackerDistance < 450) this.escape = 'break';
     if (mode === 'attack' && this.mode !== 'attack') {
       this.energyPhase = 'gain';
       this.phaseTime = 0;
@@ -159,7 +163,7 @@ export class EnemyPilot {
         fm.right(_right);
         _flat.addScaledVector(_right.setY(0).normalize(), 0.5 * this.breakSide).normalize();
       }
-      const pitch = this.escape === 'dive' ? -0.55 : this.climbPitch();
+      const pitch = this.escape === 'dive' ? -0.8 : this.climbPitch();
       _want.copy(_flat).multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
       wep = true;
     } else if (mode === 'evade') {
@@ -196,6 +200,14 @@ export class EnemyPilot {
       if (m!.energyFighter && fm.airspeed < estimatePerformance(this.self.aircraft.spec).stallSpeed * 1.5) {
         _want.lerp(_fwd, 0.5);
         _want.y = Math.min(_want.y, _fwd.y) - 0.08;
+        _want.normalize();
+      }
+      // Fight in the vertical: with the target off to the side, an energy fighter with the power
+      // for it (a climb rate over half its stall speed: the WW2 fighters, not the WW1 ones) pulls
+      // up through its turn instead of turning flat, trading speed for height (a high yo-yo)
+      // that it can bring back down on the target.
+      if (m!.energyFighter && m!.verticalPower && _fwd.angleTo(_toTarget) > 0.5) {
+        _want.y += 0.25;
         _want.normalize();
       }
       this.shoot(dt, dist, _fwd.angleTo(_lead), t);

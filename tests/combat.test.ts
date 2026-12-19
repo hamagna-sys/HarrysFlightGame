@@ -200,6 +200,9 @@ describe('enemy tactics', () => {
     // Two of a kind just turn-fight.
     expect(matchup(sopwithCamel, sopwithCamel).energyFighter).toBe(false);
     expect(matchup(p40Warhawk, a6m2Zero).divesBetter).toBe(true);
+    // WW2 fighters have the power to fight in the vertical; WW1 ones don't.
+    expect(matchup(bf109E, spitfireMkIa).verticalPower).toBe(true);
+    expect(matchup(sopwithCamel, sopwithCamel).verticalPower).toBe(false);
   });
 
   it('an energy fighter climbs into the merge; a turner meets it level', () => {
@@ -219,6 +222,25 @@ describe('enemy tactics', () => {
     expect(energy.pilot.energyPhase).toBe('gain');
     expect(energy.gained).toBeGreaterThan(30);
     expect(energy.gained).toBeGreaterThan(turner.gained + 20);
+  });
+
+  it('a 109 pulls up through its turn after a Spitfire; a Spitfire turns flat after a 109', () => {
+    const climbInTurn = (spec: AircraftSpec, vs: AircraftSpec) => {
+      const me = fighter(spec, 'enemy', new Vector3(0, 1500, 0), 0);
+      // The target crosses 400 m away, well off to the right.
+      const them = fighter(vs, 'player', new Vector3(400, 1500, -200), -Math.PI / 2);
+      const pilot = new EnemyPilot(me, 0.6, rng(3));
+      pilot.energyPhase = 'engage';
+      for (let t = 0; t < 3; t += DT) {
+        pilot.update(DT, them, FLAT);
+        me.fm.step(DT, me.aircraft.controls);
+        them.fm.step(DT, them.aircraft.controls);
+      }
+      return me.fm.position.y - 1500;
+    };
+    const vertical = climbInTurn(bf109E, spitfireMkIa);
+    const flat = climbInTurn(spitfireMkIa, bf109E);
+    expect(vertical).toBeGreaterThan(flat + 20);
   });
 
   it('dives away from a fighter it out-dives, and breaks from one it does not', () => {
