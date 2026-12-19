@@ -60,15 +60,15 @@ export const bf109E: AircraftSpec = {
 
   gear: {
     mainWheel: [1.02, -1.66, -0.88],
-    tail: [0, -0.55, 4.48],
+    tail: [0, -0.405, 5.18],
     rollingFriction: 0.035,
     tailFriction: 0.045,
     tailUpSpeed: 32,
     maxSinkRate: 3.6,
     strikePoints: [
       [4.935, 0.15, 0.0], [-4.935, 0.15, 0.0], // wingtips
-      [0, -1.42, -3.12], // propeller tip
-      [0, 1.4, 4.36], // fin top
+      [0, -1.42, -2.42], // propeller tip
+      [0, 1.4, 5.06], // fin top
       [0, 0.93, 0.05], // canopy top
     ],
   },

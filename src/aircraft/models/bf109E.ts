@@ -327,26 +327,28 @@ export function createBf109E(): Group {
   // 1. Slab-sided trapezoidal Bf 109 E fuselage (integrated slim dorsal spine)
   // -------------------------------------------------------------------------
   const fuseStations: LoftStation[] = [
-    emilSection(-3.04, 0.28, -0.22, 0.34, 0.68), // spinner backplate
-    emilSection(-2.54, 0.37, -0.34, 0.47, 0.64), // boxy yellow nose
-    emilSection(-1.90, 0.40, -0.40, 0.58, 0.60), // gun deck rising over the DB 601A
-    emilSection(-1.12, 0.40, -0.42, 0.64, 0.58), // MG 17 cowling breech deck
+    // Proportions follow the side-profile reference: the cowling ends right at the wing
+    // root's leading edge, with only a short gun deck between it and the windscreen.
+    emilSection(-2.34, 0.28, -0.22, 0.34, 0.68), // spinner backplate
+    emilSection(-1.84, 0.37, -0.34, 0.47, 0.64), // boxy yellow nose
+    emilSection(-1.20, 0.40, -0.40, 0.58, 0.60), // gun deck rising over the DB 601A
+    emilSection(-0.86, 0.40, -0.42, 0.64, 0.58), // MG 17 cowling breech deck
     emilSection(-0.54, 0.39, -0.42, 0.655, 0.58), // windscreen base, high on the gun deck
     // Cockpit: flat slab sides run straight up to the canopy sill (crown ~1 = square top).
     emilSection(-0.235, 0.355, -0.42, 0.52, 0.92), // canopy sill, front
     emilSection(0.474, 0.34, -0.40, 0.52, 0.95),   // canopy sill, rear (hood's back frame)
     // High, nearly level spine: the fuselage tapers mostly from below, as on the real Emil.
     emilSection(0.815, 0.32, -0.38, 0.89, 0.68),  // spine meets the canopy roof
-    emilSection(1.29, 0.29, -0.32, 0.87, 0.6),
-    emilSection(2.0, 0.25, -0.21, 0.825, 0.55),   // Balkenkreuz flank bay
-    emilSection(2.73, 0.2, -0.07, 0.77, 0.52),
-    emilSection(3.31, 0.16, 0.06, 0.715, 0.5),    // fin root
-    emilSection(3.9, 0.11, 0.18, 0.72, 0.52),     // tailplane attachment
-    emilSection(4.32, 0.05, 0.3, 0.7, 0.6),       // rudder post
+    emilSection(1.57, 0.29, -0.32, 0.87, 0.6),
+    emilSection(2.7, 0.25, -0.21, 0.825, 0.55),   // Balkenkreuz flank bay
+    emilSection(3.43, 0.2, -0.07, 0.77, 0.52),
+    emilSection(4.01, 0.16, 0.06, 0.715, 0.5),    // fin root
+    emilSection(4.6, 0.11, 0.18, 0.72, 0.52),     // tailplane attachment
+    emilSection(5.02, 0.05, 0.3, 0.7, 0.6),       // rudder post
   ];
   const fuseGeo = loft(fuseStations, (seg, edge) => {
     const midZ = (fuseStations[seg].z + fuseStations[seg + 1].z) * 0.5;
-    if (midZ < -1.86) return YELLOW; // classic Battle of Britain yellow nose
+    if (midZ < -1.16) return YELLOW; // classic Battle of Britain yellow nose
     // Top spine & upper shoulders (edges 3..6) get RLM 71 / RLM 02 splinter;
     // tall flat slab flanks & belly get high RLM 65 light blue!
     if (edge >= 3 && edge <= 6) return seg % 2 === 0 ? RLM_71 : RLM_02;
@@ -355,30 +357,30 @@ export function createBf109E(): Group {
   exterior.add(new Mesh(refineCamo(fuseGeo, EMIL_CAMO, emilSurfaceCamo), mat(0xffffff, { vertexColors: true, roughness: 0.74, metalness: 0.1 })));
 
   // Boxy yellow chin oil cooler under nose
-  add(exterior, new Mesh(new BoxGeometry(0.32, 0.20, 0.74), yellowMat), 0, -0.45, -2.26);
-  add(exterior, new Mesh(new BoxGeometry(0.26, 0.14, 0.04), mat(0x141618)), 0, -0.45, -2.64);
+  add(exterior, new Mesh(new BoxGeometry(0.32, 0.20, 0.74), yellowMat), 0, -0.45, -1.56);
+  add(exterior, new Mesh(new BoxGeometry(0.26, 0.14, 0.04), mat(0x141618)), 0, -0.45, -1.94);
 
   // Twin MG 17 cowling troughs on top of nose
   for (const s of [-1, 1] as const) {
-    add(exterior, new Mesh(new BoxGeometry(0.055, 0.04, 0.84), darkMetal), s * 0.11, 0.6, -1.62);
+    add(exterior, new Mesh(new BoxGeometry(0.055, 0.04, 0.6), darkMetal), s * 0.11, 0.6, -0.88);
   }
 
   // Asymmetric port-side DB 601A supercharger intake elbow
   const scElbow = new Mesh(new CylinderGeometry(0.065, 0.055, 0.62, 8), yellowMat);
   scElbow.rotation.x = Math.PI / 2;
-  add(exterior, scElbow, -0.43, 0.06, -2.06);
+  add(exterior, scElbow, -0.43, 0.06, -1.36);
   const scMouth = new Mesh(new CylinderGeometry(0.052, 0.052, 0.04, 8), mat(0x141618));
   scMouth.rotation.x = Math.PI / 2;
-  add(exterior, scMouth, -0.43, 0.06, -2.38);
+  add(exterior, scMouth, -0.43, 0.06, -1.68);
 
   // LOW-mounted inverted-V DB 601A exhaust stubs (6 per side) + raised glare shield!
   for (const s of [-1, 1] as const) {
-    add(exterior, new Mesh(new BoxGeometry(0.05, 0.02, 0.98), darkMetal), s * 0.40, 0.02, -2.08);
+    add(exterior, new Mesh(new BoxGeometry(0.05, 0.02, 0.9), darkMetal), s * 0.40, 0.02, -1.68);
     for (let i = 0; i < 6; i++) {
       const stub = new Mesh(new CylinderGeometry(0.020, 0.025, 0.11, 5), darkMetal);
       stub.rotation.z = s * 1.1;
       stub.rotation.y = s * -0.35;
-      add(exterior, stub, s * 0.40, -0.04, -2.48 + i * 0.16);
+      add(exterior, stub, s * 0.40, -0.04, -2.06 + i * 0.15);
     }
   }
 
@@ -386,7 +388,7 @@ export function createBf109E(): Group {
   // 2. Pointed two-tone VDM spinner + broad paddle 3-blade propeller
   // -------------------------------------------------------------------------
   const propeller = named(new Group(), 'propeller');
-  propeller.position.set(0, 0.06, -3.04);
+  propeller.position.set(0, 0.06, -2.34);
   // Rear RLM 70 base + forward YELLOW pointed nose cap
   const spinBasePts: Vector2[] = [
     new Vector2(0.285, 0),
@@ -499,7 +501,7 @@ export function createBf109E(): Group {
     barrel.rotation.x = Math.PI / 2;
     add(wing, barrel, s * 2.15, canY, canZ - 0.16);
     add(exterior, named(new Object3D(), `muzzle_cannon_${s < 0 ? 1 : 2}`), s * 2.15, canY, canZ - 0.38);
-    add(exterior, named(new Object3D(), `muzzle_mg_${s < 0 ? 1 : 2}`), s * 0.11, 0.54, -2.06);
+    add(exterior, named(new Object3D(), `muzzle_mg_${s < 0 ? 1 : 2}`), s * 0.11, 0.54, -1.36);
 
     // Upper & lower wing Balkenkreuz
     const bxY = WING_Y + (3.25 - 0.34) * Math.tan(DIHEDRAL);
@@ -526,18 +528,18 @@ export function createBf109E(): Group {
   const tail = named(new Group(), 'tail');
   const hY = 0.83; // high-mounted Emil tailplane, on the fin above the spine
   const hStations = [
-    { span: 0.06, leZ: 3.68, teZ: 4.10, thick: 0.085, yOff: hY, teThick: 0.042 },
-    { span: 0.85, leZ: 3.74, teZ: 4.10, thick: 0.068, yOff: hY, teThick: 0.034 },
-    { span: 1.44, leZ: 3.80, teZ: 4.10, thick: 0.050, yOff: hY, teThick: 0.024 },
-    { span: 1.54, leZ: 3.84, teZ: 4.24, thick: 0.036, yOff: hY, teThick: 0.012 },
+    { span: 0.06, leZ: 4.38, teZ: 4.80, thick: 0.085, yOff: hY, teThick: 0.042 },
+    { span: 0.85, leZ: 4.44, teZ: 4.80, thick: 0.068, yOff: hY, teThick: 0.034 },
+    { span: 1.44, leZ: 4.50, teZ: 4.80, thick: 0.050, yOff: hY, teThick: 0.024 },
+    { span: 1.54, leZ: 4.54, teZ: 4.94, thick: 0.036, yOff: hY, teThick: 0.012 },
   ];
   for (const s of [-1, 1] as const) {
     tail.add(splinter(buildEmilWing(hStations, s, 0, (x, z, isUpper) => (isUpper ? emilSplinter(x, z) : RLM_65))));
     tail.add(
       splinter(buildEmilControl(
         `elevator_${s < 0 ? 'L' : 'R'}`,
-        [s * 0.08, 4.10],
-        [s * 1.44, 4.10],
+        [s * 0.08, 4.80],
+        [s * 1.44, 4.80],
         0.34,
         0.24,
         0.044,
@@ -549,7 +551,7 @@ export function createBf109E(): Group {
       )),
     );
     // Signature Bf 109 E diagonal tailplane brace strut!
-    tail.add(bar(new Vector3(s * 0.12, 0.36, 3.86), new Vector3(s * 0.92, hY - 0.02, 3.92), 0.020, rlm65Mat, 5));
+    tail.add(bar(new Vector3(s * 0.12, 0.36, 4.56), new Vector3(s * 0.92, hY - 0.02, 4.62), 0.020, rlm65Mat, 5));
   }
   exterior.add(tail);
 
@@ -557,20 +559,20 @@ export function createBf109E(): Group {
   // Fin and rudder sit on top of the high rear fuselage; their outlines follow smooth curves
   // through the reference profile's key points.
   const finEdge = catmullRom2(
-    [[0.66, 3.34], [0.95, 3.6], [1.25, 3.82], [1.45, 3.98], [1.55, 4.12], [1.575, 4.22]],
+    [[0.66, 4.04], [0.95, 4.3], [1.25, 4.52], [1.45, 4.68], [1.55, 4.82], [1.575, 4.92]],
     3,
   );
   exterior.add(
     buildEmilFin(
       finEdge.map(([y, leZ]) => {
         const u = (y - 0.66) / 0.92;
-        return { y, leZ, teZ: 4.26, thick: 0.115 - 0.085 * u, teThick: 0.054 - 0.036 * u };
+        return { y, leZ, teZ: 4.96, thick: 0.115 - 0.085 * u, teThick: 0.054 - 0.036 * u };
       }),
       RLM_71,
     ),
   );
   const rudder = named(new Group(), 'rudder');
-  rudder.position.set(0, 0.3, 4.26);
+  rudder.position.set(0, 0.3, 4.96);
   const rudderEdge = catmullRom2(
     [[0, 0.3], [0.35, 0.46], [0.75, 0.52], [1.0, 0.46], [1.15, 0.32], [1.25, 0.14], [1.275, 0.04]],
     3,
@@ -590,7 +592,7 @@ export function createBf109E(): Group {
   for (const s of [-1, 1] as const) {
     const cross = emilBalkenkreuz(0.54);
     cross.rotation.y = (s * Math.PI) / 2;
-    add(exterior, cross, s * 0.268, 0.22, 1.82);
+    add(exterior, cross, s * 0.268, 0.22, 2.38);
   }
 
   // -------------------------------------------------------------------------
@@ -615,10 +617,10 @@ export function createBf109E(): Group {
     hub.rotation.z = Math.PI / 2;
     add(gear, hub, wheelPt.x, wheelPt.y, wheelPt.z);
   }
-  gear.add(bar(new Vector3(0, 0.24, 4.1), new Vector3(0, -0.45, 4.48), 0.022, strutMat, 5));
+  gear.add(bar(new Vector3(0, 0.24, 4.8), new Vector3(0, -0.305, 5.18), 0.022, strutMat, 5));
   const tailWheel = new Mesh(new CylinderGeometry(0.10, 0.10, 0.06, 10), tireMat);
   tailWheel.rotation.z = Math.PI / 2;
-  add(gear, tailWheel, 0, -0.45, 4.48);
+  add(gear, tailWheel, 0, -0.305, 5.18);
   exterior.add(gear);
 
   // -------------------------------------------------------------------------
@@ -695,7 +697,7 @@ export function createBf109E(): Group {
 
   // Short angled Luftwaffe mast + antenna wire
   exterior.add(bar(new Vector3(0, 0.88, 0.84), new Vector3(0, 1.32, 0.88), 0.013, rlm71Mat, 4));
-  exterior.add(bar(new Vector3(0, 1.3, 0.88), new Vector3(0, 1.5, 4.12), 0.004, darkMetal, 4));
+  exterior.add(bar(new Vector3(0, 1.3, 0.88), new Vector3(0, 1.5, 4.82), 0.004, darkMetal, 4));
 
   // -------------------------------------------------------------------------
   // 7. Unique Luftwaffe pilot (with yellow Mae West!) + RLM 66 Emil cockpit
@@ -733,13 +735,13 @@ export function createBf109E(): Group {
   const hitMat = new MeshBasicMaterial({ visible: false });
   const hit = (zone: string, w: number, h: number, d: number, x: number, y: number, z: number) =>
     add(root, named(new Mesh(new BoxGeometry(w, h, d), hitMat), `hit_${zone}`), x, y, z);
-  hit('engine', 0.96, 1.08, 2.05, 0, 0.02, -2.10);
+  hit('engine', 0.96, 1.08, 1.81, 0, 0.02, -2.155);
   hit('pilot', 0.62, 0.85, 0.90, 0, 0.55, 0.08);
   hit('fuel', 0.85, 0.65, 1.00, 0, 0.0, -0.75);
   hit('wing_L', 4.6, 0.55, 1.9, -2.7, -0.18, -0.1);
   hit('wing_R', 4.6, 0.55, 1.9, 2.7, -0.18, -0.1);
-  hit('tail', 3.1, 1.4, 1.4, 0, 0.95, 4.30);
-  hit('fuselage', 0.88, 1.2, 4.8, 0, 0.18, 1.65);
+  hit('tail', 3.1, 1.4, 1.4, 0, 0.95, 5.0);
+  hit('fuselage', 0.88, 1.2, 5.5, 0, 0.18, 2.0);
 
   root.add(exterior, cockpit, eye);
   return root;
