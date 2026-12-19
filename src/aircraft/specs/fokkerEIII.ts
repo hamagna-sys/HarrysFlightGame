@@ -24,14 +24,14 @@ export const fokkerEIII: AircraftSpec = {
   niche: 'Pioneer Scout',
   planeType: 'Fighter',
 
-  toughness: 1.5, // welded steel-tube fuselage
+  toughness: 1.1, // welded steel-tube fuselage, but fabric wings and a fragile monoplane wing
   mass: 610,
   wingArea: 16.0,
 
   clAlpha: 4.5,
   stallAlpha: 0.32,
   cd0: 0.072, // exposed kingpost, bracing wires, boxy nose and thick 1915 wing
-  inducedDragK: 0.08,
+  inducedDragK: 0.09,
   sideForceCoef: 0.95,
   idleDrag: 0.018,
 
@@ -76,7 +76,7 @@ export const fokkerEIII: AircraftSpec = {
   cruiseSpeed: 34, // ~122 km/h
   guns: { rpm: 480, muzzleVelocity: 800, ammo: 500, damage: 10, dispersion: 0.003 },
 
-  maxPitchRate: 1.45,
+  maxPitchRate: 1.3,
   maxRollRate: 1.2, // wing warping was slower to roll than ailerons
   maxYawRate: 0.9,
   controlResponse: 5.0,

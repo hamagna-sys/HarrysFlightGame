@@ -483,6 +483,13 @@ describe('toughness ratings', () => {
     }
   });
 
+  it('the 1915 Eindecker is no tougher than the later WW1 fighters', () => {
+    // At 1.5 it was close to unkillable in a player's hands.
+    const ww1 = AIRCRAFT.filter((s) => s.era === 'WW1' && s.planeType === 'Fighter' && s !== fokkerEIII);
+    const toughest = Math.max(...ww1.map((s) => s.toughness ?? 1));
+    expect(fokkerEIII.toughness ?? 1).toBeLessThan(toughest);
+  });
+
   it('the P-40E is the most rugged WW2 fighter and the Zero the most fragile', () => {
     const ww2 = [a6m2Zero, spitfireMkIa, bf109E, p40Warhawk];
     const t = (s: AircraftSpec) => s.toughness ?? 1;

@@ -21,12 +21,17 @@
 
 ## Done
 - Balance pass on every fighter, checked with AI-vs-AI duels inside each era and tier: a new per-plane
-  toughness (rugged P-40E, SPAD XIII, Junkers D.I and Eindecker; fragile Zero and Dr.I) shown as a hangar
+  toughness (rugged P-40E, SPAD XIII and Junkers D.I; fragile Zero and Dr.I) shown as a hangar
   bar; Spitfire firepower trimmed, Bf 109 E cannons and slats improved; D.VII hitboxes made the same size
   as the others and its handling sharpened; Dolphin, SE5a and Triplane toned down in turning fights;
   Camel and Albatros helped. AI pilots now throttle back near their dive limit instead of breaking up.
   Note: the AI only turn-fights, so in AI hands the turners (Zero, Spitfire) still beat the boom-and-zoom
   WW2 planes; a player can use the Bf 109's and P-40's speed and dive.
+- Eindecker toned back down: the balance pass had made it the toughest plane in the game (1.5) with
+  sharper pitch and less turn drag, and since the AI struggles to keep its nose on a slow, tight-turning
+  target, it was close to unkillable in a player's hands. Back to toughness 1.1 (Sturdy) and its
+  original handling; the Nieuport 17, which historically ended the "Fokker Scourge", now shoots it down
+  more than twice as often in AI duels.
 - AI tactics beyond turn fighting: each AI pilot sizes up its plane against the target's (turn, speed,
   climb, dive limit). A plane that turns worse fights with energy: it climbs into the first merge and won't
   pull itself slow chasing a turner. Someone on its tail gets a defence to suit: a spiral dive from a plane
