@@ -4,9 +4,9 @@ Flies AI-against-AI duels between the fighters of each tier and reports who wins
 
 | Command | What it does | Time |
 |---|---|---|
-| `npm run balance` | Full run (240 duels per pair), compared with the saved baseline. Exits with an error if anything is flagged. | about 1 minute |
-| `npm run balance:quick` | 40 duels per pair. A rough look while tuning; not compared with the baseline. | about 15 seconds |
-| `npm run balance:save` | Full run, then saves it as the new baseline. Do this once a balance change is accepted, and commit `baseline.json`. | about 1 minute |
+| `npm run balance` | Full run (240 duels per pair at each start height), compared with the saved baseline. Exits with an error if anything is flagged. | about 2 minutes |
+| `npm run balance:quick` | 40 duels per pair. A rough look while tuning; not compared with the baseline. | about 30 seconds |
+| `npm run balance:save` | Full run, then saves it as the new baseline. Do this once a balance change is accepted, and commit `baseline.json`. | about 2 minutes |
 
 The report is printed and also written to `balance/last-report.txt` (not committed).
 
@@ -24,6 +24,6 @@ The report is printed and also written to `balance/last-report.txt` (not committ
 
 ## How a duel works
 
-Two AI pilots of equal skill start at 1,200 m from one of four positions (head-on, side by side, crossing, back to back). Each position is flown both ways round so neither plane gets the better start. A duel ends when a plane goes down or after 150 seconds. Runs are seeded, so the same code always gives the same numbers.
+Every pool is flown twice: from a low start (1,200 m), where a dive soon meets the ground, and from a high one (2,500 m for WW1, 4,000 m for WW2), where there is room to dive away and the engines have faded differently. Two AI pilots of equal skill start level with each other from one of four positions (head-on, side by side, crossing, back to back). Each position is flown both ways round so neither plane gets the better start. A duel ends when a plane goes down or after 150 seconds. Runs are seeded, so the same code always gives the same numbers.
 
 Pools come from each plane's `era`, `tier` and `planeType` in its spec. Bombers are left out.

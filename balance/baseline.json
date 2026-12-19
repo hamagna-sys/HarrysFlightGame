@@ -1,7 +1,7 @@
 {
  "pools": [
   {
-   "pool": "WW1 tier 1",
+   "pool": "WW1 tier 1, start at 1,200 m",
    "seeds": 30,
    "planes": {
     "nieuport-17": {
@@ -28,7 +28,34 @@
    ]
   },
   {
-   "pool": "WW1 tier 2",
+   "pool": "WW1 tier 1, start at 2,500 m",
+   "seeds": 30,
+   "planes": {
+    "nieuport-17": {
+     "duels": 240,
+     "wins": 66,
+     "shot": 1,
+     "accident": 0
+    },
+    "fokker-eiii": {
+     "duels": 240,
+     "wins": 1,
+     "shot": 37,
+     "accident": 29
+    }
+   },
+   "pairs": [
+    {
+     "a": "nieuport-17",
+     "b": "fokker-eiii",
+     "aWins": 66,
+     "bWins": 1,
+     "draws": 173
+    }
+   ]
+  },
+  {
+   "pool": "WW1 tier 2, start at 1,200 m",
    "seeds": 30,
    "planes": {
     "albatros-dv": {
@@ -55,7 +82,34 @@
    ]
   },
   {
-   "pool": "WW1 tier 3",
+   "pool": "WW1 tier 2, start at 2,500 m",
+   "seeds": 30,
+   "planes": {
+    "albatros-dv": {
+     "duels": 240,
+     "wins": 60,
+     "shot": 28,
+     "accident": 18
+    },
+    "sopwith-triplane": {
+     "duels": 240,
+     "wins": 46,
+     "shot": 58,
+     "accident": 2
+    }
+   },
+   "pairs": [
+    {
+     "a": "albatros-dv",
+     "b": "sopwith-triplane",
+     "aWins": 60,
+     "bWins": 46,
+     "draws": 134
+    }
+   ]
+  },
+  {
+   "pool": "WW1 tier 3, start at 1,200 m",
    "seeds": 30,
    "planes": {
     "sopwith-camel": {
@@ -129,7 +183,81 @@
    ]
   },
   {
-   "pool": "WW1 tier 4",
+   "pool": "WW1 tier 3, start at 2,500 m",
+   "seeds": 30,
+   "planes": {
+    "sopwith-camel": {
+     "duels": 720,
+     "wins": 154,
+     "shot": 133,
+     "accident": 40
+    },
+    "spad-xiii": {
+     "duels": 720,
+     "wins": 181,
+     "shot": 124,
+     "accident": 4
+    },
+    "fokker-dr1": {
+     "duels": 720,
+     "wins": 168,
+     "shot": 218,
+     "accident": 5
+    },
+    "se5a": {
+     "duels": 720,
+     "wins": 168,
+     "shot": 149,
+     "accident": 0
+    }
+   },
+   "pairs": [
+    {
+     "a": "sopwith-camel",
+     "b": "spad-xiii",
+     "aWins": 38,
+     "bWins": 56,
+     "draws": 146
+    },
+    {
+     "a": "sopwith-camel",
+     "b": "fokker-dr1",
+     "aWins": 76,
+     "bWins": 55,
+     "draws": 109
+    },
+    {
+     "a": "sopwith-camel",
+     "b": "se5a",
+     "aWins": 40,
+     "bWins": 61,
+     "draws": 139
+    },
+    {
+     "a": "spad-xiii",
+     "b": "fokker-dr1",
+     "aWins": 77,
+     "bWins": 52,
+     "draws": 111
+    },
+    {
+     "a": "spad-xiii",
+     "b": "se5a",
+     "aWins": 48,
+     "bWins": 38,
+     "draws": 154
+    },
+    {
+     "a": "fokker-dr1",
+     "b": "se5a",
+     "aWins": 61,
+     "bWins": 69,
+     "draws": 110
+    }
+   ]
+  },
+  {
+   "pool": "WW1 tier 4, start at 1,200 m",
    "seeds": 30,
    "planes": {
     "fokker-dvii": {
@@ -203,7 +331,81 @@
    ]
   },
   {
-   "pool": "WW2 tier 2",
+   "pool": "WW1 tier 4, start at 2,500 m",
+   "seeds": 30,
+   "planes": {
+    "fokker-dvii": {
+     "duels": 720,
+     "wins": 121,
+     "shot": 156,
+     "accident": 6
+    },
+    "fokker-dviii": {
+     "duels": 720,
+     "wins": 120,
+     "shot": 106,
+     "accident": 19
+    },
+    "junkers-di": {
+     "duels": 720,
+     "wins": 114,
+     "shot": 17,
+     "accident": 7
+    },
+    "sopwith-dolphin": {
+     "duels": 720,
+     "wins": 122,
+     "shot": 166,
+     "accident": 0
+    }
+   },
+   "pairs": [
+    {
+     "a": "fokker-dvii",
+     "b": "fokker-dviii",
+     "aWins": 53,
+     "bWins": 61,
+     "draws": 126
+    },
+    {
+     "a": "fokker-dvii",
+     "b": "junkers-di",
+     "aWins": 4,
+     "bWins": 49,
+     "draws": 187
+    },
+    {
+     "a": "fokker-dvii",
+     "b": "sopwith-dolphin",
+     "aWins": 64,
+     "bWins": 52,
+     "draws": 124
+    },
+    {
+     "a": "fokker-dviii",
+     "b": "junkers-di",
+     "aWins": 5,
+     "bWins": 17,
+     "draws": 218
+    },
+    {
+     "a": "fokker-dviii",
+     "b": "sopwith-dolphin",
+     "aWins": 54,
+     "bWins": 55,
+     "draws": 131
+    },
+    {
+     "a": "junkers-di",
+     "b": "sopwith-dolphin",
+     "aWins": 48,
+     "bWins": 15,
+     "draws": 177
+    }
+   ]
+  },
+  {
+   "pool": "WW2 tier 2, start at 1,200 m",
    "seeds": 30,
    "planes": {
     "a6m2-zero": {
@@ -273,6 +475,80 @@
      "aWins": 82,
      "bWins": 22,
      "draws": 136
+    }
+   ]
+  },
+  {
+   "pool": "WW2 tier 2, start at 4,000 m",
+   "seeds": 30,
+   "planes": {
+    "a6m2-zero": {
+     "duels": 720,
+     "wins": 165,
+     "shot": 77,
+     "accident": 5
+    },
+    "spitfire-mk1a": {
+     "duels": 720,
+     "wins": 165,
+     "shot": 109,
+     "accident": 2
+    },
+    "bf109-e": {
+     "duels": 720,
+     "wins": 67,
+     "shot": 107,
+     "accident": 8
+    },
+    "p40-warhawk": {
+     "duels": 720,
+     "wins": 43,
+     "shot": 120,
+     "accident": 12
+    }
+   },
+   "pairs": [
+    {
+     "a": "a6m2-zero",
+     "b": "spitfire-mk1a",
+     "aWins": 83,
+     "bWins": 45,
+     "draws": 112
+    },
+    {
+     "a": "a6m2-zero",
+     "b": "bf109-e",
+     "aWins": 42,
+     "bWins": 19,
+     "draws": 179
+    },
+    {
+     "a": "a6m2-zero",
+     "b": "p40-warhawk",
+     "aWins": 40,
+     "bWins": 18,
+     "draws": 182
+    },
+    {
+     "a": "spitfire-mk1a",
+     "b": "bf109-e",
+     "aWins": 55,
+     "bWins": 21,
+     "draws": 164
+    },
+    {
+     "a": "spitfire-mk1a",
+     "b": "p40-warhawk",
+     "aWins": 65,
+     "bWins": 7,
+     "draws": 168
+    },
+    {
+     "a": "bf109-e",
+     "b": "p40-warhawk",
+     "aWins": 27,
+     "bWins": 18,
+     "draws": 195
     }
    ]
   }

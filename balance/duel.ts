@@ -12,7 +12,8 @@ import type { GroundProvider } from '../src/flight/FlightModel';
 
 const DT = 1 / 60;
 const TIME_LIMIT = 150;
-const START_ALTITUDE = 1200;
+/** Start heights in metres: low, where a dive soon meets the ground, and high, where there is room to use one. */
+const START_ALTITUDES: Record<string, readonly [number, number]> = { WW1: [1200, 2500], WW2: [1200, 4000] };
 const PILOT_SKILL = 0.6;
 const FLAT: GroundProvider = { heightAt: () => 5, isWater: () => false };
 
@@ -51,7 +52,7 @@ export interface PoolResult {
 
 declare module 'vitest' {
   interface TaskMeta {
-    balance?: PoolResult;
+    balance?: PoolResult[];
   }
 }
 
@@ -68,14 +69,14 @@ function lossOf(c: Combatant): Loss | null {
 }
 
 /** One duel. Returns how each plane was lost, or null if it survived. */
-export function duel(specA: AircraftSpec, specB: AircraftSpec, setup: number, seed: number): [Loss | null, Loss | null] {
+export function duel(specA: AircraftSpec, specB: AircraftSpec, setup: number, seed: number, altitude: number): [Loss | null, Loss | null] {
   const [ax, az, ah, bx, bz, bh] = SETUPS[setup];
   const a = new Combatant(specA, 'player');
   const b = new Combatant(specB, 'enemy');
   a.fm.ground = FLAT;
   b.fm.ground = FLAT;
-  a.fm.reset(new Vector3(ax, START_ALTITUDE, az), ah, specA.cruiseSpeed, 0.9);
-  b.fm.reset(new Vector3(bx, START_ALTITUDE, bz), bh, specB.cruiseSpeed, 0.9);
+  a.fm.reset(new Vector3(ax, altitude, az), ah, specA.cruiseSpeed, 0.9);
+  b.fm.reset(new Vector3(bx, altitude, bz), bh, specB.cruiseSpeed, 0.9);
   const random = seededRandom(seed * 7919 + setup * 31 + 1);
   const pilotA = new EnemyPilot(a, PILOT_SKILL, random);
   const pilotB = new EnemyPilot(b, PILOT_SKILL, random);
@@ -107,7 +108,7 @@ export function pool(era: AircraftEra, tier: AircraftTier): AircraftSpec[] {
 }
 
 /** Every pair in the pool fights from each start, both ways round, `seeds` times. */
-export function runPool(name: string, planes: readonly AircraftSpec[], seeds: number): PoolResult {
+export function runPool(name: string, planes: readonly AircraftSpec[], seeds: number, altitude: number): PoolResult {
   const result: PoolResult = { pool: name, seeds, planes: {}, pairs: [] };
   if (planes.length < 2) return result;
   for (const s of planes) result.planes[s.id] = { duels: 0, wins: 0, shot: 0, accident: 0 };
@@ -133,8 +134,8 @@ export function runPool(name: string, planes: readonly AircraftSpec[], seeds: nu
       };
       for (let setup = 0; setup < SETUPS.length; setup++) {
         for (let seed = 0; seed < seeds; seed++) {
-          record(...duel(A, B, setup, seed));
-          const [lossB, lossA] = duel(B, A, setup, seed);
+          record(...duel(A, B, setup, seed, altitude));
+          const [lossB, lossA] = duel(B, A, setup, seed, altitude);
           record(lossA, lossB);
         }
       }
@@ -144,8 +145,11 @@ export function runPool(name: string, planes: readonly AircraftSpec[], seeds: nu
   return result;
 }
 
-/** Body of a pool file: fly the pool and hand the result to the reporter. */
-export function poolTest(era: AircraftEra, tier: AircraftTier, meta: { balance?: PoolResult }): void {
+/** Body of a pool file: fly the pool from each start height and hand the results to the reporter. */
+export function poolTest(era: AircraftEra, tier: AircraftTier, meta: { balance?: PoolResult[] }): void {
   const seeds = Number(import.meta.env.VITE_BALANCE_SEEDS ?? 30);
-  meta.balance = runPool(`${era} tier ${tier}`, pool(era, tier), seeds);
+  const planes = pool(era, tier);
+  meta.balance = (START_ALTITUDES[era] ?? [1200, 3000]).map((altitude) =>
+    runPool(`${era} tier ${tier}, start at ${altitude.toLocaleString('en-US')} m`, planes, seeds, altitude),
+  );
 }
