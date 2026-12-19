@@ -20,6 +20,13 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Balance pass on every fighter, checked with AI-vs-AI duels inside each era and tier: a new per-plane
+  toughness (rugged P-40E, SPAD XIII, Junkers D.I and Eindecker; fragile Zero and Dr.I) shown as a hangar
+  bar; Spitfire firepower trimmed, Bf 109 E cannons and slats improved; D.VII hitboxes made the same size
+  as the others and its handling sharpened; Dolphin, SE5a and Triplane toned down in turning fights;
+  Camel and Albatros helped. AI pilots now throttle back near their dive limit instead of breaking up.
+  Note: the AI only turn-fights, so in AI hands the turners (Zero, Spitfire) still beat the boom-and-zoom
+  WW2 planes; a player can use the Bf 109's and P-40's speed and dive.
 - First WW2 fighter batch: A6M2 Zero (1940), Spitfire Mk Ia (1939), Bf 109 E (1939), and P-40E Warhawk (1941),
   with automatic retractable landing gear, framed canopies, enclosed cockpits, WEP/overspeed/compression
   tuning, enemy liveries, era-aware start-screen matchup badges and stat scaling, cruise-speed air starts,

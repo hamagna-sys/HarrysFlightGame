@@ -35,7 +35,7 @@ export const sopwithCamel: AircraftSpec = {
   clAlpha: 4.2,
   stallAlpha: 0.26,
   cd0: 0.036,
-  inducedDragK: 0.1,
+  inducedDragK: 0.088,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 

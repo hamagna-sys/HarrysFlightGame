@@ -30,7 +30,7 @@ export const sopwithTriplane: AircraftSpec = {
   clAlpha: 4.1,
   stallAlpha: 0.29,
   cd0: 0.036,
-  inducedDragK: 0.075, // three high-aspect narrow wings: superb climb and turn energy
+  inducedDragK: 0.085, // three high-aspect narrow wings: superb climb and turn energy
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 

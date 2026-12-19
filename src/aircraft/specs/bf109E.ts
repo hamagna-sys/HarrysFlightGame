@@ -23,9 +23,9 @@ export const bf109E: AircraftSpec = {
   wingArea: 16.17,
 
   clAlpha: 5.2,
-  stallAlpha: 0.31,
+  stallAlpha: 0.34, // automatic leading-edge slats let the wing fly to a higher angle
   cd0: 0.0185,
-  inducedDragK: 0.068,
+  inducedDragK: 0.066,
   sideForceCoef: 1.15,
   idleDrag: 0.019,
 
@@ -74,9 +74,9 @@ export const bf109E: AircraftSpec = {
   },
 
   cruiseSpeed: 120, // ~432 km/h
-  guns: { rpm: 520, muzzleVelocity: 700, ammo: 180, damage: 14, dispersion: 0.0026 },
+  guns: { rpm: 520, muzzleVelocity: 700, ammo: 180, damage: 16, dispersion: 0.0026 },
 
-  maxPitchRate: 1.32,
+  maxPitchRate: 1.42,
   maxRollRate: 2.45,
   maxYawRate: 0.65,
   controlResponse: 5.5,

@@ -31,6 +31,12 @@ export interface AircraftSpec {
   /** Short tactical niche label, e.g. "Turn Fighter", "Energy Fighter", "Boom & Zoom". */
   niche?: string;
 
+  /**
+   * How well the airframe takes hits: incoming damage is divided by this (default 1).
+   * Above 1 for armoured or rugged planes, below 1 for fragile ones.
+   */
+  toughness?: number;
+
   // --- Mass & wing ---
   /** Loaded mass in kg. */
   mass: number;

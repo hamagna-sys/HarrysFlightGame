@@ -19,6 +19,7 @@ export const p40Warhawk: AircraftSpec = {
   planeType: 'Fighter',
   engineType: 'Inline',
 
+  toughness: 1.3, // armour plate and self-sealing tanks: famously hard to shoot down
   mass: 3756,
   wingArea: 21.92,
 

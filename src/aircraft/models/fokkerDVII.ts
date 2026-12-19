@@ -1188,12 +1188,12 @@ export function createFokkerDVII(): THREE.Group {
     root.add(box);
   };
 
-  addHitbox('hit_engine', 0.85, 0.95, 1.55, 0, 0.02, -1.18);
-  addHitbox('hit_pilot', 0.72, 0.96, 0.82, 0, 0.28, 1.28);
+  addHitbox('hit_engine', 0.85, 0.95, 1.1, 0, 0.02, -1.4);
+  addHitbox('hit_pilot', 0.5, 0.8, 0.6, 0, 0.28, 1.28);
   addHitbox('hit_fuel', 0.74, 0.72, 0.62, 0, 0.0, -0.08);
   addHitbox('hit_wing_L', 4.1, 1.8, 1.9, -2.42, 0.35, 0.45);
   addHitbox('hit_wing_R', 4.1, 1.8, 1.9, 2.42, 0.35, 0.45);
-  addHitbox('hit_tail', 2.9, 1.3, 1.7, 0, 0.36, 4.05);
+  addHitbox('hit_tail', 2.9, 1.3, 1.3, 0, 0.36, 4.25);
   addHitbox('hit_fuselage', 0.85, 0.95, 5.2, 0, 0.0, 1.45);
 
   return root;

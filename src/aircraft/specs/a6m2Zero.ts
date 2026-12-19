@@ -11,7 +11,7 @@ export const a6m2Zero: AircraftSpec = {
   id: 'a6m2-zero',
   name: 'A6M2 Zero',
   shortName: 'A6M2 Zero',
-  description: 'Imperial Japanese carrier fighter with a 952 hp Sakae radial. Unmatched turn rate, crisp climb, and twin 20 mm cannons — avoid high-speed dives.',
+  description: 'Imperial Japanese carrier fighter with a 952 hp Sakae radial. Unmatched turn rate, crisp climb, and twin 20 mm cannons, but no armour — avoid high-speed dives and enemy guns.',
   year: 1940,
   era: 'WW2',
   tier: 2,
@@ -20,6 +20,7 @@ export const a6m2Zero: AircraftSpec = {
   planeType: 'Fighter',
   engineType: 'Radial',
 
+  toughness: 0.85, // no armour or self-sealing tanks: light, but it burns
   mass: 2410,
   wingArea: 22.44,
 

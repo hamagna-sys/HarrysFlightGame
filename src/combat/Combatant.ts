@@ -62,7 +62,7 @@ export class Combatant {
     this.enginePoint.copy(this.enginePoints[0]);
 
     const engineSides = this.enginePoints.map((pt) => (pt.x < -0.25 ? -1 : pt.x > 0.25 ? 1 : 0));
-    this.damage = new DamageModel(engineSides);
+    this.damage = new DamageModel(engineSides, spec.toughness ?? 1);
 
     const fuel = this.hitBoxes.find((b) => b.zone === 'fuel');
     if (fuel) fuel.box.getCenter(this.fuelPoint).setY(fuel.box.min.y);

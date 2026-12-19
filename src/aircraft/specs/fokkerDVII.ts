@@ -35,7 +35,7 @@ export const fokkerDVII: AircraftSpec = {
   clAlpha: 4.0,
   stallAlpha: 0.32,
   cd0: 0.047, // thick wings and a boxy nose radiator: draggy at speed
-  inducedDragK: 0.07, // the thick wings keep their lift well in climbs and turns
+  inducedDragK: 0.058, // the thick wings keep their lift well in climbs and turns
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
@@ -80,8 +80,8 @@ export const fokkerDVII: AircraftSpec = {
   cruiseSpeed: 46, // ~165 km/h
   guns: { rpm: 500, muzzleVelocity: 800, ammo: 500, damage: 10, dispersion: 0.0025 },
 
-  maxPitchRate: 1.4,
-  maxRollRate: 1.4,
+  maxPitchRate: 1.5,
+  maxRollRate: 1.55,
   maxYawRate: 0.8,
   controlResponse: 5.5,
   controlRefSpeed: 36,

@@ -107,12 +107,21 @@ export class EnemyPilot {
       this.shoot(dt, dist, _fwd.angleTo(_lead), t);
     }
 
+    // Near the dive limit, like a real pilot: stop steepening the dive and throttle back,
+    // instead of chasing a target down until the wings come off.
+    const nearVne = this.nearDiveLimit();
+    if (nearVne && _want.y < 0.05) {
+      _want.y = 0.05;
+      _want.normalize();
+    }
+
     // Reaction time: the aim follows what it wants at a limited rate.
     const rate = 2 + 4 * skill;
     this.aim.lerp(_want, Math.min(1, rate * dt)).normalize();
 
     this.instructor.update(fm, this.aim, c, dt);
-    c.throttle = fm.spinning ? 0 : 1; // like a real pilot: chop the throttle to get out of a spin
+    // Chop the throttle to get out of a spin, or to hold the speed down in a dive.
+    c.throttle = fm.spinning || nearVne ? 0 : 1;
     c.wep = false;
     c.airbrake = false;
   }
@@ -183,6 +192,12 @@ export class EnemyPilot {
       this.burstTimer = 0.5 + this.rng() * 1.0;
       this.self.firing = true;
     }
+  }
+
+  /** Close to the never-exceed speed (inside the buffet warning, with a little margin). */
+  private nearDiveLimit(): boolean {
+    const o = this.self.aircraft.spec.overspeed;
+    return !!o && this.self.fm.overspeedRatio > o.warnAt - 0.07;
   }
 
   /** On someone's gun line: behind us, close, and pointing at us. */

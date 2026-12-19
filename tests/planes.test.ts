@@ -473,3 +473,20 @@ describe('WW2 fighter head-to-head character', () => {
     expect(p40Warhawk.controlLockSpeed).toBeGreaterThan(a6m2Zero.controlLockSpeed);
   });
 });
+
+describe('toughness ratings', () => {
+  it('stay in a sensible range for every plane', () => {
+    for (const spec of AIRCRAFT) {
+      const t = spec.toughness ?? 1;
+      expect(t, spec.id).toBeGreaterThanOrEqual(0.8);
+      expect(t, spec.id).toBeLessThanOrEqual(1.6);
+    }
+  });
+
+  it('the P-40E is the most rugged WW2 fighter and the Zero the most fragile', () => {
+    const ww2 = [a6m2Zero, spitfireMkIa, bf109E, p40Warhawk];
+    const t = (s: AircraftSpec) => s.toughness ?? 1;
+    for (const s of ww2) if (s !== p40Warhawk) expect(t(p40Warhawk)).toBeGreaterThan(t(s));
+    for (const s of ww2) if (s !== a6m2Zero) expect(t(a6m2Zero)).toBeLessThan(t(s));
+  });
+});

@@ -25,13 +25,14 @@ export const albatrosDV: AircraftSpec = {
   niche: 'Line Fighter',
   planeType: 'Fighter',
 
+  toughness: 1.15, // strong semi-monocoque plywood fuselage
   mass: 937,
   wingArea: 21.2,
 
   clAlpha: 4.4,
   stallAlpha: 0.29,
   cd0: 0.048,
-  inducedDragK: 0.11,
+  inducedDragK: 0.095,
   sideForceCoef: 1.0,
   idleDrag: 0.015,
 
@@ -77,7 +78,7 @@ export const albatrosDV: AircraftSpec = {
   guns: { rpm: 500, muzzleVelocity: 800, ammo: 500, damage: 10, dispersion: 0.0025 },
 
   maxPitchRate: 1.3,
-  maxRollRate: 1.35,
+  maxRollRate: 1.45,
   maxYawRate: 0.7,
   controlResponse: 5.2,
   controlRefSpeed: 40,

@@ -28,9 +28,9 @@ export const sopwithDolphin: AircraftSpec = {
   wingArea: 24.46,
 
   clAlpha: 4.3,
-  stallAlpha: 0.28,
+  stallAlpha: 0.262,
   cd0: 0.036,
-  inducedDragK: 0.095,
+  inducedDragK: 0.106,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 

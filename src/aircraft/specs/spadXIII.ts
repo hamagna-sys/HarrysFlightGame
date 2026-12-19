@@ -26,6 +26,7 @@ export const spadXIII: AircraftSpec = {
   niche: 'Boom & Zoom',
   planeType: 'Fighter',
 
+  toughness: 1.2, // famously strong airframe
   mass: 856,
   wingArea: 21.1,
 
@@ -75,7 +76,7 @@ export const spadXIII: AircraftSpec = {
   },
 
   cruiseSpeed: 52, // ~190 km/h
-  guns: { rpm: 450, muzzleVelocity: 745, ammo: 400, damage: 10, dispersion: 0.0025 },
+  guns: { rpm: 500, muzzleVelocity: 745, ammo: 400, damage: 10, dispersion: 0.0025 },
 
   maxPitchRate: 1.15,
   maxRollRate: 1.3,

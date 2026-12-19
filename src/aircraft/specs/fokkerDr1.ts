@@ -26,6 +26,7 @@ export const fokkerDr1: AircraftSpec = {
   niche: 'Dogfighter',
   planeType: 'Fighter',
 
+  toughness: 0.85, // light wooden wings, known for failing in hard manoeuvres
   mass: 586,
   wingArea: 18.7,
 

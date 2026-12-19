@@ -52,7 +52,11 @@ export class DamageModel {
   /** Seconds since the aircraft was destroyed. */
   destroyedTime = 0;
 
-  constructor(engineSides: readonly number[] = [0]) {
+  /**
+   * @param engineSides lateral side of each engine (-1 left, 0 centre, 1 right).
+   * @param toughness incoming damage is divided by this (spec.toughness, default 1).
+   */
+  constructor(engineSides: readonly number[] = [0], readonly toughness = 1) {
     const sides = engineSides.length > 0 ? engineSides : [0];
     for (const side of sides) this.engines.push({ health: 1, onFire: false, side });
     this.reset();
@@ -112,6 +116,7 @@ export class DamageModel {
     guns?: GunBattery | null,
     engineIndex = 0,
   ): void {
+    damage /= this.toughness;
     if (zone === 'engine') {
       const idx = Math.max(0, Math.min(this.engines.length - 1, engineIndex));
       const eng = this.engines[idx];

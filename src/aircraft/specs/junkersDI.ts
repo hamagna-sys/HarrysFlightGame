@@ -25,11 +25,12 @@ export const junkersDI: AircraftSpec = {
   niche: 'All-Metal Boom & Zoom',
   planeType: 'Fighter',
 
+  toughness: 1.35, // all-metal corrugated duralumin: very hard to shoot apart
   mass: 834,
   wingArea: 14.8,
 
   clAlpha: 4.5,
-  stallAlpha: 0.30,
+  stallAlpha: 0.315,
   cd0: 0.045, // clean cantilever monoplane: zero struts or bracing wires
   inducedDragK: 0.095,
   sideForceCoef: 1.0,

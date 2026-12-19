@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Box3, Vector3 } from 'three';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
+import { fokkerDr1 } from '../src/aircraft/specs/fokkerDr1';
+import { p40Warhawk } from '../src/aircraft/specs/p40Warhawk';
 import { Instructor } from '../src/flight/Instructor';
 import type { GroundProvider } from '../src/flight/FlightModel';
 import { BulletSystem } from '../src/combat/Bullets';
@@ -145,6 +147,29 @@ describe('enemy pilot', () => {
     expect(r.player.damage.destroyed).toBe(true);
   });
 
+  it('throttles back near its dive limit instead of breaking up chasing a diving target', () => {
+    // A Dr.I (low dive limit) chasing a Camel diving away steeply below it.
+    const enemy = new Combatant(fokkerDr1, 'enemy');
+    enemy.fm.ground = FLAT;
+    enemy.fm.reset(new Vector3(0, 2200, 0), 0, 45, 1);
+    const target = plane('player', 0, 1900, -250, 0);
+    const pilot = new EnemyPilot(enemy, 0.8, rng(5));
+    const ins = new Instructor();
+    const down = new Vector3(0, -Math.sin(0.9), -Math.cos(0.9));
+    let worst = 0;
+    for (let t = 0; t < 25 && !enemy.fm.crashReason; t += DT) {
+      ins.update(target.fm, target.fm.position.y > 400 ? down : new Vector3(0, 0.2, -1).normalize(), target.aircraft.controls, DT);
+      target.aircraft.controls.throttle = 1;
+      pilot.update(DT, target, FLAT);
+      target.fm.step(DT, target.aircraft.controls);
+      enemy.fm.step(DT, enemy.aircraft.controls);
+      worst = Math.max(worst, enemy.fm.overspeedRatio);
+    }
+    expect(enemy.fm.structuralFailure).toBe(false);
+    expect(enemy.fm.crashReason).toBeNull();
+    expect(worst).toBeLessThan(1);
+  });
+
   it('keeps fighting a weaving target without flying into the ground', () => {
     const r = duel(90, (t) => {
       const h = Math.sin(t * 0.25) * 2.5;
@@ -161,5 +186,17 @@ describe('damage arithmetic', () => {
     const c = new Combatant(sopwithCamel, 'enemy');
     for (let i = 0; i < 7; i++) c.damage.hit('tail', 10, c.fm, () => 0.9);
     expect(c.damage.destroyed).toBe(true);
+  });
+});
+
+describe('toughness', () => {
+  it('a rugged airframe takes proportionally less damage per hit', () => {
+    const normal = new Combatant(sopwithCamel, 'enemy');
+    const rugged = new Combatant(p40Warhawk, 'enemy');
+    normal.damage.hit('tail', 10, normal.fm, () => 0.9);
+    rugged.damage.hit('tail', 10, rugged.fm, () => 0.9);
+    const lostNormal = 1 - normal.damage.zone('tail');
+    const lostRugged = 1 - rugged.damage.zone('tail');
+    expect(lostRugged).toBeCloseTo(lostNormal / p40Warhawk.toughness!, 5);
   });
 });

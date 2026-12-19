@@ -414,6 +414,14 @@ function computeMetrics(spec: AircraftSpec): PlaneMetrics {
   return { hp, engineKind, mass: spec.mass, stallKmh, topKmh, climbMs, agility, diveKmh };
 }
 
+/** How well the airframe takes hits (spec.toughness: damage taken is divided by it). */
+function toughnessWord(t: number): string {
+  if (t >= 1.3) return 'Rugged';
+  if (t >= 1.1) return 'Sturdy';
+  if (t > 0.95) return 'Standard';
+  return 'Fragile';
+}
+
 function agilityWord(pct: number): string {
   if (pct >= 84) return 'Razor-sharp';
   if (pct >= 68) return 'Nimble';
@@ -540,6 +548,14 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
       enemyPct: em && Number.isFinite(em.diveKmh) ? clampPct(em.diveKmh, diveRange[0], diveRange[1]) : undefined,
     });
   }
+
+  const tough = spec.toughness ?? 1;
+  rows.push({
+    label: 'Toughness',
+    pct: clampPct(tough, 0.7, 1.6),
+    value: toughnessWord(tough),
+    enemyPct: em && enemy ? clampPct(enemy.toughness ?? 1, 0.7, 1.6) : undefined,
+  });
 
   for (const r of rows) {
     const line = document.createElement('div');
