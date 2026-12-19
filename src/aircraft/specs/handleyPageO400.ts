@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass 6,060 kg, wing area 153.1 m², span 30.48 m, length 19.16 m
- *   top speed ~157 km/h, stall ~68 km/h, climb ~2.0 m/s, ceiling ~2,600 m
+ *   top speed ~157 km/h, stall ~68 km/h, ceiling ~2,600 m
+ *   (timed climb and sources: see `historical` below)
  *   defensive .303 Lewis Mk II machine guns (388 rounds per gun)
  *
  * Character: Britain's giant twin-engine night bomber of 1918, with a 100-foot wingspan
@@ -24,18 +25,24 @@ export const handleyPageO400: AircraftSpec = {
   niche: 'Heavy Bomber',
   planeType: 'Bomber',
 
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 157 }],
+    climb: { altitude: 1_524, seconds: 1_380 },
+    source:
+      '5,000 ft in 23 minutes is the commonly quoted figure; not checked against a primary source.',
+  },
   mass: 6060,
   wingArea: 153.1,
 
   clAlpha: 4.6,
   stallAlpha: 0.36,
-  cd0: 0.032,
-  inducedDragK: 0.17,
+  cd0: 0.044,
+  inducedDragK: 0.053,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 536_000, // 2 x 268 kW (720 hp total)
-  staticThrust: 24_000,
+  staticThrust: 8_890,
   propEfficiency: 0.75,
   engineSpool: 1.5,
   propeller: {

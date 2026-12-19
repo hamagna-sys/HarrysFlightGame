@@ -220,11 +220,11 @@ describe('Fokker Dr.I', () => {
 });
 
 describe('Fokker D.VII', () => {
-  it('matches the real top speed (~185-195 km/h): faster than the Camel, slower than the SPAD', () => {
+  it('matches the BMW-engined D.VII F top speed (~195-200 km/h): faster than the Camel, slower than the SPAD', () => {
     const kmh = topSpeed(fokkerDVII);
     expect(kmh).toBeGreaterThan(185);
-    expect(kmh).toBeLessThan(200);
-    expect(kmh).toBeLessThan(topSpeed(spadXIII) - 15);
+    expect(kmh).toBeLessThan(204);
+    expect(kmh).toBeLessThan(topSpeed(spadXIII) - 10);
   });
   it('stalls between the Dr.I and the SPAD', () => {
     expect(stallSpeed(fokkerDVII)).toBeGreaterThan(stallSpeed(fokkerDr1));
@@ -258,10 +258,10 @@ describe('SE5a', () => {
     expect(stallSpeed(se5a)).toBeLessThan(stallSpeed(spadXIII));
     expect(stallSpeed(se5a)).toBeGreaterThan(72);
   });
-  it('climbs strongly (~6.5-9 m/s)', () => {
+  it('climbs strongly (~5.5-7 m/s)', () => {
     const rate = climbRate(se5a);
-    expect(rate).toBeGreaterThan(6.5);
-    expect(rate).toBeLessThan(9.5);
+    expect(rate).toBeGreaterThan(5.3);
+    expect(rate).toBeLessThan(7.5);
   });
 });
 
@@ -385,10 +385,10 @@ function ww2TakeOff(spec: AircraftSpec) {
 }
 
 describe.each([
-  ['A6M2 Zero', a6m2Zero, { span: 12.0, length: [8.8, 9.4], muzzles: 4, topKmh: [485, 530], stallKmh: [115, 130], climbMs: [13.5, 18.0] }],
-  ['Spitfire Mk Ia', spitfireMkIa, { span: 11.23, length: [8.8, 9.45], muzzles: 8, topKmh: [530, 575], stallKmh: [118, 136], climbMs: [13.0, 18.0] }],
-  ['Bf 109 E', bf109E, { span: 9.87, length: [8.4, 9.0], muzzles: 4, topKmh: [535, 580], stallKmh: [132, 150], climbMs: [15.0, 21.0] }],
-  ['P-40E Warhawk', p40Warhawk, { span: 11.38, length: [9.35, 10.0], muzzles: 6, topKmh: [520, 565], stallKmh: [142, 160], climbMs: [10.5, 15.0] }],
+  ['A6M2 Zero', a6m2Zero, { span: 12.0, length: [8.8, 9.4], muzzles: 4, topKmh: [425, 455], stallKmh: [115, 130], climbMs: [13.5, 18.0] }],
+  ['Spitfire Mk Ia', spitfireMkIa, { span: 11.23, length: [8.8, 9.45], muzzles: 8, topKmh: [450, 480], stallKmh: [118, 136], climbMs: [13.0, 18.0] }],
+  ['Bf 109 E', bf109E, { span: 9.87, length: [8.4, 9.0], muzzles: 4, topKmh: [455, 485], stallKmh: [132, 150], climbMs: [15.0, 21.0] }],
+  ['P-40E Warhawk', p40Warhawk, { span: 11.38, length: [9.35, 10.0], muzzles: 6, topKmh: [470, 505], stallKmh: [142, 160], climbMs: [10.5, 15.0] }],
 ] as const)('%s (WW2 fighter)', (_name, spec, dims) => {
   it('has a complete, zero-warning WW2 model', () => {
     const { model, report } = bindAircraftModel(MODELS[spec.modelId]());

@@ -1,11 +1,12 @@
 import type { AircraftSpec } from '../types';
 
 /**
- * Fokker D.VII (1918), with the 180 hp Mercedes D.IIIaü six-cylinder inline engine.
+ * Fokker D.VII (1918), as the D.VII F with the 185 hp BMW IIIa six-cylinder inline engine.
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass ~906 kg, wing area 20.5 m², span 8.9 m, length 6.95 m
- *   top speed ~185-190 km/h, climb a little behind the Dr.I's, ceiling ~6,000 m
+ *   top speed ~200 km/h, ceiling ~7,000 m
+ *   (timed climb and sources: see `historical` below)
  *   two synchronised 7.92 mm LMG 08/15 "Spandau" machine guns, 500 rounds each
  *
  * Character: often called the best fighter of the war, because it was so easy to fly well.
@@ -20,7 +21,7 @@ export const fokkerDVII: AircraftSpec = {
   id: 'fokker-dvii',
   name: 'Fokker D.VII',
   shortName: 'Fokker D.VII',
-  description: 'German biplane fighter with a 180 hp Mercedes. Steady, easy to fly and turns well both ways; it hangs on its propeller where others drop a wing.',
+  description: 'German biplane fighter with a 185 hp BMW engine. Steady, easy to fly and turns well both ways; it hangs on its propeller where others drop a wing.',
   year: 1918,
   era: 'WW1',
   tier: 4,
@@ -28,19 +29,26 @@ export const fokkerDVII: AircraftSpec = {
   niche: 'All-Rounder',
   planeType: 'Fighter',
 
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 198 }],
+    climb: { altitude: 1_000, seconds: 150 },
+    source:
+      'D.VII F with the 185 hp BMW IIIa: 1,000 m in about 2.5 minutes (sources give 1.75 to 2.5). The Mercedes D.VII took 3.8 minutes.',
+  },
   mass: 906,
   wingArea: 20.5,
 
   // Thick, high-lift wings: they stall late (a high stall angle) and gently.
   clAlpha: 4.0,
   stallAlpha: 0.32,
-  cd0: 0.047, // thick wings and a boxy nose radiator: draggy at speed
+  cd0: 0.0449, // thick wings and a boxy nose radiator: draggy at speed
   inducedDragK: 0.058, // the thick wings keep their lift well in climbs and turns
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
-  enginePower: 134_000, // 180 hp
-  staticThrust: 3_800,
+  enginePower: 138_000, // 185 hp BMW IIIa
+  criticalAltitude: 1_800, // high-compression engine: full throttle only above about 2 km
+  staticThrust: 2_650,
   propEfficiency: 0.75,
   engineSpool: 2.2,
   propeller: {

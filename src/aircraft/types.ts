@@ -8,6 +8,19 @@
 export type AircraftEra = 'WW1' | 'Interwar' | 'WW2' | 'Cold War' | 'Modern';
 export type AircraftPlaneType = 'Fighter' | 'Attack' | 'Bomber' | 'Recon' | 'Seaplane';
 export type AircraftTier = 1 | 2 | 3 | 4;
+
+/**
+ * What the real aircraft did, kept apart from the numbers the flight model is tuned with.
+ * tests/historical.test.ts checks that the spec still reproduces these.
+ */
+export interface HistoricalFigures {
+  /** Level top speed in km/h at one or more altitudes in metres. */
+  topSpeed: { altitude: number; kmh: number }[];
+  /** A timed climb from the ground: the height reached in metres and the seconds it took. */
+  climb: { altitude: number; seconds: number };
+  /** Where the figures come from, and how far they can be trusted. */
+  source: string;
+}
 export type NicheGrade = 'S' | 'A' | 'B' | 'C';
 
 export interface AircraftSpec {
@@ -26,6 +39,8 @@ export interface AircraftSpec {
   engineType?: 'Rotary' | 'Inline' | 'Radial' | 'Jet';
   /** Head-to-head Combat Tier within its era (1 = earliest/lightest .. 4 = top late-era). */
   tier?: AircraftTier;
+  /** The real aircraft's measured performance, which the physics below is fitted to. */
+  historical?: HistoricalFigures;
   /** How strong the aircraft was in its own niche & period (S = benchmark, A = strong, B = solid, C = outclassed). */
   nicheGrade?: NicheGrade;
   /** Short tactical niche label, e.g. "Turn Fighter", "Energy Fighter", "Boom & Zoom". */
@@ -63,6 +78,11 @@ export interface AircraftSpec {
   // --- Engine ---
   /** Engine power at sea level in watts. */
   enginePower: number;
+  /**
+   * Supercharged engines: the altitude in metres up to which full power holds. Above it, and
+   * from the ground up when omitted, power fades with the thinning air.
+   */
+  criticalAltitude?: number;
   /** Maximum thrust at low speed in newtons. */
   staticThrust: number;
   /** Propeller efficiency, 0..1. */

@@ -5,7 +5,7 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass 3,975 kg, wing area 89.5 m², span 23.70 m, length 12.36 m
- *   top speed ~140 km/h (at 3,000 m), stall ~72 km/h, climb ~2.2 m/s, ceiling ~6,500 m
+ *   top speed ~140 km/h (at 3,000 m), stall ~72 km/h, ceiling ~6,500 m
  *   two 7.92 mm Parabellum MG 14 machine guns, 500 rounds each
  *
  * Character: Germany's heavy twin-engine pusher bomber that raided London in 1917.
@@ -29,13 +29,13 @@ export const gothaGV: AircraftSpec = {
 
   clAlpha: 4.5,
   stallAlpha: 0.38,
-  cd0: 0.068,
-  inducedDragK: 0.12,
+  cd0: 0.0847,
+  inducedDragK: 0.05,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 388_000, // 2 x 194 kW (520 hp total)
-  staticThrust: 18_000,
+  staticThrust: 8_500,
   propEfficiency: 0.74,
   engineSpool: 1.6,
   propeller: {

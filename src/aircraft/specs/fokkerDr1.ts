@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass ~586 kg, wing area 18.7 m² (three wings), span 7.19 m, length 5.77 m
- *   top speed ~165-185 km/h, landing speed ~70 km/h, climb ~5.5-6 m/s, ceiling ~6,100 m
+ *   top speed ~165-185 km/h, landing speed ~70 km/h, ceiling ~6,100 m
+ *   (timed climb and sources: see `historical` below)
  *   two synchronised 7.92 mm LMG 08/15 "Spandau" machine guns, 500 rounds each
  *
  * Character: slow, but it climbs and turns like nothing else, and it stalls gently. Three
@@ -27,19 +28,25 @@ export const fokkerDr1: AircraftSpec = {
   planeType: 'Fighter',
 
   toughness: 0.85, // light wooden wings, known for failing in hard manoeuvres
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 180 }],
+    climb: { altitude: 3_000, seconds: 558 },
+    source:
+      '110 hp Oberursel. Climb is the commonly quoted 1,000 m in 2.9 min and 3,000 m in about 9.3 min; not checked against a primary source.',
+  },
   mass: 586,
   wingArea: 18.7,
 
   // Thick, high-lift wings that stall late and gently; three wings interfere, so a low lift slope.
   clAlpha: 3.9,
   stallAlpha: 0.3,
-  cd0: 0.044, // three wings, struts and an axle wing: draggy
+  cd0: 0.043, // three wings, struts and an axle wing: draggy
   inducedDragK: 0.07, // three short wings, but lightly loaded: little induced drag in the climb
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 82_000, // 110 hp
-  staticThrust: 2_900,
+  staticThrust: 2_000,
   propEfficiency: 0.8, // big, slow-turning propeller
   engineSpool: 3,
   propeller: {

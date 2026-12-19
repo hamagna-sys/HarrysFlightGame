@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass 659 kg, wing area 21.5 m², span 8.53 m, length 5.72 m
- *   top speed ~185 km/h, stall ~77 km/h, climb ~5 m/s, ceiling ~5,800 m
+ *   top speed ~185 km/h, stall ~77 km/h, ceiling ~5,800 m
+ *   (timed climb and sources: see `historical` below)
  *   two synchronised .303 Vickers machine guns
  *
  * Character: light, slow and extremely agile. In a rotary engine the whole engine spins
@@ -28,6 +29,12 @@ export const sopwithCamel: AircraftSpec = {
   niche: 'Turn Fighter',
   planeType: 'Fighter',
 
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 185 }],
+    climb: { altitude: 3_048, seconds: 630 },
+    source:
+      '130 hp Clerget. 10,000 ft in about 10.5 minutes; sources range from 10 to 11.75 minutes by engine.',
+  },
   mass: 659,
   wingArea: 21.5,
 
@@ -40,7 +47,7 @@ export const sopwithCamel: AircraftSpec = {
   idleDrag: 0.016,
 
   enginePower: 97_000, // 130 hp
-  staticThrust: 3_000,
+  staticThrust: 2_100,
   propEfficiency: 0.72,
   engineSpool: 3,
   propeller: {

@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass 610 kg, wing area 16.0 m², span 9.52 m, length 7.20 m
- *   top speed ~140 km/h (87 mph), stall ~68 km/h, climb ~3.5-4.0 m/s, ceiling ~3,600 m
+ *   top speed ~140 km/h (87 mph), stall ~68 km/h, ceiling ~3,600 m
+ *   (timed climb and sources: see `historical` below)
  *   one synchronised 7.92 mm lMG 08 "Spandau" machine gun, 500 rounds
  *
  * Character: the 1915 pioneer that started the "Fokker Scourge". Slow and underpowered
@@ -25,18 +26,24 @@ export const fokkerEIII: AircraftSpec = {
   planeType: 'Fighter',
 
   toughness: 1.1, // welded steel-tube fuselage, but fabric wings and a fragile monoplane wing
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 141 }],
+    climb: { altitude: 1_000, seconds: 300 },
+    source:
+      '100 hp Oberursel. 1,000 m in 5 minutes is the commonly quoted figure; not checked against a primary source.',
+  },
   mass: 610,
   wingArea: 16.0,
 
   clAlpha: 4.5,
   stallAlpha: 0.32,
-  cd0: 0.072, // exposed kingpost, bracing wires, boxy nose and thick 1915 wing
+  cd0: 0.0724, // exposed kingpost, bracing wires, boxy nose and thick 1915 wing
   inducedDragK: 0.09,
   sideForceCoef: 0.95,
   idleDrag: 0.018,
 
   enginePower: 75_000, // 100 hp
-  staticThrust: 2_250,
+  staticThrust: 1_800,
   propEfficiency: 0.68,
   engineSpool: 3.0,
   propeller: {

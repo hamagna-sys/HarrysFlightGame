@@ -37,20 +37,21 @@ export interface Matchup {
   faster: boolean;
   /** Can dive faster before the wings are at risk, and is no slower. */
   divesBetter: boolean;
-  /** Has the power to fight in the vertical: climbs at over half its stall speed. */
+  /** Has the power to fight in the vertical: climbs at well over a third of its stall speed. */
   verticalPower: boolean;
   /** Turns worse but has speed or climb to use instead: fight with energy, not by turning. */
   energyFighter: boolean;
 }
 
-export function matchup(own: AircraftSpec, their: AircraftSpec): Matchup {
-  const a = estimatePerformance(own);
-  const b = estimatePerformance(their);
+/** How the two planes compare at an altitude: engines fade differently with height, so it can change. */
+export function matchup(own: AircraftSpec, their: AircraftSpec, altitude = 0): Matchup {
+  const a = estimatePerformance(own, altitude);
+  const b = estimatePerformance(their, altitude);
   const turnsWell = !(a.stallSpeed > b.stallSpeed * 1.05);
   const climbsBetter = a.climbRate > b.climbRate * 1.08;
   const faster = a.topSpeed > b.topSpeed * 1.02;
   const divesBetter = a.vne > b.vne * 1.02 && a.topSpeed > b.topSpeed * 0.97;
-  return { turnsWell, climbsBetter, climbRatio: a.climbRate / b.climbRate, faster, verticalPower: a.climbRate > 0.5 * a.stallSpeed, divesBetter, energyFighter: !turnsWell && (climbsBetter || faster || divesBetter) };
+  return { turnsWell, climbsBetter, climbRatio: a.climbRate / Math.max(b.climbRate, 0.1), faster, verticalPower: a.climbRate > 0.37 * a.stallSpeed, divesBetter, energyFighter: !turnsWell && (climbsBetter || faster || divesBetter) };
 }
 
 /** An energy fighter's fight: climb into the merge ('gain'), then fight with its speed ('engage'). */
@@ -100,6 +101,9 @@ export class EnemyPilot {
   private pauseTimer = 0;
   private time = 0;
   private readonly phase: number;
+  /** Sea-level stall speed: compare it with indicated airspeed, which reads the same at any height. */
+  private readonly stall: number;
+  private sizedUp: { their: AircraftSpec; band: number; m: Matchup } | null = null;
 
   constructor(
     readonly self: Combatant,
@@ -107,7 +111,18 @@ export class EnemyPilot {
     private readonly rng: () => number = Math.random,
   ) {
     this.phase = rng() * 100;
+    this.stall = estimatePerformance(self.aircraft.spec).stallSpeed;
     self.fm.forward(this.aim);
+  }
+
+  /** The matchup at the height the fight is at now, worked out afresh every 500 m of height. */
+  private matchupNow(target: Combatant): Matchup {
+    const their = target.aircraft.spec;
+    const band = Math.round(this.self.fm.position.y / 500);
+    if (!this.sizedUp || this.sizedUp.their !== their || this.sizedUp.band !== band) {
+      this.sizedUp = { their, band, m: matchup(this.self.aircraft.spec, their, band * 500) };
+    }
+    return this.sizedUp.m;
   }
 
   /** Skill after wounds: a wounded pilot reacts slower, aims worse and fires wilder. */
@@ -128,7 +143,7 @@ export class EnemyPilot {
     if (ground && this.tooLow(ground)) mode = 'climb';
     else if (!target || !target.alive) mode = 'climb';
     else if (this.threatened(target)) mode = 'evade';
-    const m = target ? matchup(this.self.aircraft.spec, target.aircraft.spec) : null;
+    const m = target ? this.matchupNow(target) : null;
     if (mode === 'evade' && this.mode !== 'evade') {
       this.escape = this.chooseEscape(m!, ground);
       this.escapeTime = 0;
@@ -197,13 +212,13 @@ export class EnemyPilot {
       if (dist < 70 && closing > 15) _want.set(_fwd.x, 0.6, _fwd.z).normalize();
       // An energy fighter won't pull itself slow chasing a better turner: below a speed floor it
       // eases the turn and lets the nose drop a little to keep its speed up.
-      if (m!.energyFighter && fm.airspeed < estimatePerformance(this.self.aircraft.spec).stallSpeed * 1.5) {
+      if (m!.energyFighter && fm.ias < this.stall * 1.5) {
         _want.lerp(_fwd, 0.5);
         _want.y = Math.min(_want.y, _fwd.y) - 0.08;
         _want.normalize();
       }
       // Fight in the vertical: with the target off to the side, an energy fighter with the power
-      // for it (a climb rate over half its stall speed: the WW2 fighters, not the WW1 ones) pulls
+      // for it (a climb rate well over a third of its stall speed: the WW2 fighters, not the WW1 ones) pulls
       // up through its turn instead of turning flat, trading speed for height (a high yo-yo)
       // that it can bring back down on the target.
       if (m!.energyFighter && m!.verticalPower && _fwd.angleTo(_toTarget) > 0.5) {
@@ -252,8 +267,7 @@ export class EnemyPilot {
 
   /** Nose-up angle for a steady climb: steeper while there is speed to spare. */
   private climbPitch(): number {
-    const stall = estimatePerformance(this.self.aircraft.spec).stallSpeed;
-    const spare = this.self.fm.airspeed / stall;
+    const spare = this.self.fm.ias / this.stall;
     return spare > 1.9 ? 0.22 : spare > 1.6 ? 0.12 : 0.04;
   }
 
@@ -261,12 +275,12 @@ export class EnemyPilot {
   private chooseEscape(m: Matchup, ground: GroundProvider | null): Escape {
     const fm = this.self.fm;
     const agl = fm.position.y - (ground ? ground.heightAt(fm.position.x, fm.position.z) : 0);
-    const stall = estimatePerformance(this.self.aircraft.spec).stallSpeed;
+    const stall = this.stall;
     this.breakSide = this.rng() < 0.5 ? -1 : 1;
     if (m.divesBetter && agl > 500) return 'dive';
     // Climbing away only works with a big climb advantage and a head start: otherwise a straight
     // climb is the easiest shot there is.
-    if (m.climbRatio > 1.25 && fm.airspeed > stall * 1.8 && this.attackerDistance > 450) return 'climb';
+    if (m.climbRatio > 1.25 && fm.ias > stall * 1.8 && this.attackerDistance > 450) return 'climb';
     return 'break';
   }
 

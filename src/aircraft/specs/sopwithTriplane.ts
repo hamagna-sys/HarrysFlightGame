@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass 642 kg, wing area 21.46 m² (three narrow wings), span 8.08 m, length 5.73 m
- *   top speed ~187 km/h (116 mph), stall ~74 km/h, climb ~7.0-7.5 m/s, ceiling ~6,250 m
+ *   top speed ~187 km/h (116 mph), stall ~74 km/h, ceiling ~6,250 m
+ *   (timed climb and sources: see `historical` below)
  *   one synchronised .303 Vickers machine gun, 500 rounds
  *
  * Character: the British triplane that inspired the Fokker Dr.I. Faster than the Dr.I
@@ -24,18 +25,24 @@ export const sopwithTriplane: AircraftSpec = {
   niche: 'Climb Interceptor',
   planeType: 'Fighter',
 
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 188 }],
+    climb: { altitude: 3_048, seconds: 680 },
+    source:
+      '130 hp Clerget. 10,000 ft in 10 min 35 s to 11 min 50 s by source.',
+  },
   mass: 642,
   wingArea: 21.46,
 
   clAlpha: 4.1,
   stallAlpha: 0.29,
-  cd0: 0.036,
+  cd0: 0.0368,
   inducedDragK: 0.085, // three high-aspect narrow wings: superb climb and turn energy
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 97_000, // 130 hp
-  staticThrust: 3_050,
+  staticThrust: 1_900,
   propEfficiency: 0.76,
   engineSpool: 3.0,
   propeller: {

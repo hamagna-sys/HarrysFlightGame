@@ -20,19 +20,26 @@ export const p40Warhawk: AircraftSpec = {
   engineType: 'Inline',
 
   toughness: 1.3, // armour plate and self-sealing tanks: famously hard to shoot down
+  historical: {
+    topSpeed: [{ altitude: 4_572, kmh: 580 }],
+    climb: { altitude: 4_572, seconds: 456 },
+    source:
+      'P-40E: 361 mph at 15,000 ft; initial climb 2,100 ft/min, about 7.6 minutes to 15,000 ft.',
+  },
   mass: 3756,
   wingArea: 21.92,
 
   clAlpha: 5.2,
   stallAlpha: 0.30,
-  cd0: 0.0145,
+  cd0: 0.0148,
   inducedDragK: 0.068,
   sideForceCoef: 1.2,
   idleDrag: 0.02,
 
-  enginePower: 860_000, // 1,153 hp Allison V-1710-39
+  enginePower: 858_000, // 1,150 hp Allison V-1710-39
+  criticalAltitude: 4_400, // Allison V-1710-39 critical altitude
   staticThrust: 10_900,
-  propEfficiency: 0.82,
+  propEfficiency: 0.64, // installed: propeller, cooling drag and climb rating, fitted to the climb time
   engineSpool: 2.5,
   propeller: {
     rotation: 1,

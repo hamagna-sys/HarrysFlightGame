@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass 937 kg, wing area 21.2 m², span 9.04 m, length 7.33 m
- *   top speed ~187 km/h, stall ~85 km/h, climb ~5.8 m/s, ceiling ~5,700 m
+ *   top speed ~187 km/h, stall ~85 km/h, ceiling ~5,700 m
+ *   (timed climb and sources: see `historical` below)
  *   two synchronised 7.92 mm LMG 08/15 "Spandau" machine guns, 500 rounds each
  *
  * Character: sleek, heavy inline-engined fighter with a shark-like plywood fuselage
@@ -26,18 +27,24 @@ export const albatrosDV: AircraftSpec = {
   planeType: 'Fighter',
 
   toughness: 1.15, // strong semi-monocoque plywood fuselage
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 187 }],
+    climb: { altitude: 1_000, seconds: 245 },
+    source:
+      '1,000 m in 4 minutes; the D.Va is quoted at 4.35 minutes.',
+  },
   mass: 937,
   wingArea: 21.2,
 
   clAlpha: 4.4,
   stallAlpha: 0.29,
-  cd0: 0.048,
+  cd0: 0.0479,
   inducedDragK: 0.095,
   sideForceCoef: 1.0,
   idleDrag: 0.015,
 
   enginePower: 134_000, // 180 hp
-  staticThrust: 3_750,
+  staticThrust: 2_440,
   propEfficiency: 0.74,
   engineSpool: 2.2,
   propeller: {

@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass 886 kg, wing area 22.67 m², span 8.11 m, length 6.38 m
- *   top speed ~218 km/h, stall ~80 km/h, climb ~7.5 m/s, ceiling ~5,950 m
+ *   top speed ~218 km/h, stall ~80 km/h, ceiling ~5,950 m
+ *   (timed climb and sources: see `historical` below)
  *   one synchronised .303 Vickers on the nose + one .303 Lewis on the top wing
  *
  * Character: fast, rock-steady all-rounder. Nearly as fast and tough in a dive as the
@@ -25,18 +26,24 @@ export const se5a: AircraftSpec = {
   niche: 'Energy Fighter',
   planeType: 'Fighter',
 
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 218 }],
+    climb: { altitude: 3_048, seconds: 655 },
+    source:
+      '200 hp Wolseley Viper. 10,000 ft in 10 min 50 s to 11 min.',
+  },
   mass: 886,
   wingArea: 22.67,
 
   clAlpha: 4.35,
   stallAlpha: 0.27,
-  cd0: 0.034,
+  cd0: 0.0333,
   inducedDragK: 0.118,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 149_000, // 200 hp
-  staticThrust: 4_350,
+  staticThrust: 2_570,
   propEfficiency: 0.76,
   engineSpool: 2.2,
   propeller: {

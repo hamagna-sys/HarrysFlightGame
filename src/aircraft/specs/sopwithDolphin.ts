@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass 862 kg, wing area 24.46 m² (two-bay, negative stagger), span 9.91 m, length 6.78 m
- *   top speed ~208-211 km/h (130 mph), stall ~78 km/h, climb ~7.5-8.5 m/s, ceiling ~6,400 m
+ *   top speed ~208-211 km/h (130 mph), stall ~78 km/h, ceiling ~6,400 m
+ *   (timed climb and sources: see `historical` below)
  *   two synchronised .303 Vickers machine guns, 500 rounds each
  *
  * Character: unusual backward-staggered two-bay biplane where the pilot's head pokes
@@ -24,18 +25,24 @@ export const sopwithDolphin: AircraftSpec = {
   niche: 'High-Alt Fighter',
   planeType: 'Fighter',
 
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 209 }],
+    climb: { altitude: 3_048, seconds: 725 },
+    source:
+      '200 hp Hispano-Suiza. 10,000 ft in 12 min 5 s.',
+  },
   mass: 862,
   wingArea: 24.46,
 
   clAlpha: 4.3,
   stallAlpha: 0.262,
-  cd0: 0.036,
+  cd0: 0.0357,
   inducedDragK: 0.106,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 149_000, // 200 hp
-  staticThrust: 4_350,
+  staticThrust: 2_450,
   propEfficiency: 0.76,
   engineSpool: 2.2,
   propeller: {

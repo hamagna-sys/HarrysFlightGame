@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass ~856 kg, wing area 21.1 m², span 8.25 m, length 6.25 m
- *   top speed ~211-218 km/h, landing speed ~90 km/h, climb ~7 m/s (2,000 m in under 5 min), ceiling ~6,650 m
+ *   top speed ~211-218 km/h, landing speed ~90 km/h, ceiling ~6,650 m
+ *   (timed climb and sources: see `historical` below)
  *   two synchronised .303 Vickers machine guns, 400 rounds each
  *
  * Character: fast, heavy and strong. Not a turner like the Camel: it wins by diving on its
@@ -27,18 +28,24 @@ export const spadXIII: AircraftSpec = {
   planeType: 'Fighter',
 
   toughness: 1.2, // famously strong airframe
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 216 }],
+    climb: { altitude: 2_000, seconds: 317 },
+    source:
+      '220 hp Hispano-Suiza. 2,000 m in 5 min 17 s is the commonly quoted figure; not checked against a primary source.',
+  },
   mass: 856,
   wingArea: 21.1,
 
   clAlpha: 4.3,
   stallAlpha: 0.25,
-  cd0: 0.04,
+  cd0: 0.0402,
   inducedDragK: 0.12, // heavily loaded wings: it climbs well, but bleeds speed in a turn
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 164_000, // 220 hp
-  staticThrust: 4_600,
+  staticThrust: 2_850,
   propEfficiency: 0.75,
   engineSpool: 2.2,
   propeller: {

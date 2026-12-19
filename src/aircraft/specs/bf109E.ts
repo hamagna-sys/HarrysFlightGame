@@ -19,19 +19,26 @@ export const bf109E: AircraftSpec = {
   planeType: 'Fighter',
   engineType: 'Inline',
 
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 467 }, { altitude: 4_800, kmh: 560 }],
+    climb: { altitude: 6_000, seconds: 400 },
+    source:
+      'E-3: 290 mph at sea level in a US test of a captured aircraft at 1.3 ata; 555 to 570 km/h at 4,500 to 5,000 m. 6,000 m in 6.3 to 7.1 minutes by source.',
+  },
   mass: 2505,
   wingArea: 16.17,
 
   clAlpha: 5.2,
   stallAlpha: 0.34, // automatic leading-edge slats let the wing fly to a higher angle
-  cd0: 0.0185,
+  cd0: 0.0221,
   inducedDragK: 0.066,
   sideForceCoef: 1.15,
   idleDrag: 0.019,
 
-  enginePower: 840_000, // 1,126 hp DB 601A
+  enginePower: 728_000, // 990 PS DB 601A at sea level
+  criticalAltitude: 4_800, // DB 601A full-throttle height
   staticThrust: 9_800,
-  propEfficiency: 0.82,
+  propEfficiency: 0.71, // installed: propeller, cooling drag and climb rating, fitted to the climb time
   engineSpool: 2.6,
   propeller: {
     rotation: 1,

@@ -344,6 +344,8 @@ interface PlaneMetrics {
   mass: number;
   stallKmh: number;
   topKmh: number;
+  /** Altitude in metres where topKmh is reached (0 = sea level). */
+  topAltitude: number;
   climbMs: number;
   agility: number; // 0..100
   diveKmh: number;
@@ -352,13 +354,16 @@ interface PlaneMetrics {
 const clampPct = (val: number, min: number, max: number) =>
   Math.max(8, Math.min(100, Math.round(((val - min) / (max - min)) * 92 + 8)));
 
-/** Estimate sea-level performance figures directly from an AircraftSpec for the dossier bars. */
+/** Performance figures worked out from an AircraftSpec for the dossier bars: sea level, except the top speed of a supercharged plane. */
 function computeMetrics(spec: AircraftSpec): PlaneMetrics {
   const hp = Math.round(spec.enginePower / 745.7);
   const engineKind = spec.engineType ?? ((spec.propeller?.gyroscopic ?? 0) >= 0.12 ? 'Rotary' : 'Inline');
   const perf = estimatePerformance(spec);
   const stallKmh = Number.isFinite(perf.stallSpeed) ? perf.stallSpeed * 3.6 : NaN;
-  const topKmh = Number.isFinite(perf.topSpeed) ? perf.topSpeed * 3.6 : NaN;
+  // A supercharged plane is fastest at its critical altitude, which is the figure the history books quote.
+  const topAltitude = spec.criticalAltitude ?? 0;
+  const top = topAltitude > 0 ? estimatePerformance(spec, topAltitude).topSpeed : perf.topSpeed;
+  const topKmh = Number.isFinite(top) ? top * 3.6 : NaN;
   const climbMs = perf.climbRate;
 
   // Era-aware agility score combining low wing loading, pitch/roll rates, low turn drag, and low-speed authority.
@@ -379,7 +384,7 @@ function computeMetrics(spec: AircraftSpec): PlaneMetrics {
 
   const diveKmh = spec.overspeed && Number.isFinite(spec.overspeed.vne) ? spec.overspeed.vne * 3.6 : NaN;
 
-  return { hp, engineKind, mass: spec.mass, stallKmh, topKmh, climbMs, agility, diveKmh };
+  return { hp, engineKind, mass: spec.mass, stallKmh, topKmh, topAltitude, climbMs, agility, diveKmh };
 }
 
 /** How well the airframe takes hits (spec.toughness: damage taken is divided by it). */
@@ -480,7 +485,7 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
     enemy ? ERA_ORDER.indexOf(eraOf(enemy)) : 0,
   );
   const topRange: [number, number] = maxEraIdx <= 0 ? [125, 232] : maxEraIdx === 1 ? [200, 460] : [300, 660];
-  const climbRange: [number, number] = maxEraIdx <= 0 ? [3.0, 9.5] : maxEraIdx === 1 ? [6.0, 15.0] : [8.0, 21.0];
+  const climbRange: [number, number] = maxEraIdx <= 0 ? [2.5, 8.5] : maxEraIdx === 1 ? [6.0, 15.0] : [8.0, 18.0];
   const diveRange: [number, number] = maxEraIdx <= 0 ? [200, 350] : maxEraIdx === 1 ? [350, 620] : [450, 820];
 
   const bars = document.createElement('div');
@@ -490,7 +495,7 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
     rows.push({
       label: 'Top speed',
       pct: clampPct(m.topKmh, topRange[0], topRange[1]),
-      value: `${Math.round(m.topKmh)} km/h`,
+      value: `${Math.round(m.topKmh)} km/h` + (m.topAltitude > 0 ? ` at ${(Math.round(m.topAltitude / 100) * 100).toLocaleString('en-US')} m` : ''),
       enemyPct: em && Number.isFinite(em.topKmh) ? clampPct(em.topKmh, topRange[0], topRange[1]) : undefined,
     });
   }

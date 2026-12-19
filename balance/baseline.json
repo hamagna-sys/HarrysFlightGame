@@ -6,24 +6,24 @@
    "planes": {
     "nieuport-17": {
      "duels": 240,
-     "wins": 102,
-     "shot": 0,
-     "accident": 0
+     "wins": 103,
+     "shot": 1,
+     "accident": 1
     },
     "fokker-eiii": {
      "duels": 240,
-     "wins": 0,
-     "shot": 75,
-     "accident": 27
+     "wins": 2,
+     "shot": 67,
+     "accident": 36
     }
    },
    "pairs": [
     {
      "a": "nieuport-17",
      "b": "fokker-eiii",
-     "aWins": 102,
-     "bWins": 0,
-     "draws": 138
+     "aWins": 103,
+     "bWins": 2,
+     "draws": 135
     }
    ]
   },
@@ -33,24 +33,24 @@
    "planes": {
     "albatros-dv": {
      "duels": 240,
-     "wins": 47,
-     "shot": 43,
-     "accident": 22
+     "wins": 49,
+     "shot": 44,
+     "accident": 31
     },
     "sopwith-triplane": {
      "duels": 240,
-     "wins": 65,
+     "wins": 75,
      "shot": 45,
-     "accident": 2
+     "accident": 4
     }
    },
    "pairs": [
     {
      "a": "albatros-dv",
      "b": "sopwith-triplane",
-     "aWins": 47,
-     "bWins": 65,
-     "draws": 128
+     "aWins": 49,
+     "bWins": 75,
+     "draws": 116
     }
    ]
   },
@@ -60,26 +60,26 @@
    "planes": {
     "sopwith-camel": {
      "duels": 720,
-     "wins": 173,
-     "shot": 206,
-     "accident": 43
+     "wins": 187,
+     "shot": 173,
+     "accident": 32
     },
     "spad-xiii": {
      "duels": 720,
-     "wins": 182,
-     "shot": 124,
-     "accident": 19
+     "wins": 181,
+     "shot": 192,
+     "accident": 28
     },
     "fokker-dr1": {
      "duels": 720,
-     "wins": 200,
-     "shot": 202,
+     "wins": 257,
+     "shot": 207,
      "accident": 7
     },
     "se5a": {
      "duels": 720,
-     "wins": 224,
-     "shot": 171,
+     "wins": 216,
+     "shot": 193,
      "accident": 9
     }
    },
@@ -87,44 +87,44 @@
     {
      "a": "sopwith-camel",
      "b": "spad-xiii",
-     "aWins": 35,
-     "bWins": 71,
-     "draws": 134
+     "aWins": 55,
+     "bWins": 61,
+     "draws": 124
     },
     {
      "a": "sopwith-camel",
      "b": "fokker-dr1",
-     "aWins": 77,
-     "bWins": 82,
-     "draws": 81
+     "aWins": 75,
+     "bWins": 76,
+     "draws": 89
     },
     {
      "a": "sopwith-camel",
      "b": "se5a",
-     "aWins": 61,
-     "bWins": 95,
+     "aWins": 57,
+     "bWins": 68,
+     "draws": 115
+    },
+    {
+     "a": "spad-xiii",
+     "b": "fokker-dr1",
+     "aWins": 71,
+     "bWins": 85,
      "draws": 84
     },
     {
      "a": "spad-xiii",
-     "b": "fokker-dr1",
-     "aWins": 64,
-     "bWins": 46,
-     "draws": 130
-    },
-    {
-     "a": "spad-xiii",
      "b": "se5a",
-     "aWins": 47,
-     "bWins": 62,
-     "draws": 131
+     "aWins": 49,
+     "bWins": 80,
+     "draws": 111
     },
     {
      "a": "fokker-dr1",
      "b": "se5a",
-     "aWins": 72,
-     "bWins": 67,
-     "draws": 101
+     "aWins": 96,
+     "bWins": 68,
+     "draws": 76
     }
    ]
   },
@@ -134,71 +134,71 @@
    "planes": {
     "fokker-dvii": {
      "duels": 720,
-     "wins": 133,
-     "shot": 208,
-     "accident": 4
+     "wins": 162,
+     "shot": 174,
+     "accident": 9
     },
     "fokker-dviii": {
      "duels": 720,
-     "wins": 180,
-     "shot": 105,
-     "accident": 10
+     "wins": 163,
+     "shot": 94,
+     "accident": 17
     },
     "junkers-di": {
      "duels": 720,
      "wins": 128,
-     "shot": 86,
-     "accident": 28
+     "shot": 87,
+     "accident": 27
     },
     "sopwith-dolphin": {
      "duels": 720,
-     "wins": 190,
+     "wins": 144,
      "shot": 178,
-     "accident": 12
+     "accident": 11
     }
    },
    "pairs": [
     {
      "a": "fokker-dvii",
      "b": "fokker-dviii",
-     "aWins": 45,
-     "bWins": 67,
-     "draws": 128
+     "aWins": 57,
+     "bWins": 61,
+     "draws": 122
     },
     {
      "a": "fokker-dvii",
      "b": "junkers-di",
-     "aWins": 25,
-     "bWins": 59,
-     "draws": 156
+     "aWins": 29,
+     "bWins": 60,
+     "draws": 151
     },
     {
      "a": "fokker-dvii",
      "b": "sopwith-dolphin",
-     "aWins": 63,
-     "bWins": 86,
-     "draws": 91
+     "aWins": 76,
+     "bWins": 62,
+     "draws": 102
     },
     {
      "a": "fokker-dviii",
      "b": "junkers-di",
-     "aWins": 36,
-     "bWins": 19,
-     "draws": 185
+     "aWins": 35,
+     "bWins": 22,
+     "draws": 183
     },
     {
      "a": "fokker-dviii",
      "b": "sopwith-dolphin",
-     "aWins": 77,
-     "bWins": 51,
-     "draws": 112
+     "aWins": 67,
+     "bWins": 32,
+     "draws": 141
     },
     {
      "a": "junkers-di",
      "b": "sopwith-dolphin",
-     "aWins": 50,
-     "bWins": 53,
-     "draws": 137
+     "aWins": 46,
+     "bWins": 50,
+     "draws": 144
     }
    ]
   },
@@ -208,71 +208,71 @@
    "planes": {
     "a6m2-zero": {
      "duels": 720,
-     "wins": 227,
-     "shot": 131,
-     "accident": 10
+     "wins": 299,
+     "shot": 135,
+     "accident": 5
     },
     "spitfire-mk1a": {
      "duels": 720,
-     "wins": 227,
-     "shot": 103,
+     "wins": 297,
+     "shot": 114,
      "accident": 6
     },
     "bf109-e": {
      "duels": 720,
-     "wins": 193,
-     "shot": 131,
-     "accident": 12
+     "wins": 220,
+     "shot": 180,
+     "accident": 14
     },
     "p40-warhawk": {
      "duels": 720,
-     "wins": 67,
-     "shot": 287,
-     "accident": 36
+     "wins": 62,
+     "shot": 364,
+     "accident": 60
     }
    },
    "pairs": [
     {
      "a": "a6m2-zero",
      "b": "spitfire-mk1a",
-     "aWins": 47,
-     "bWins": 66,
-     "draws": 127
+     "aWins": 61,
+     "bWins": 68,
+     "draws": 111
     },
     {
      "a": "a6m2-zero",
      "b": "bf109-e",
-     "aWins": 67,
-     "bWins": 48,
-     "draws": 125
+     "aWins": 99,
+     "bWins": 45,
+     "draws": 96
     },
     {
      "a": "a6m2-zero",
      "b": "p40-warhawk",
-     "aWins": 113,
+     "aWins": 139,
      "bWins": 27,
-     "draws": 100
+     "draws": 74
     },
     {
      "a": "spitfire-mk1a",
      "b": "bf109-e",
-     "aWins": 52,
-     "bWins": 44,
-     "draws": 144
+     "aWins": 74,
+     "bWins": 45,
+     "draws": 121
     },
     {
      "a": "spitfire-mk1a",
      "b": "p40-warhawk",
-     "aWins": 109,
-     "bWins": 17,
-     "draws": 114
+     "aWins": 155,
+     "bWins": 14,
+     "draws": 71
     },
     {
      "a": "bf109-e",
      "b": "p40-warhawk",
-     "aWins": 101,
-     "bWins": 23,
-     "draws": 116
+     "aWins": 130,
+     "bWins": 21,
+     "draws": 89
     }
    ]
   }

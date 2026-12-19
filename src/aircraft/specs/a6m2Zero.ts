@@ -21,19 +21,26 @@ export const a6m2Zero: AircraftSpec = {
   engineType: 'Radial',
 
   toughness: 0.85, // no armour or self-sealing tanks: light, but it burns
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 435 }, { altitude: 4_550, kmh: 533 }],
+    climb: { altitude: 6_000, seconds: 447 },
+    source:
+      '270 mph at sea level in US tests of a captured A6M2; 533 km/h at 4,550 m and 6,000 m in 7 min 27 s are the Japanese figures.',
+  },
   mass: 2410,
   wingArea: 22.44,
 
   clAlpha: 5.2,
   stallAlpha: 0.29,
-  cd0: 0.0152,
+  cd0: 0.0169,
   inducedDragK: 0.052,
   sideForceCoef: 1.15,
   idleDrag: 0.018,
 
-  enginePower: 710_000, // 952 hp Sakae 12
+  enginePower: 650_000, // about 870 hp Sakae 12 at sea level
+  criticalAltitude: 4_550, // Sakae 12 rated altitude
   staticThrust: 7_700,
-  propEfficiency: 0.80,
+  propEfficiency: 0.68, // installed: propeller, cooling drag and climb rating, fitted to the climb time
   engineSpool: 2.5,
   propeller: {
     rotation: 1,

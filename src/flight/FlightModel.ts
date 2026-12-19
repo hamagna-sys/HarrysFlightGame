@@ -1,9 +1,10 @@
 import { Euler, Quaternion, Vector3 } from 'three';
+import { airDensity, SEA_LEVEL_DENSITY, thrustAvailable } from '../aircraft/powerplant';
 import type { AircraftSpec } from '../aircraft/types';
 import { clamp } from './math';
 
 export const GRAVITY = 9.81;
-export const SEA_LEVEL_DENSITY = 1.225;
+export { airDensity, SEA_LEVEL_DENSITY };
 
 /**
  * Aircraft-local axis convention used everywhere in the game:
@@ -40,10 +41,6 @@ export interface Rates {
   pitch: number;
   yaw: number;
   roll: number;
-}
-
-export function airDensity(altitude: number): number {
-  return SEA_LEVEL_DENSITY * Math.exp(-Math.max(0, altitude) / 8500);
 }
 
 /** Lift coefficient: linear up to the stall, then a soft drop-off. */
@@ -516,11 +513,7 @@ export class FlightModel {
     this.gLoad = _aero.dot(_up) / (mass * GRAVITY);
 
     const boost = this.wepActive ? 1 + s.wep!.powerBoost : 1;
-    const propThrust = (s.enginePower * boost * s.propEfficiency) / Math.max(speed, 1);
-    const thrust =
-      this.powerFactor *
-      this.misfire() *
-      this.throttle * Math.min(s.staticThrust * boost, propThrust) * Math.sqrt(rho / SEA_LEVEL_DENSITY);
+    const thrust = this.powerFactor * this.misfire() * this.throttle * thrustAvailable(s, speed, this.position.y, boost);
 
     _force.copy(_aero).addScaledVector(_fwd, thrust);
     _force.y -= mass * GRAVITY;

@@ -20,19 +20,26 @@ export const spitfireMkIa: AircraftSpec = {
   planeType: 'Fighter',
   engineType: 'Inline',
 
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 460 }, { altitude: 5_760, kmh: 570 }],
+    climb: { altitude: 6_096, seconds: 462 },
+    source:
+      'A&AEE trials of N.3171 with a constant-speed propeller at +6¼ lb boost: 283 mph at sea level, 354 mph at 18,900 ft. 20,000 ft in about 7.7 minutes.',
+  },
   mass: 2624,
   wingArea: 22.48,
 
   clAlpha: 5.1,
   stallAlpha: 0.295,
-  cd0: 0.0135,
+  cd0: 0.0146,
   inducedDragK: 0.056,
   sideForceCoef: 1.15,
   idleDrag: 0.018,
 
-  enginePower: 820_000, // 1,100 hp Merlin III combat rating
+  enginePower: 656_000, // 880 hp Merlin III at sea level, +6¼ lb boost
+  criticalAltitude: 5_500, // Merlin III full-throttle height
   staticThrust: 8_300,
-  propEfficiency: 0.82,
+  propEfficiency: 0.69, // installed: propeller, cooling drag and climb rating, fitted to the climb time
   engineSpool: 2.5,
   propeller: {
     rotation: 1,

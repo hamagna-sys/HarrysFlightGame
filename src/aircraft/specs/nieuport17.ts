@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass 560 kg, wing area 14.75 m², span 8.16 m, length 5.80 m
- *   top speed ~175 km/h, stall ~76 km/h, climb ~7 m/s, ceiling ~5,300 m
+ *   top speed ~175 km/h, stall ~76 km/h, ceiling ~5,300 m
+ *   (timed climb and sources: see `historical` below)
  *   synchronised Vickers on the nose plus a .303 Lewis on the top wing
  *
  * Character: featherweight 1916 sesquiplane dogfighter. Light on the stick, climbs
@@ -25,18 +26,24 @@ export const nieuport17: AircraftSpec = {
   niche: 'Agile Scout',
   planeType: 'Fighter',
 
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 175 }],
+    climb: { altitude: 3_000, seconds: 690 },
+    source:
+      '110 hp Le Rhone. 3,000 m in 11.5 minutes is the commonly quoted figure; not checked against a primary source.',
+  },
   mass: 560,
   wingArea: 14.75,
 
   clAlpha: 4.55,
   stallAlpha: 0.3,
-  cd0: 0.052,
+  cd0: 0.0519,
   inducedDragK: 0.075,
   sideForceCoef: 1.0,
   idleDrag: 0.015,
 
   enginePower: 82_000, // 110 hp
-  staticThrust: 2_600,
+  staticThrust: 1_770,
   propEfficiency: 0.72,
   engineSpool: 3.0,
   propeller: {

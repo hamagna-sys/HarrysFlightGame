@@ -32,6 +32,14 @@
   target, it was close to unkillable in a player's hands. Back to toughness 1.1 (Sturdy) and its
   original handling; the Nieuport 17, which historically ended the "Fokker Scourge", now shoots it down
   more than twice as often in AI duels.
+- Fidelity pass: engine power now changes with altitude. WW1 engines fade from the ground up, so each
+  plane has a real ceiling; the WW2 fighters hold full power to a critical altitude, so they are 7-15%
+  slower on the deck than before and reach their famous top speeds at 4,400-5,500 m. Every fighter
+  carries a `historical` block (top speed, a timed climb, the source) and tests/historical.test.ts
+  checks the spec reproduces it and that the performance estimate matches the flight model. Climb
+  rates, which were 20-70% too high, now match the timed climbs. The D.VII is the BMW-engined D.VII F.
+  The AI sizes up a matchup at the height the fight is at. The Gotha has no historical block: the
+  model cannot reproduce its ceiling.
 - Balance tool (`npm run balance`, see balance/README.md): AI-vs-AI duels inside every era and tier,
   compared with a saved baseline and per-pair targets, so a change to a plane or to the AI shows its
   effect on every matchup.

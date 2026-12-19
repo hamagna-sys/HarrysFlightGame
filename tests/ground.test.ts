@@ -80,7 +80,7 @@ describe('on the ground', () => {
     expect(liftOff!.kmh).toBeLessThan(110);
     expect(maxSwing).toBeGreaterThan(0.03); // you feel the rotary pull left...
     expect(maxSwing).toBeLessThan(0.2); // ...but stay on the strip
-    expect(fm.position.y - GROUND).toBeGreaterThan(80); // climbing away
+    expect(fm.position.y - GROUND).toBeGreaterThan(60); // climbing away
   });
 
   it('raises the tail during the take-off run when aiming at the horizon', () => {

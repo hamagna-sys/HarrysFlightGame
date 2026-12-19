@@ -5,7 +5,8 @@ import type { AircraftSpec } from '../types';
  *
  * Real figures this spec is tuned to (sea level unless noted):
  *   loaded mass 605 kg, wing area 10.7 m² (thick cantilever parasol), span 8.34 m, length 5.86 m
- *   top speed ~200-204 km/h (127 mph), stall ~84 km/h, climb ~7.5-8.5 m/s, ceiling ~6,300 m
+ *   top speed ~200-204 km/h (127 mph), stall ~84 km/h, ceiling ~6,300 m
+ *   (timed climb and sources: see `historical` below)
  *   two synchronised 7.92 mm LMG 08/15 "Spandau" machine guns, 500 rounds each
  *
  * Character: clean cantilever parasol monoplane with no external struts or wires,
@@ -24,19 +25,25 @@ export const fokkerDVIII: AircraftSpec = {
   niche: 'Parasol Interceptor',
   planeType: 'Fighter',
 
+  historical: {
+    topSpeed: [{ altitude: 0, kmh: 202 }],
+    climb: { altitude: 1_000, seconds: 150 },
+    source:
+      '110 hp Oberursel. Climb figures for the type disagree widely (the often quoted 4,000 m in 10.75 minutes is beyond what the engine allows here), so this is a middle estimate.',
+  },
   mass: 605,
   wingArea: 10.7,
 
   // Thick, high-lift cantilever airfoil: keeps stall speed reasonable despite the small wing area.
   clAlpha: 4.9,
   stallAlpha: 0.32,
-  cd0: 0.05, // zero bracing wires or interplane struts -> very clean for WW1
+  cd0: 0.0499, // zero bracing wires or interplane struts -> very clean for WW1
   inducedDragK: 0.065,
   sideForceCoef: 1.0,
   idleDrag: 0.014,
 
   enginePower: 82_000, // 110 hp
-  staticThrust: 2_850,
+  staticThrust: 2_280,
   propEfficiency: 0.78,
   engineSpool: 3.0,
   propeller: {
