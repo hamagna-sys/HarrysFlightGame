@@ -1664,6 +1664,29 @@ input {
   border-radius: 2px;
   background: var(--danger);
 }
+.dossier-dock[data-role='enemy'] {
+  border-color: rgba(239, 100, 88, 0.45);
+}
+.enemy-role-chip {
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #ffb0a8;
+  border-color: rgba(239, 100, 88, 0.55);
+  background: rgba(239, 100, 88, 0.16);
+}
+.dossier-dock[data-role='enemy'] .stat-fill {
+  background: linear-gradient(90deg, #b84239 0%, var(--danger) 100%);
+}
+.dossier-dock[data-role='enemy'] .stat-enemy-tick {
+  background: var(--hud);
+  box-shadow: 0 0 4px rgba(168, 245, 190, 0.75);
+}
+.dossier-dock[data-role='enemy'] .enemy-legend {
+  color: var(--hud);
+}
+.dossier-dock[data-role='enemy'] .enemy-legend::before {
+  background: var(--hud);
+}
 
 /* Bottom Launch Dock */
 .launch-dock {

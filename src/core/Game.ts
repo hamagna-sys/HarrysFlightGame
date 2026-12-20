@@ -3,6 +3,7 @@ import { fieldPoint } from '../world/Airfield';
 import { bindControlSettings } from '../ui/controlSettings';
 import { loadUnitSystem, saveUnitSystem, UNIT_SETS, type UnitSystem } from '../ui/units';
 import { Aircraft } from '../aircraft/Aircraft';
+import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import { DEFAULT_AIRCRAFT, DEFAULT_ENEMY } from '../aircraft/specs';
 import type { AircraftSpec } from '../aircraft/types';
 import { CameraRig } from '../camera/CameraRig';
@@ -91,6 +92,7 @@ export class Game {
   private paused = false;
   private lastPausedAt = 0;
   private overlayMode: 'hangar' | 'pause' = 'hangar';
+  private showcaseRole: 'player' | 'enemy' = 'player';
   private showcaseYaw = 0;
   private showcasePitch = 0.04;
   private showcaseZoom = 1;
@@ -98,6 +100,8 @@ export class Game {
   private showcaseLastX = 0;
   private showcaseLastY = 0;
   private readonly planeSize: number;
+  private readonly enemyPreview: Aircraft | null;
+  private readonly enemyPreviewSize: number;
   private readonly flyBtn: HTMLButtonElement | null;
   private readonly pauseContext: HTMLElement | null;
 
@@ -128,6 +132,7 @@ export class Game {
 
     this.world = new World(this.scene, map, { includeGermanBalloons: this.mode.balloons === 0 });
     const spec = options.aircraft ?? DEFAULT_AIRCRAFT;
+    const enemySpec = options.enemy ?? DEFAULT_ENEMY;
     this.player = new Aircraft(spec);
     this.player.fm.ground = this.world;
     this.throttle = new ThrottleLever(!!spec.wep, THROTTLE_RATE);
@@ -139,7 +144,7 @@ export class Game {
       this.scene,
       this.world,
       this.fighter,
-      options.enemy ?? DEFAULT_ENEMY,
+      enemySpec,
       enemyCount,
       {
         onPlayerHit: () => (this.hitMarker = 1),
@@ -156,6 +161,18 @@ export class Game {
     // Frame the chase camera to the aircraft's size (tuned on an ~11 m wingspan).
     const size = Math.max(this.player.model.size.wingspan, this.player.model.size.length);
     this.planeSize = size;
+    if (this.mode.hasEnemies) {
+      const preview = new Aircraft(enemySpec);
+      preview.fm.ground = this.world;
+      applyLivery(preview.model.root, ENEMY_LIVERIES[enemySpec.modelId] ?? {});
+      preview.model.root.visible = false;
+      this.scene.add(preview.model.root);
+      this.enemyPreview = preview;
+      this.enemyPreviewSize = Math.max(preview.model.size.wingspan, preview.model.size.length);
+    } else {
+      this.enemyPreview = null;
+      this.enemyPreviewSize = size;
+    }
     this.rig.chaseDistance = size * 1.35;
     this.rig.chaseHeight = size * 0.29;
     const baseSensitivity = this.rig.sensitivity;
@@ -199,6 +216,7 @@ export class Game {
       e.stopPropagation();
       this.paused = true;
       this.overlayMode = 'hangar';
+      if (this.showcaseRole === 'enemy') this.syncEnemyPreviewPose();
       this.syncOverlayState();
     });
     this.overlay.querySelector('.pause-backdrop')?.addEventListener('click', (e) => {
@@ -272,11 +290,44 @@ export class Game {
     }
   }
 
+  /** Switch which aircraft the live 3D Hangar showcases ('player' or 'enemy'). */
+  setShowcaseRole(role: 'player' | 'enemy'): void {
+    const next = role === 'enemy' && this.enemyPreview ? 'enemy' : 'player';
+    this.showcaseRole = next;
+    if (next === 'enemy') this.syncEnemyPreviewPose();
+    this.syncShowcaseVisibility();
+  }
+
+  private showingEnemyInHangar(): boolean {
+    return !this.running && this.overlayMode === 'hangar' && this.showcaseRole === 'enemy' && this.enemyPreview !== null;
+  }
+
+  private syncEnemyPreviewPose(): void {
+    const preview = this.enemyPreview;
+    if (!preview) return;
+    const { fm } = this.player;
+    if (fm.onGround && preview.spec.gear) {
+      preview.fm.placeOnGround(fm.position.x, fm.position.z, fm.heading());
+    } else {
+      preview.fm.reset(fm.position, fm.heading(), preview.spec.cruiseSpeed, AIR_START_THROTTLE);
+      preview.fm.orientation.copy(fm.orientation);
+    }
+    preview.savePrevious();
+    preview.syncVisual(0, 1);
+  }
+
+  private syncShowcaseVisibility(): void {
+    const showEnemy = this.showingEnemyInHangar();
+    this.player.model.root.visible = !showEnemy && !this.crashed;
+    if (this.enemyPreview) this.enemyPreview.model.root.visible = showEnemy;
+  }
+
   private syncOverlayState(): void {
     const running = this.running;
     this.overlay.classList.toggle('hidden', running);
     this.overlay.dataset.view = this.overlayMode;
     this.hudRoot.classList.toggle('hud-hidden', !running && this.overlayMode === 'hangar');
+    this.syncShowcaseVisibility();
     if (this.flyBtn) {
       this.flyBtn.textContent = this.hasLaunched
         ? 'Resume Flight'
@@ -407,6 +458,8 @@ export class Game {
     this.accumulator = 0;
     this.hitMarker = this.hurt = 0;
     this.player.fm.forward(this.heldAim);
+    this.syncEnemyPreviewPose();
+    this.syncShowcaseVisibility();
   }
 
   /** Full match restart. */
@@ -501,15 +554,19 @@ export class Game {
 
     const player = this.player;
     const inHangar = !running && this.overlayMode === 'hangar';
+    const showEnemy = this.showingEnemyInHangar();
     if (inHangar && !this.showcaseDragging) {
       this.showcaseYaw += dt * 0.16;
     }
     player.syncVisual(
-      inHangar ? dt * (this.player.fm.onGround ? 0.08 : 0.18) : running && !this.crashed ? dt : 0,
+      inHangar && !showEnemy ? dt * (this.player.fm.onGround ? 0.08 : 0.18) : running && !this.crashed ? dt : 0,
       this.accumulator / PHYSICS_DT,
       this.fighter.damage.enginePowers(),
       this.fighter.gunners?.localAims(),
     );
+    if (showEnemy && this.enemyPreview) {
+      this.enemyPreview.syncVisual(dt * (this.enemyPreview.fm.onGround ? 0.08 : 0.18), 1);
+    }
     this.battle.update(dt, this.accumulator / PHYSICS_DT, running, this.camera.position);
     const wreckPos = this.crashed ? this.battle.playerWreckPosition() : null;
     if (this.crashed && this.rig.mode !== 'chase') {
@@ -517,13 +574,17 @@ export class Game {
       this.player.animator.setView(this.rig.toggleMode());
     }
     const camTarget = wreckPos ?? player.renderPosition;
+    const showcaseTarget = showEnemy && this.enemyPreview ? this.enemyPreview.renderPosition : camTarget;
+    const showcaseOrientation =
+      showEnemy && this.enemyPreview ? this.enemyPreview.renderOrientation : player.renderOrientation;
+    const showcaseSize = showEnemy && this.enemyPreview ? this.enemyPreviewSize : this.planeSize;
     const gunnerStation = this.gunnerSeat >= 0 ? this.fighter.gunners?.stations[this.gunnerSeat] : undefined;
     if (inHangar) {
       this.rig.updateShowcase(
         dt,
-        camTarget,
-        player.renderOrientation,
-        this.planeSize,
+        showcaseTarget,
+        showcaseOrientation,
+        showcaseSize,
         this.showcaseYaw,
         this.showcasePitch,
         this.showcaseZoom,
@@ -531,7 +592,7 @@ export class Game {
     } else {
       this.rig.update(dt, freeLook, camTarget, player.renderOrientation, player.model.eye, gunnerStation?.localPos);
     }
-    this.world.update(this.camera.position, camTarget);
+    this.world.update(this.camera.position, inHangar ? showcaseTarget : camTarget);
     this.rig.shake = running && !this.crashed ? player.fm.buffet : 0;
     if (running) {
       this.hitMarker = Math.max(0, this.hitMarker - dt * 4);

@@ -189,19 +189,33 @@ export function groupAircraft(list: readonly AircraftSpec[], mode: PlaneSortMode
  * Hangar aircraft selector (shared single roster toggling Your Plane / Enemy),
  * era filter pills, sort toggles, matchup strip, and right-side dossier briefing.
  */
-export function bindPlanePicker(overlay: HTMLElement, player: AircraftSpec, enemy: AircraftSpec, hasEnemies: boolean): void {
+export function bindPlanePicker(
+  overlay: HTMLElement,
+  player: AircraftSpec,
+  enemy: AircraftSpec,
+  hasEnemies: boolean,
+  onRoleChange?: (role: PlaneRole) => void,
+): PlaneRole {
   const eraTag = player.year ? ` · ${eraOf(player)} ${player.year}` : '';
   const subtitle = overlay.querySelector<HTMLElement>('.subtitle');
   if (subtitle) subtitle.textContent = `Flying the ${player.name}${eraTag}`;
 
+  const dossierDock = overlay.querySelector<HTMLElement>('.dossier-dock');
   const dossierName = overlay.querySelector<HTMLElement>('.dossier-name');
-  if (dossierName) dossierName.textContent = player.name;
-
   const blurb = overlay.querySelector<HTMLElement>('.plane-blurb');
-  if (blurb) blurb.textContent = player.description;
+  const badgesRoot = overlay.querySelector<HTMLElement>('.dossier-badges');
+  const statsRoot = overlay.querySelector<HTMLElement>('.plane-stats');
 
-  renderDossierBadges(overlay.querySelector<HTMLElement>('.dossier-badges'), player);
-  renderStats(overlay.querySelector<HTMLElement>('.plane-stats'), player, hasEnemies ? enemy : null);
+  const renderDossier = (role: PlaneRole) => {
+    const viewingEnemy = hasEnemies && role === 'enemy';
+    const shown = viewingEnemy ? enemy : player;
+    const compare = hasEnemies ? (viewingEnemy ? player : enemy) : null;
+    if (dossierDock) dossierDock.dataset.role = viewingEnemy ? 'enemy' : 'player';
+    if (dossierName) dossierName.textContent = shown.name;
+    if (blurb) blurb.textContent = shown.description;
+    renderDossierBadges(badgesRoot, shown, viewingEnemy);
+    renderStats(statsRoot, shown, compare, viewingEnemy ? 'enemy' : 'player');
+  };
 
   const playerRoot = overlay.querySelector<HTMLElement>('.planes');
   const enemyRoot = overlay.querySelector<HTMLElement>('.enemies');
@@ -222,11 +236,13 @@ export function bindPlanePicker(overlay: HTMLElement, player: AircraftSpec, enem
   let activeRole: PlaneRole = hasEnemies ? loadPickerRole() : 'player';
   const roleBtns = overlay.querySelectorAll<HTMLButtonElement>('.role-btn');
   const applyRole = (role: PlaneRole) => {
-    activeRole = role;
-    savePickerRole(role);
-    roleBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.role === role));
-    playerRoot?.classList.toggle('active', role === 'player');
-    enemyRoot?.classList.toggle('active', role === 'enemy');
+    activeRole = hasEnemies ? role : 'player';
+    savePickerRole(activeRole);
+    roleBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.role === activeRole));
+    playerRoot?.classList.toggle('active', activeRole === 'player');
+    enemyRoot?.classList.toggle('active', activeRole === 'enemy');
+    renderDossier(activeRole);
+    onRoleChange?.(activeRole);
   };
   roleBtns.forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -336,6 +352,7 @@ export function bindPlanePicker(overlay: HTMLElement, player: AircraftSpec, enem
       sortRoot.appendChild(b);
     }
   }
+  return activeRole;
 }
 
 interface PlaneMetrics {
@@ -397,11 +414,18 @@ function loadoutSummary(spec: AircraftSpec): string {
   return parts.length > 0 ? parts.join(' · ') : 'Unarmed';
 }
 
-function renderDossierBadges(root: HTMLElement | null, spec: AircraftSpec): void {
+function renderDossierBadges(root: HTMLElement | null, spec: AircraftSpec, isEnemy = false): void {
   if (!root) return;
   const tier = tierOf(spec);
   const grade = nicheGradeOf(spec);
   const badges: HTMLElement[] = [];
+
+  if (isEnemy) {
+    const roleChip = document.createElement('span');
+    roleChip.className = 'stat-chip enemy-role-chip';
+    roleChip.textContent = 'Enemy';
+    badges.push(roleChip);
+  }
 
   const eraChip = document.createElement('span');
   eraChip.className = 'stat-chip era-chip';
@@ -424,10 +448,15 @@ function renderDossierBadges(root: HTMLElement | null, spec: AircraftSpec): void
   root.replaceChildren(...badges);
 }
 
-function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: AircraftSpec | null): void {
+function renderStats(
+  root: HTMLElement | null,
+  spec: AircraftSpec,
+  compare: AircraftSpec | null,
+  role: PlaneRole = 'player',
+): void {
   if (!root) return;
   const m = computeMetrics(spec);
-  const em = enemy && enemy.id !== spec.id ? computeMetrics(enemy) : null;
+  const cm = compare && compare.id !== spec.id ? computeMetrics(compare) : null;
 
   // Compact 2×2 key specs grid
   const specsGrid = document.createElement('div');
@@ -467,7 +496,7 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
   // Pick bar scale bounds from the higher era between player and enemy.
   const maxEraIdx = Math.max(
     ERA_ORDER.indexOf(eraOf(spec)),
-    enemy ? ERA_ORDER.indexOf(eraOf(enemy)) : 0,
+    compare ? ERA_ORDER.indexOf(eraOf(compare)) : 0,
   );
   const topRange: [number, number] = maxEraIdx <= 0 ? [125, 232] : maxEraIdx === 1 ? [200, 460] : [300, 660];
   const climbRange: [number, number] = maxEraIdx <= 0 ? [2.5, 8.5] : maxEraIdx === 1 ? [6.0, 15.0] : [8.0, 18.0];
@@ -477,13 +506,13 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
 
   const bars = document.createElement('div');
   bars.className = 'stat-bars';
-  const rows: { label: string; pct: number; value: string; enemyPct?: number }[] = [];
+  const rows: { label: string; pct: number; value: string; comparePct?: number }[] = [];
   if (Number.isFinite(m.topKmh)) {
     rows.push({
       label: m.topAltitude > 0 ? `Top at ${(m.topAltitude / 1000).toFixed(1)} km` : 'Top speed',
       pct: clampPct(m.topKmh, topRange[0], topRange[1]),
       value: `${Math.round(m.topKmh)} km/h`,
-      enemyPct: em && Number.isFinite(em.topKmh) ? clampPct(em.topKmh, topRange[0], topRange[1]) : undefined,
+      comparePct: cm && Number.isFinite(cm.topKmh) ? clampPct(cm.topKmh, topRange[0], topRange[1]) : undefined,
     });
   }
   if (Number.isFinite(m.climbMs)) {
@@ -491,7 +520,7 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
       label: 'Climb',
       pct: clampPct(m.climbMs, climbRange[0], climbRange[1]),
       value: `${m.climbMs.toFixed(1)} m/s`,
-      enemyPct: em && Number.isFinite(em.climbMs) ? clampPct(em.climbMs, climbRange[0], climbRange[1]) : undefined,
+      comparePct: cm && Number.isFinite(cm.climbMs) ? clampPct(cm.climbMs, climbRange[0], climbRange[1]) : undefined,
     });
   }
   // A quicker circle is better, so the bar runs the other way.
@@ -501,21 +530,21 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
       label: 'Full circle',
       pct: turnPct(m.turnSeconds),
       value: `${m.turnSeconds.toFixed(1)} s`,
-      enemyPct: em && Number.isFinite(em.turnSeconds) ? turnPct(em.turnSeconds) : undefined,
+      comparePct: cm && Number.isFinite(cm.turnSeconds) ? turnPct(cm.turnSeconds) : undefined,
     });
   }
   rows.push({
     label: 'Roll',
     pct: clampPct(m.rollDeg, rollRange[0], rollRange[1]),
     value: `${Math.round(m.rollDeg)}°/s`,
-    enemyPct: em ? clampPct(em.rollDeg, rollRange[0], rollRange[1]) : undefined,
+    comparePct: cm ? clampPct(cm.rollDeg, rollRange[0], rollRange[1]) : undefined,
   });
   if (Number.isFinite(m.diveKmh)) {
     rows.push({
       label: 'Dive limit',
       pct: clampPct(m.diveKmh, diveRange[0], diveRange[1]),
       value: `${Math.round(m.diveKmh)} km/h`,
-      enemyPct: em && Number.isFinite(em.diveKmh) ? clampPct(em.diveKmh, diveRange[0], diveRange[1]) : undefined,
+      comparePct: cm && Number.isFinite(cm.diveKmh) ? clampPct(cm.diveKmh, diveRange[0], diveRange[1]) : undefined,
     });
   }
 
@@ -524,9 +553,10 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
     label: 'Toughness',
     pct: clampPct(tough, 0.7, 1.6),
     value: toughnessWord(tough),
-    enemyPct: em && enemy ? clampPct(enemy.toughness ?? 1, 0.7, 1.6) : undefined,
+    comparePct: cm && compare ? clampPct(compare.toughness ?? 1, 0.7, 1.6) : undefined,
   });
 
+  const compareLabel = role === 'enemy' ? 'Your' : 'Enemy';
   for (const r of rows) {
     const line = document.createElement('div');
     line.className = 'stat-row';
@@ -541,11 +571,11 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
     fill.className = 'stat-fill';
     fill.style.width = `${r.pct}%`;
     track.appendChild(fill);
-    if (r.enemyPct !== undefined) {
+    if (r.comparePct !== undefined) {
       const tick = document.createElement('div');
       tick.className = 'stat-enemy-tick';
-      tick.style.left = `${r.enemyPct}%`;
-      tick.title = `Enemy ${r.label.toLowerCase()}`;
+      tick.style.left = `${r.comparePct}%`;
+      tick.title = `${compareLabel} ${r.label.toLowerCase()}`;
       track.appendChild(tick);
     }
 
@@ -558,10 +588,13 @@ function renderStats(root: HTMLElement | null, spec: AircraftSpec, enemy: Aircra
   }
 
   const children: HTMLElement[] = [specsGrid, bars];
-  if (em && enemy) {
+  if (cm && compare) {
     const legend = document.createElement('div');
     legend.className = 'enemy-legend';
-    legend.textContent = `Marker vs ${enemy.shortName ?? enemy.name}`;
+    legend.textContent =
+      role === 'enemy'
+        ? `Marker vs Your ${compare.shortName ?? compare.name}`
+        : `Marker vs ${compare.shortName ?? compare.name}`;
     children.push(legend);
   }
   root.replaceChildren(...children);

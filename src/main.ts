@@ -27,15 +27,16 @@ async function main() {
   const enemyCount = chooseEnemyCount(params, mode);
   const aircraft = choosePlane('player', params);
   const enemy = choosePlane('enemy', params);
-  bindMapPicker(document.getElementById('overlay')!, map, mode, startMode, enemyCount);
-  bindPlanePicker(document.getElementById('overlay')!, aircraft, enemy, mode.hasEnemies);
+  const overlay = document.getElementById('overlay')!;
+  bindMapPicker(overlay, map, mode, startMode, enemyCount);
 
   const game = new Game(
     document.getElementById('app')!,
     document.getElementById('hud')!,
-    document.getElementById('overlay')!,
+    overlay,
     { autoplay: params.has('autoplay'), map, mode, startMode, enemyCount, aircraft, enemy },
   );
+  bindPlanePicker(overlay, aircraft, enemy, mode.hasEnemies, (role) => game.setShowcaseRole(role));
   game.start();
 
   // Test hook for headless checks only.
