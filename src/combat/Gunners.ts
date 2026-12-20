@@ -38,6 +38,8 @@ export interface GunnerStation {
   cooldown: number;
   /** Where an AI gunner is pointing its gun (world, unit), or null before it has a target. */
   aim: Vector3 | null;
+  /** Aircraft-local aim direction (unit) used to animate `gun_ring` / `gun_pivot`, or null at rest. */
+  localAim: Vector3 | null;
   /** Seconds left of the current burst, and of the pause before the next. */
   burst: number;
   pause: number;
@@ -71,6 +73,7 @@ export class GunnerBattery {
   readonly stations: GunnerStation[];
   ammo: number;
   readonly maxAmmo: number;
+  private readonly aimList: (Vector3 | null)[];
 
   constructor(
     readonly spec: GunSpec,
@@ -90,18 +93,30 @@ export class GunnerBattery {
         pitchMax: m.pitchMax,
         cooldown: 0,
         aim: null,
+        localAim: null,
         burst: 0,
         pause: 0,
         tracking: null,
         seenVel: new Vector3(),
       };
     });
+    this.aimList = this.stations.map(() => null);
     this.maxAmmo = this.ammo = spec.ammo * Math.max(1, this.stations.length);
   }
 
   reload(): void {
     this.ammo = this.maxAmmo;
-    for (const s of this.stations) s.cooldown = 0;
+    for (const s of this.stations) {
+      s.cooldown = 0;
+      s.aim = null;
+      s.localAim = null;
+    }
+  }
+
+  /** Current aircraft-local aim unit vectors for each station (used by ModelAnimator for gun rings). */
+  localAims(): readonly (Vector3 | null)[] {
+    for (let i = 0; i < this.stations.length; i++) this.aimList[i] = this.stations[i].localAim;
+    return this.aimList;
   }
 
   /** Seconds between rounds for a single turret gun. */
@@ -134,7 +149,10 @@ export class GunnerBattery {
     playerAimWorld?: Vector3,
   ): void {
     if (!owner.alive || this.ammo <= 0) {
-      for (const s of this.stations) s.cooldown = Math.max(0, s.cooldown - dt);
+      for (const s of this.stations) {
+        s.cooldown = Math.max(0, s.cooldown - dt);
+        s.localAim = null;
+      }
       return;
     }
 
@@ -144,12 +162,27 @@ export class GunnerBattery {
     for (const s of this.stations) {
       s.cooldown -= dt;
 
+      // Knocked-out gunner cannot traverse or fire their gun.
+      if (!owner.damage.gunnerAlive(s.index)) {
+        s.cooldown = Math.max(0, s.cooldown);
+        s.burst = 0;
+        s.tracking = null;
+        s.localAim = null;
+        continue;
+      }
+
       if (s.index === playerSeat) {
+        if (playerAimWorld) {
+          _localDir.copy(playerAimWorld).normalize().applyQuaternion(_qInv);
+          if (!s.localAim) s.localAim = new Vector3();
+          s.localAim.copy(_localDir);
+        } else {
+          s.localAim = null;
+        }
         if (!playerTrigger || !playerAimWorld) {
           s.cooldown = Math.max(0, s.cooldown);
           continue;
         }
-        _localDir.copy(playerAimWorld).normalize().applyQuaternion(_qInv);
         if (!isDirectionInGunnerArc(s, _localDir)) {
           s.cooldown = Math.max(0, s.cooldown);
           continue;
@@ -182,6 +215,7 @@ export class GunnerBattery {
         s.cooldown = Math.max(0, s.cooldown);
         s.burst = 0;
         s.tracking = null;
+        s.localAim = null;
         continue;
       }
 
@@ -192,12 +226,14 @@ export class GunnerBattery {
         s.seenVel.copy(bestTarget.fm.velocity);
       } else s.seenVel.lerp(bestTarget.fm.velocity, Math.min(1, dt / AI_GUNNER_READ_TIME));
       leadDirection(_worldPos, fm.velocity, bestTarget.fm.position, s.seenVel, this.spec.muzzleVelocity, _aimDir);
-      // Swing the gun onto the target at a hand-held gun's pace: a fighter that jinks or
-      // crosses quickly is hard to follow. A fresh target is picked up from where the gun
-      // rests, pointing along its arc.
+      // Swing the gun onto the target at a hand-held gun's pace (slower when wounded).
+      const wound = owner.damage.gunnerWound(s.index);
+      const slew = AI_GUNNER_SLEW * (1 - 0.55 * wound);
       if (!s.aim) s.aim = new Vector3(0, 0, s.facing === 'front' ? -1 : 1).applyQuaternion(fm.orientation);
       const gap = s.aim.angleTo(_aimDir);
-      if (gap > 1e-4) s.aim.lerp(_aimDir, Math.min(1, (AI_GUNNER_SLEW * dt) / gap)).normalize();
+      if (gap > 1e-4) s.aim.lerp(_aimDir, Math.min(1, (slew * dt) / gap)).normalize();
+      if (!s.localAim) s.localAim = new Vector3();
+      s.localAim.copy(s.aim).applyQuaternion(_qInv).normalize();
       if (s.pause > 0 || s.aim.angleTo(_aimDir) > AI_GUNNER_ON_TARGET) {
         s.cooldown = Math.max(0, s.cooldown);
         continue;
@@ -206,8 +242,8 @@ export class GunnerBattery {
       if (s.burst <= 0) s.burst = 1.2 + rng() * 1.6;
       s.burst -= dt;
       if (s.burst <= 0) s.pause = 0.8 + rng() * 1.2;
-      // Worse at long range: a ring-mounted gun with iron sights, firing from a moving aircraft.
-      const spread = this.spec.dispersion + AI_GUNNER_SPREAD * (0.5 + 0.5 * (bestDist / AI_GUNNER_RANGE));
+      // Worse at long range and when wounded: a ring-mounted gun with iron sights, firing from a moving aircraft.
+      const spread = this.spec.dispersion + AI_GUNNER_SPREAD * (0.5 + 0.5 * (bestDist / AI_GUNNER_RANGE)) + wound * 0.03;
       while (s.cooldown <= 0 && this.ammo > 0) {
         this.fireRound(s, s.aim, owner, bullets, rng, spread, -s.cooldown);
         s.cooldown += this.interval;

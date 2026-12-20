@@ -36,14 +36,14 @@ export const sopwithDolphin: AircraftSpec = {
 
   clAlpha: 4.3,
   stallAlpha: 0.262,
-  cd0: 0.0357,
+  cd0: 0.0307,
   inducedDragK: 0.106,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 149_000, // 200 hp
-  staticThrust: 2_450,
-  propEfficiency: 0.76,
+  staticThrust: 3_020,
+  propEfficiency: 0.68,
   engineSpool: 2.2,
   propeller: {
     rotation: -1, // geared Hispano-Suiza

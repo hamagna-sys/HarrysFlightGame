@@ -7,7 +7,8 @@ const SHAPES: { zone: HitZone; svg: string }[] = [
   { zone: 'fuselage', svg: '<path d="M44 17 Q50 15 56 17 L55 72 L50 82 L45 72 Z"/>' },
   { zone: 'tail', svg: '<path d="M46 72 L30 76 L32 82 L48 80 L50 88 L52 80 L68 82 L70 76 L54 72 Z"/>' },
   { zone: 'fuel', svg: '<rect x="46" y="45" width="8" height="10" rx="2"/>' },
-  { zone: 'pilot', svg: '<ellipse cx="50" cy="39" rx="3.4" ry="4.6"/>' },
+  { zone: 'pilot', svg: '<ellipse cx="50" cy="37" rx="3.4" ry="4.4"/>' },
+  { zone: 'gunner', svg: '<ellipse cx="50" cy="58" rx="3.1" ry="4.0"/>' },
   { zone: 'engine', svg: '<path d="M44 18 Q44 7 50 5 Q56 7 56 18 Z"/>' },
 ];
 
@@ -45,11 +46,12 @@ export class DamageDiagram {
   }
 
   /** @param jammedGuns how many guns are jammed (drawn red from the left). */
-  update(health: Map<HitZone, number>, jammedGuns: number, status: string[], onFire: boolean): void {
-    const key = [...health.values()].map((h) => h.toFixed(2)).join() + jammedGuns + status.join() + onFire;
+  update(health: Map<HitZone, number>, jammedGuns: number, status: string[], onFire: boolean, hasGunner = false): void {
+    const key = [...health.values()].map((h) => h.toFixed(2)).join() + jammedGuns + status.join() + onFire + hasGunner;
     if (key === this.last) return;
     this.last = key;
     for (const [zone, g] of this.parts) {
+      if (zone === 'gunner') g.style.display = hasGunner ? '' : 'none';
       const h = health.get(zone) ?? 1;
       g.setAttribute('fill', healthColour(h));
       g.classList.toggle('gone', h <= 0);

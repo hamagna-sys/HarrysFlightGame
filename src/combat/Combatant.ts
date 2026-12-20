@@ -62,7 +62,7 @@ export class Combatant {
     this.enginePoint.copy(this.enginePoints[0]);
 
     const engineSides = this.enginePoints.map((pt) => (pt.x < -0.25 ? -1 : pt.x > 0.25 ? 1 : 0));
-    this.damage = new DamageModel(engineSides, spec.toughness ?? 1);
+    this.damage = new DamageModel(engineSides, spec.toughness ?? 1, this.aircraft.model.gunners.length);
 
     const fuel = this.hitBoxes.find((b) => b.zone === 'fuel');
     if (fuel) fuel.box.getCenter(this.fuelPoint).setY(fuel.box.min.y);
@@ -72,9 +72,10 @@ export class Combatant {
       return m.node.getWorldPosition(new Vector3()).sub(this.aircraft.model.root.position);
     });
     this.guns = spec.guns && muzzles.length ? new GunBattery(spec.guns, muzzles) : null;
+    const gunnerSpec = spec.gunnerGuns ?? spec.guns;
     this.gunners =
-      spec.guns && this.aircraft.model.gunners.length > 0
-        ? new GunnerBattery(spec.guns, this.aircraft.model.gunners, this.aircraft.model.root.position)
+      gunnerSpec && this.aircraft.model.gunners.length > 0
+        ? new GunnerBattery(gunnerSpec, this.aircraft.model.gunners, this.aircraft.model.root.position)
         : null;
     this.bombsRemaining = spec.bombs?.count ?? 0;
   }

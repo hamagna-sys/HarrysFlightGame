@@ -65,8 +65,8 @@ export function matchup(own: AircraftSpec, their: AircraftSpec, altitude = 0): M
 
 /** An energy fighter's fight: climb into the merge ('gain'), then fight with its speed ('engage'). */
 type EnergyPhase = 'gain' | 'engage' | 'extend';
-/** How to get a fighter off its tail. */
-type Escape = 'break' | 'dive' | 'climb';
+/** How to get a fighter off its tail (two-seaters can hold pursuers in their rear gunner's arc). */
+type Escape = 'break' | 'dive' | 'climb' | 'gunner';
 
 /**
  * The enemy's brain. It decides where to point the nose and when to shoot, then
@@ -74,22 +74,24 @@ type Escape = 'break' | 'dive' | 'climb';
  * It fights to its plane's strengths against the plane it is fighting (see `matchup`):
  *
  *   - Too low, or about to hit the ground: climb away.
- *   - Someone on its tail and aiming at it: get away the way its plane does best. A steep
+ *   - Someone on its tail and aiming at it: get away the way its plane does best. A two-seater
+ *     with a living rear gunner weaves gently to keep the attacker in its gunner's arc (breaking
+ *     hard if the attacker closes inside 120 m or knocks out the gunner). Otherwise a steep
  *     spiral dive from a plane it out-dives, a climb from one it far out-climbs (only with a
- *     head start), otherwise a hard break to one side, switching sides. A dive that hasn't
- *     shaken the attacker off after 12 s (a climb, 6 s) becomes a break.
+ *     head start), or a hard break to one side, switching sides. A dive that hasn't shaken the
+ *     attacker off after 12 s (a climb, 6 s) becomes a break.
  *   - Turns as well as the target: chase it round, aiming ahead, and fire short bursts.
  *   - Turns worse, but is faster, climbs or dives better: fight with energy. Climb on the way
  *     into the first merge to come down on the target with height in hand, and never pull
  *     itself slow chasing a better turner: below a speed floor it eases the turn and lets the
- *     nose drop to keep its speed.
+ *     nose drop a little to keep its speed up.
  *     If it has the power (the WW2 fighters), it fights in the vertical, pulling up through its
  *     turns instead of turning flat with the better turner.
  *
  *     And it never turns to face a better turner that is already behind it: that is a race the
- *     turner wins. If it can outrun or out-dive the target it breaks away instead, straight and
- *     slightly downhill at full power, until it has the room to turn round and come back
- *     head-on (`breakAway`). Without the speed for that, it has to turn and fight.
+ *     turner wins. If it has a live rear gunner it holds the pursuer in the rear gun's arc;
+ *     otherwise if it can outrun or out-dive the target it breaks away straight and slightly
+ *     downhill at full power until it has room to turn round (`breakAway`).
  *
  * `skill` (0..1) sets how quickly it reacts, how steady its aim is and how keen it is to shoot.
  */
@@ -126,6 +128,20 @@ export class EnemyPilot {
     self.fm.forward(this.aim);
   }
 
+  /** True when this aircraft has a living rear-facing gunner with ammunition remaining. */
+  hasActiveRearGunner(): boolean {
+    const g = this.self.gunners;
+    if (!g || g.ammo <= 0) return false;
+    return g.stations.some((s) => s.facing === 'rear' && this.self.damage.gunnerAlive(s.index));
+  }
+
+  /** True when this aircraft has a living front-facing gunner with ammunition remaining. */
+  hasActiveFrontGunner(): boolean {
+    const g = this.self.gunners;
+    if (!g || g.ammo <= 0) return false;
+    return g.stations.some((s) => s.facing === 'front' && this.self.damage.gunnerAlive(s.index));
+  }
+
   /** The matchup at the height the fight is at now, worked out afresh every 500 m of height. */
   private matchupNow(target: Combatant): Matchup {
     const their = target.aircraft.spec;
@@ -160,8 +176,19 @@ export class EnemyPilot {
       this.escapeTime = 0;
     }
     this.escapeTime += dt;
-    // A run that hasn't shaken the attacker off within a few seconds becomes a hard break.
-    if (mode === 'evade' && this.escape !== 'break' && this.escapeTime > (this.escape === 'dive' ? 12 : 6) && this.attackerDistance < 450) this.escape = 'break';
+    // If the gunner is knocked out or the attacker closes right onto our tail, abandon the gunner weave and break hard.
+    if (mode === 'evade' && this.escape === 'gunner' && (!this.hasActiveRearGunner() || this.attackerDistance < 120)) {
+      this.escape = 'break';
+    }
+    // A dive or climb run that hasn't shaken the attacker off within a few seconds becomes a hard break.
+    if (
+      mode === 'evade' &&
+      (this.escape === 'dive' || this.escape === 'climb') &&
+      this.escapeTime > (this.escape === 'dive' ? 12 : 6) &&
+      this.attackerDistance < 450
+    ) {
+      this.escape = 'break';
+    }
     if (mode === 'attack' && this.mode !== 'attack') {
       this.energyPhase = 'gain';
       this.phaseTime = 0;
@@ -177,6 +204,8 @@ export class EnemyPilot {
       _flat.normalize();
       const climb = !target || !target.alive ? 0.12 : 0.35;
       _want.copy(_flat).multiplyScalar(Math.cos(climb)).setY(Math.sin(climb));
+    } else if (mode === 'evade' && this.escape === 'gunner') {
+      this.presentRearGunner(target!);
     } else if (mode === 'evade' && this.escape !== 'break') {
       // Run for it: straight away from the attacker, diving or climbing at full power.
       _away.copy(pos).sub(target!.fm.position).setY(0);
@@ -204,6 +233,17 @@ export class EnemyPilot {
       _want.copy(_flat).multiplyScalar(0.9).addScaledVector(_fwd, 0.4);
       _want.y = -0.08;
       _want.normalize();
+    } else if (this.useRearGunnerInFight(target!, m!)) {
+      this.presentRearGunner(target!);
+    } else if (!this.self.guns && this.hasActiveFrontGunner()) {
+      // Front-gunner-only aircraft (e.g. FE.2b): point the nose smoothly toward the target so the observer can fire.
+      _toTarget.copy(target!.fm.position).sub(pos);
+      const dist = _toTarget.length();
+      _want.copy(_toTarget).normalize();
+      // Keep the target slightly above the nose line for a clear turret arc, and don't ram.
+      _want.y = Math.max(-0.25, Math.min(0.35, _want.y - 0.06));
+      _want.normalize();
+      if (dist < 85) _want.set(_fwd.x, 0.45, _fwd.z).normalize();
     } else if (m!.energyFighter && this.energyPhase === 'gain' && this.gainHeight(target!, m!)) {
       wep = true;
     } else if (m!.energyFighter && this.breakAway(target!, m!, ground)) {
@@ -258,6 +298,43 @@ export class EnemyPilot {
     c.throttle = fm.spinning || nearVne ? 0 : 1;
     c.wep = wep && !nearVne;
     c.airbrake = false;
+  }
+
+  /**
+   * Hold a pursuing enemy inside the rear gunner's fire arc: fly smoothly away from the
+   * target with a gentle sinusoidal weave to throw off their fixed guns while giving our
+   * rear gunner a steady, unobstructed shot (keeping the target slightly above our tail).
+   */
+  private presentRearGunner(t: Combatant): void {
+    const fm = this.self.fm;
+    _away.copy(fm.position).sub(t.fm.position).setY(0);
+    if (_away.lengthSq() < 1) _away.set(_fwd.x, 0, _fwd.z);
+    _away.normalize();
+    // Lateral perpendicular to `_away` for a gentle, steady weave inside the rear arc.
+    const weave = Math.sin(this.time * 1.15 + this.phase) * 0.28;
+    _flat.set(_away.x - _away.z * weave, 0, _away.z + _away.x * weave).normalize();
+    // Slight pitch adjustment so the attacker stays slightly above our tail plane (clear of the fin).
+    const dy = t.fm.position.y - fm.position.y;
+    const pitch = dy < -10 ? -0.1 : dy > 60 ? 0.08 : 0.02;
+    _want.copy(_flat).multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
+  }
+
+  /**
+   * Decide whether a two-seater should actively keep the enemy astern for its rear gunner
+   * instead of turning into a losing dogfight (or when it has no forward fixed guns).
+   */
+  private useRearGunnerInFight(t: Combatant, m: Matchup): boolean {
+    if (!this.hasActiveRearGunner()) return false;
+    const fm = this.self.fm;
+    _toTarget.copy(t.fm.position).sub(fm.position);
+    const dist = _toTarget.length();
+    const behind = _fwd.angleTo(_toTarget) > 1.75;
+    // Pure rear-gunner plane (no fixed forward guns and no front gunner): always keep the enemy astern.
+    if (!this.self.guns && !this.hasActiveFrontGunner()) return dist < 480;
+    // Two-seater with nose gunner (e.g. FE.2b) or out-turned fighter two-seater: if the enemy is
+    // already behind us in rear-gunner range, hold them in the rear arc instead of losing a turn race.
+    if (!this.self.guns) return behind && dist > 120 && dist < 440;
+    return !m.turnsWell && behind && dist > 140 && dist < 440;
   }
 
   /**
@@ -321,6 +398,8 @@ export class EnemyPilot {
     const agl = fm.position.y - (ground ? ground.heightAt(fm.position.x, fm.position.z) : 0);
     const stall = this.stall;
     this.breakSide = this.rng() < 0.5 ? -1 : 1;
+    // Two-seaters with a living rear gunner keep the attacker in their rear arc instead of breaking blindly.
+    if (this.hasActiveRearGunner() && this.attackerDistance > 140 && this.attackerDistance < 480) return 'gunner';
     if (m.divesBetter && agl > 500) return 'dive';
     // Climbing away only works with a big climb advantage and a head start: otherwise a straight
     // climb is the easiest shot there is.

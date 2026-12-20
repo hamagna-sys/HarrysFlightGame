@@ -20,15 +20,26 @@ export function powerLapse(spec: AircraftSpec, altitude: number): number {
 
 /**
  * Full-throttle propeller thrust in newtons at a true airspeed and altitude. `boost` is the
- * power multiplier (1, or more on war emergency power). Thrust is power over speed, capped
- * at low speed by what the propeller can grip (spec.staticThrust).
+ * power multiplier (1, or more on war emergency power).
+ *
+ * Constant-speed propellers (WW2+) hold peak efficiency across the speed range, capped only by
+ * static grip at low speed: `min(grip, power * propEfficiency / speed)`.
+ * Fixed-pitch propellers (WW1) roll off smoothly from `grip` at rest toward `power * propEfficiency / speed`
+ * via `(grip^-4 + tp^-4)^(-1/4)`, modelling how fixed wooden blades load down the engine at climb
+ * speeds while delivering strong static thrust off the ground and full power near top speed.
  */
 export function thrustAvailable(spec: AircraftSpec, speed: number, altitude: number, boost = 1): number {
   const lapse = powerLapse(spec, altitude);
   const power = spec.enginePower * boost * lapse;
   // Static thrust goes with (power² × density)^(1/3).
   const grip = spec.staticThrust * Math.cbrt(boost * boost * lapse * lapse * (airDensity(altitude) / SEA_LEVEL_DENSITY));
-  return Math.min(grip, (power * spec.propEfficiency) / Math.max(speed, 1));
+  if (grip <= 0 || power <= 0) return 0;
+  const tp = (power * spec.propEfficiency) / Math.max(speed, 0.5);
+  const fixedPitch = spec.propeller?.fixedPitch ?? (spec.era ?? 'WW1') === 'WW1';
+  if (!fixedPitch) return Math.min(grip, tp);
+  const r = grip / tp;
+  const r2 = r * r;
+  return grip / Math.pow(1 + r2 * r2, 0.25);
 }
 
 /**

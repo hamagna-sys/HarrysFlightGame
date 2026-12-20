@@ -41,15 +41,15 @@ export const fokkerDVII: AircraftSpec = {
   // Thick, high-lift wings: they stall late (a high stall angle) and gently.
   clAlpha: 4.0,
   stallAlpha: 0.32,
-  cd0: 0.0449, // thick wings and a boxy nose radiator: draggy at speed
+  cd0: 0.0470, // thick wings and a boxy nose radiator: draggy at speed
   inducedDragK: 0.058, // the thick wings keep their lift well in climbs and turns
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 138_000, // 185 hp BMW IIIa
   criticalAltitude: 1_800, // high-compression engine: full throttle only above about 2 km
-  staticThrust: 2_650,
-  propEfficiency: 0.75,
+  staticThrust: 3_360,
+  propEfficiency: 0.78,
   engineSpool: 2.2,
   propeller: {
     rotation: 1,

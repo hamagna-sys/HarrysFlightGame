@@ -1,5 +1,5 @@
 import { Box3, Matrix4, Mesh, Vector3 } from 'three';
-import { HIT_ZONES, type AircraftModel, type ModelReport } from '../aircraft/model/contract';
+import { CORE_HIT_ZONES, type AircraftModel, type ModelReport } from '../aircraft/model/contract';
 import type { GeminiData } from './geminiImport';
 
 /** One line of the Model Lab checklist. */
@@ -43,18 +43,27 @@ export function checkModel(model: AircraftModel, report: ModelReport, data: Gemi
   }
   const realGuns = (data?.armament ?? []).reduce((t, a) => t + (a.count ?? 0), 0);
   if (model.muzzles.length > 0) {
-    if (realGuns > 0 && realGuns !== model.muzzles.length) {
+    if (realGuns > 0 && realGuns !== model.muzzles.length && model.gunners.length === 0) {
       out.push({ level: 'warn', text: `${model.muzzles.length} gun muzzles, but the real one had ${realGuns} guns.` });
     } else {
-      out.push({ level: 'pass', text: `${model.muzzles.length} guns` });
+      out.push({ level: 'pass', text: `${model.muzzles.length} fixed gun${model.muzzles.length > 1 ? 's' : ''}` });
     }
   }
-  const missingZones = HIT_ZONES.filter((z) => !model.hitZones.has(z));
+  if (model.gunners.length > 0) {
+    out.push({
+      level: 'pass',
+      text: `${model.gunners.length} gunner station${model.gunners.length > 1 ? 's' : ''}`,
+    });
+  }
+  const missingZones = CORE_HIT_ZONES.filter((z) => !model.hitZones.has(z));
   out.push(
     missingZones.length === 0
-      ? { level: 'pass', text: 'All 7 damage zones' }
+      ? { level: 'pass', text: 'All 7 core damage zones' }
       : { level: 'warn', text: `Missing damage zones: ${missingZones.join(', ')} (hits there do nothing).` },
   );
+  if (model.gunners.length > 0 && !model.hitZones.has('gunner')) {
+    out.push({ level: 'warn', text: 'Missing "hit_gunner" damage zone (defensive gunner cannot be hit).' });
+  }
 
   // Hinges: each control surface should hang BEHIND its pivot (the pivot sits on the hinge line).
   for (const s of model.surfaces) {

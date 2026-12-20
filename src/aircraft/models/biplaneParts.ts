@@ -116,3 +116,77 @@ export function balkenkreuz(size: number): Group {
   });
   return g;
 }
+
+/**
+ * Animated defensive ring mount (`gun_ring_N` + `gun_pivot_N` + gunner figure hidden in gunner view)
+ * plus the `gunner_N` mount anchor node.
+ * Built facing `facing`: `'rear'` points along +Z at rest; `'front'` points along -Z at rest.
+ */
+export function buildGunnerRing(opts: {
+  index: number;
+  position: Vector3;
+  facing: 'front' | 'rear';
+  label: string;
+  yawHalfArc: number;
+  pitchMin: number;
+  pitchMax: number;
+  ringRadius?: number;
+  twin?: boolean;
+  jacket?: number;
+  steel: MeshStandardMaterial;
+}): { visual: Group; anchor: Object3D } {
+  const { index, position, facing, label, yawHalfArc, pitchMin, pitchMax, steel } = opts;
+  const r = opts.ringRadius ?? 0.36;
+  const dirZ = facing === 'front' ? -1 : 1;
+
+  const visual = new Group();
+  visual.position.copy(position);
+
+  // Fixed Scarff / Parabellum steel ring rim on the cockpit coaming.
+  const rim = new Mesh(new RingGeometry(r - 0.035, r + 0.02, 16), steel);
+  rim.rotation.x = -Math.PI / 2;
+  visual.add(rim);
+
+  // Traversing turret ring (`gun_ring_N`) rotates about local Y.
+  const ring = new Group();
+  ring.name = `gun_ring_${index}`;
+  // Twin curved yoke arms rising from the ring to carry the gun pivot.
+  for (const s of [-1, 1]) {
+    ring.add(bar(new Vector3(s * r * 0.72, 0.0, dirZ * r * 0.55), new Vector3(s * 0.14, 0.24, dirZ * r * 0.85), 0.016, steel, 5));
+  }
+  ring.add(bar(new Vector3(-0.14, 0.24, dirZ * r * 0.85), new Vector3(0.14, 0.24, dirZ * r * 0.85), 0.016, steel, 5));
+
+  // Gunner figure standing inside the ring (rotates with ring, hidden when player enters gunner view).
+  const gunner = new Group();
+  gunner.userData.hideInGunner = true;
+  const leather = mat(0x3b2416, { roughness: 0.9 });
+  add(gunner, new Mesh(new BoxGeometry(0.38, 0.34, 0.26), mat(opts.jacket ?? 0x4b3a28)), 0, 0.02, -dirZ * 0.10);
+  add(gunner, new Mesh(new BoxGeometry(0.19, 0.19, 0.21), leather), 0, 0.26, -dirZ * 0.06);
+  add(gunner, new Mesh(new BoxGeometry(0.19, 0.042, 0.05), mat(0x9fb7c0, { metalness: 0.6, roughness: 0.2 })), 0, 0.28, dirZ * 0.05);
+  ring.add(gunner);
+
+  // Elevating gun mount (`gun_pivot_N`) rotates about local X.
+  const pivot = new Group();
+  pivot.name = `gun_pivot_${index}`;
+  pivot.position.set(0, 0.24, dirZ * r * 0.85);
+  const offsets = opts.twin ? [-0.085, 0.085] : [0];
+  const brass = mat(0x9a7b42, { metalness: 0.6, roughness: 0.35 });
+  for (const gx of offsets) {
+    // Cooling jacket + barrel + spade grip + top pan drum magazine (Lewis / Parabellum).
+    add(pivot, new Mesh(new BoxGeometry(0.065, 0.075, 0.34), steel), gx, 0, dirZ * 0.02);
+    add(pivot, new Mesh(new BoxGeometry(0.055, 0.055, 0.62), steel), gx, 0.01, dirZ * 0.40);
+    add(pivot, new Mesh(new BoxGeometry(0.03, 0.03, 0.18), steel), gx, 0.01, dirZ * 0.78);
+    add(pivot, new Mesh(new CircleGeometry(0.105, 12).rotateX(-Math.PI / 2), brass), gx, 0.085, dirZ * 0.08);
+    add(pivot, new Mesh(new BoxGeometry(0.09, 0.045, 0.18), steel), gx, 0.065, dirZ * 0.08);
+  }
+  ring.add(pivot);
+  visual.add(ring);
+
+  // Contract anchor node (`gunner_N`) at eye/gun height.
+  const anchor = new Object3D();
+  anchor.name = `gunner_${index}`;
+  anchor.position.set(position.x, position.y + 0.34, position.z);
+  anchor.userData = { label, facing, yawHalfArc, pitchMin, pitchMax };
+
+  return { visual, anchor };
+}

@@ -84,6 +84,33 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0x1b3a7a: 0x141414, // roundel blue -> black
     0xa82424: 0x141414, // roundel red -> black
   },
+  // Airco DH.2: dark crimson-maroon enemy pusher scheme with black markings.
+  'airco-dh2': {
+    0x5c553b: 0x6f221d, // PC10 olive -> deep maroon
+    0xdccfa9: 0xa2b0bc, // linen -> pale blue-grey
+    0x1b3a7a: 0x141414, // roundel blue -> black
+    0xa82424: 0x141414, // roundel red -> black
+  },
+  // Royal Aircraft Factory FE.2b: dark slate-navy enemy pusher scheme.
+  'raf-fe2b': {
+    0x57523a: 0x2c3b4c, // PC10 olive -> slate navy
+    0xd9cda8: 0x9aa4ac, // linen -> pale grey
+    0x1b3a7a: 0x141414, // roundel blue -> black
+    0xa82424: 0x141414, // roundel red -> black
+  },
+  // Bristol F.2b Fighter: dark charcoal-green & steel enemy two-seater scheme.
+  'bristol-f2b': {
+    0x4f4b34: 0x2b3442, // PC10 olive -> dark steel blue
+    0xd8cca8: 0x99a4ad, // linen -> muted grey
+    0x1b3a7a: 0x141414, // roundel blue -> black
+    0xa82424: 0x141414, // roundel red -> black
+  },
+  // Halberstadt CL.II: dark navy & ochre Schlachtstaffel enemy scheme.
+  'halberstadt-clii': {
+    0x465836: 0x253244, // olive green -> dark navy
+    0x6b5263: 0x9b7a26, // mauve -> ochre gold
+    0x9b2420: 0xd4a428, // red spinner -> yellow spinner
+  },
   // Gotha G.V: night-raider dark slate & charcoal enemy scheme.
   'gotha-gv': {
     0x99b3c2: 0x2f3b47, // sky blue upper -> dark slate

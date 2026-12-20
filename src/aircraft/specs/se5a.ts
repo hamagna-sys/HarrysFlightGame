@@ -37,14 +37,14 @@ export const se5a: AircraftSpec = {
 
   clAlpha: 4.35,
   stallAlpha: 0.27,
-  cd0: 0.0333,
+  cd0: 0.0337,
   inducedDragK: 0.118,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 149_000, // 200 hp
-  staticThrust: 2_570,
-  propEfficiency: 0.76,
+  staticThrust: 3_370,
+  propEfficiency: 0.79,
   engineSpool: 2.2,
   propeller: {
     rotation: -1, // geared Hispano-Suiza

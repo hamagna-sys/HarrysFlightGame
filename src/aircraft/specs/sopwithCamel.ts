@@ -41,14 +41,14 @@ export const sopwithCamel: AircraftSpec = {
   // Biplane: draggy (struts, wires), and the two wings interfere, so a lower lift slope.
   clAlpha: 4.2,
   stallAlpha: 0.26,
-  cd0: 0.036,
+  cd0: 0.0372,
   inducedDragK: 0.088,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 97_000, // 130 hp
-  staticThrust: 2_100,
-  propEfficiency: 0.72,
+  staticThrust: 3_020,
+  propEfficiency: 0.75,
   engineSpool: 3,
   propeller: {
     // Clerget rotaries turn clockwise seen from the cockpit.

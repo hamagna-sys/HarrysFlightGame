@@ -38,14 +38,14 @@ export const albatrosDV: AircraftSpec = {
 
   clAlpha: 4.4,
   stallAlpha: 0.29,
-  cd0: 0.0479,
+  cd0: 0.0475,
   inducedDragK: 0.095,
   sideForceCoef: 1.0,
   idleDrag: 0.015,
 
   enginePower: 134_000, // 180 hp
-  staticThrust: 2_440,
-  propEfficiency: 0.74,
+  staticThrust: 2_930,
+  propEfficiency: 0.77,
   engineSpool: 2.2,
   propeller: {
     rotation: 1, // direct-drive Mercedes D.IIIa

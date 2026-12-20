@@ -20,6 +20,15 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- WW1 fixed-pitch propeller thrust curve: WW1 aircraft now use a smooth fixed-pitch thrust roll-off
+  (`(grip^-4 + tp^-4)^(-1/4)`) instead of the constant-speed `min(grip, P·η/v)` clamp, while WW2+
+  aircraft keep constant-speed props. All 18 WW1 specs were refitted with realistic static thrust
+  (keeping engine powers unchanged), eliminating the flat low-speed thrust choke on inline fighters
+  like the SPAD XIII and SE5a and fixing grass runway take-off on the Handley Page O/400.
+- Pushers and two-seaters with rear gunners: added engine support for pusher propellers (no tail
+  prop-wash), unsynchronised guns, animated gunner rings/pivots, targetable `hit_gunner` zones,
+  rear-gunner HUD/damage diagram indicators, and two-seater AI defensive tactics, alongside four new
+  WW1 aircraft (Airco DH.2, RAF FE.2b, Bristol F.2b Fighter, Halberstadt CL.II).
 - Balance pass on every fighter, checked with AI-vs-AI duels inside each era and tier: a new per-plane
   toughness (rugged P-40E, SPAD XIII and Junkers D.I; fragile Zero and Dr.I) shown as a hangar
   bar; Spitfire firepower trimmed, Bf 109 E cannons and slats improved; D.VII hitboxes made the same size
@@ -112,30 +121,27 @@
   taildragger ground handling (tail-up run, torque swing, skid braking), landing flare, crash rules.
 
 ## Later / TODO
+- **Aircraft variants, engines & equipment:** selectable historical sub-variants, engine fits, and field
+  equipment per aircraft on the hangar/start screen — e.g. SPAD XIII (220 hp Hispano-Suiza 8Ba vs 235 hp
+  8Be / late high-compression), Fokker D.VII (160–180 hp Mercedes D.IIIa vs 185 hp BMW IIIa D.VII F),
+  SE5a (200 hp geared Hispano-Suiza vs direct-drive Wolseley Viper), Sopwith Camel (Clerget vs Bentley BR1),
+  plus selectable propeller pitches (climb vs speed), armament/twin-gun kits, bomb racks, and armour/radiator
+  field modifications.
 - **Plane paints & procedural textures (combine both methods):** offer multiple selectable historical paint
   schemes per plane on the start screen (saved per plane, with enemies automatically picking a distinct scheme)
   **combined with** procedural `CanvasTexture` finishes (German lozenge camouflage, ribbed doped linen,
   varnished wood grain, streaky Fokker brush paint, weathered metal).
-- **Feature: pusher planes** (for the Airco DH.2, FE.2b): the propeller sits behind the pilot. Check the model
-  contract and the propeller/engine code handle a prop aft of the CG, put prop wash on the tail only, give the
-  pilot a clear forward view, and let nose guns fire without a synchroniser.
-- **Feature: two-seaters with a rear gunner** (for the Bristol F.2b, 1½ Strutter, Halberstadt CL.II, Hannover CL.III,
-  Roland "Walfisch", RE.8, Salmson 2, Breguet 14, Junkers J.I): a flexible rear gun on a ring mount with its own
-  arc of fire. An AI gunner shoots at nearby enemies, and the player can switch into the gunner's seat. Needs a
-  gunner node and a gun-ring node in the model contract, a gunner damage zone, and AI that uses the gunner
-  (keeping enemies behind it).
 - **Feature: seaplanes and flying boats** (for the Hansa-Brandenburg W.12 / W.29, Macchi M.5, Felixstowe F.2A):
   floats or a hull instead of wheels. Needs water physics (buoyancy, drag that drops as the plane gets "on the step"),
   water take-off and landing, splash effects, and a start point on the water on maps with sea.
-- **Feature: bombers** (for the Gotha G.V, Handley Page O/400, Zeppelin-Staaken R.VI, Caproni Ca.3, Ilya Muromets):
-  more than one engine (each with its own propeller, damage and asymmetric thrust when one fails), several gunner
-  positions (uses the rear-gunner feature), bombs and a bomb sight, and bombing missions. Bombers also make good
-  big targets to escort or shoot down in fighter missions.
+- **Feature: bombers** (Gotha G.V and Handley Page O/400 already in-game; remaining: Zeppelin-Staaken R.VI,
+  Caproni Ca.3, Ilya Muromets): multi-engine, gunners, bombs and bomb sight are implemented; remaining giant
+  3- and 4-engine bombers can be added using the same contract.
 
 ## WW1 planes to add
 Variety of planes is a big theme of the game. The plan: Gemini drafts each plane in the Model Lab, Harry sends the
 Lab download, and Claude tidies it up and adds it as a built-in plane (flyable and as an enemy).
-Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I, Fokker D.VII, Royal Aircraft Factory SE5a, Albatros D.V, Nieuport 17, Fokker E.III Eindecker, Sopwith Triplane, Fokker D.VIII, Junkers D.I, Sopwith Dolphin.
+Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I, Fokker D.VII, Royal Aircraft Factory SE5a, Albatros D.V, Nieuport 17, Fokker E.III Eindecker, Sopwith Triplane, Fokker D.VIII, Junkers D.I, Sopwith Dolphin, Airco DH.2, Royal Aircraft Factory FE.2b, Bristol F.2b Fighter, Halberstadt CL.II, Gotha G.V, Handley Page O/400.
 The Model Lab's "Planes to build" list shows this list with each plane's status: keep `src/lab/planeList.ts` in step
 with it (and set `builtIn` there when a plane joins the game).
 
@@ -157,13 +163,15 @@ Most unusual-looking, good tests for Gemini: Junkers D.I and Sopwith Dolphin.
   struts in a star shape)
 - **Russia:** Sikorsky S-16 (1916)
 
+### Pushers & Two-seaters (features implemented — ready to add)
+- **Pushers** (both built-in!): Airco DH.2 (1916, built-in), FE.2b (1916, two-seat, built-in).
+- **Two-seaters with a rear gunner** (Bristol F.2b and Halberstadt CL.II built-in; remaining ready to add):
+  Sopwith 1½ Strutter, Hannover CL.III (biplane tail), LFG Roland C.II "Walfisch", RE.8, Salmson 2A2, Breguet 14, Junkers J.I (armoured).
+
 ### Need new features first (see the feature items under Later / TODO)
-- **Pushers** (propeller behind the pilot; check the model contract and prop wash): Airco DH.2 (1916), FE.2b (1916, two-seat).
-- **Two-seaters with a rear gunner** (needs an AI or player-switchable gunner): Bristol F.2b Fighter, Sopwith 1½ Strutter,
-  Halberstadt CL.II, Hannover CL.III (biplane tail), LFG Roland C.II "Walfisch", RE.8, Salmson 2A2, Breguet 14, Junkers J.I (armoured).
 - **Seaplanes and flying boats** (need water take-off and landing): Hansa-Brandenburg W.12 / W.29, Macchi M.5 (flying-boat fighter),
   Felixstowe F.2A.
-- **Bombers** (multiple engines and gunners; also great targets): Gotha G.V, Handley Page O/400, Zeppelin-Staaken R.VI,
+- **Bombers** (Gotha G.V and Handley Page O/400 built-in; remaining multi-engine giants): Zeppelin-Staaken R.VI,
   Caproni Ca.3, Sikorsky Ilya Muromets.
 
 ## WW2 & Interwar planes

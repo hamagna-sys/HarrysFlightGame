@@ -37,6 +37,9 @@ describe('planes to build', () => {
     expect(st('Royal Aircraft Factory SE5a')).toBe('in-game');
     expect(st('Fokker D.VIII')).toBe('in-game');
     expect(st('Pfalz D.III')).toBe('to-build');
-    expect(st('Bristol F.2b Fighter')).toBe('needs-feature');
+    expect(st('Airco DH.2')).toBe('in-game');
+    expect(st('Bristol F.2b Fighter')).toBe('in-game');
+    expect(st('Sopwith 1½ Strutter')).toBe('to-build');
+    expect(st('Felixstowe F.2A')).toBe('needs-feature');
   });
 });

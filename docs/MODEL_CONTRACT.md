@@ -45,11 +45,11 @@ A `.glb` file exported from Blender with the same node names works the same way.
 | --- | --- | --- |
 | `exterior` | Group with everything seen from outside | Always visible |
 | `cockpit` | Group with the cockpit interior (panel, dials, frame bars, gunsight). **Not inside `exterior`.** | Only visible in cockpit view |
-| `propeller`, `propeller_1`, `propeller_2`… | Pivot at the propeller hub, with spinner and blades inside it | Spins about its **local Z**. Optional `userData.spin`: `1` = clockwise seen from the cockpit, `-1` = anticlockwise. Leave it out to use the aircraft's spec; set it per prop for counter-rotating twins |
+| `propeller`, `propeller_1`, `propeller_2`… | Pivot at the propeller hub, with spinner and blades inside it | Spins about its **local Z**. Optional `userData.spin`: `1` = clockwise seen from the cockpit, `-1` = anticlockwise. Set `userData.pusher = true` (on the prop or root) for pusher propellers mounted aft of the pilot |
 | `aileron_L`, `aileron_R` | Pivot on the aileron hinge line, surface mesh inside it extending backwards | Rotates about **local X**; + = trailing edge **down** |
 | `elevator` (or `elevator_L` + `elevator_R`) | Same idea as ailerons | Local X; + = trailing edge down |
 | `rudder` (or `rudder_1`, `rudder_2` for twin tails) | Pivot on the rudder hinge line | Rotates about **local Y**; + = trailing edge to the **right (+X)** |
-| `muzzle_<weapon>_<n>` | Empty at the tip of each gun barrel, e.g. `muzzle_mg_1`, `muzzle_cannon_1` | Bullets fire along its -Z |
+| `muzzle_<weapon>_<n>` | Empty at the tip of each fixed gun barrel, e.g. `muzzle_mg_1`, `muzzle_cannon_1` (optional if the aircraft relies solely on `gunner_N` turrets) | Bullets fire along its -Z |
 
 A pivot's rest rotation is kept: the game adds deflection on top of it. So for a swept hinge, rotate the
 pivot so its local X axis runs along the hinge line.
@@ -62,9 +62,10 @@ pivot so its local X axis runs along the hinge line.
 | `airbrake`, `airbrake_1`, `airbrake_2`… | Pivot on each airbrake / dive-brake panel's hinge. Rotates about **local X** when the brakes open, by `userData.openAngle` radians (default 1.2; can be negative) |
 | `gear` | Group with all landing gear (shown when the gear is down) |
 | `exhaust_1`, `exhaust_2`… | Empties at exhaust outlets (for smoke and flames) |
-| `canopy` | Canopy glass and frame seen from outside; hidden in cockpit view. Any node with `userData.hideInCockpit = true` is hidden too |
-| `hit_engine` (or `hit_engine_1`, `hit_engine_2`…), `hit_pilot`, `hit_fuel`, `hit_wing_L`, `hit_wing_R`, `hit_tail`, `hit_fuselage` | Box meshes covering each damage zone. Multi-engine aircraft can supply `hit_engine_1`, `hit_engine_2`… matching `propeller_1`, `propeller_2`… so each engine smokes, burns and fails independently with asymmetric thrust. A zone may also be a group named `hit_<zone>` holding several box meshes: each box counts separately, so a biplane's wings are one thin box per wing and shots through the gap miss. The game hides them automatically |
-| `gunner_1`, `gunner_2`… | Empty `Object3D` at each defensive gunner mount/ring (eye & gun pivot). Optional `userData`: `label` (string, e.g. `"Dorsal Gunner"`), `facing` (`"front"` = `-Z` or `"rear"` = `+Z`, default `"rear"`), `yawHalfArc` (degrees left/right from facing, default `80`), `pitchMin` (degrees, default `-20`), `pitchMax` (degrees, default `75`). Used by AI gunners and the player gunner seat (`F`) |
+| `canopy` | Canopy glass and frame seen from outside; hidden in cockpit view. Any node with `userData.hideInCockpit = true` is hidden in cockpit view, and any node with `userData.hideInGunner = true` (such as a standing gunner figure) is hidden in gunner view |
+| `hit_engine` (or `hit_engine_1`, `hit_engine_2`…), `hit_pilot`, `hit_gunner` (or `hit_gunner_1`, `hit_gunner_2`…), `hit_fuel`, `hit_wing_L`, `hit_wing_R`, `hit_tail`, `hit_fuselage` | Box meshes covering each damage zone. Multi-engine aircraft can supply `hit_engine_1`, `hit_engine_2`… matching `propeller_1`, `propeller_2`…; two-seaters and bombers can supply `hit_gunner` (shared observer) or `hit_gunner_1`, `hit_gunner_2`… so gunners can be wounded or knocked out without destroying the airframe. A zone may also be a group named `hit_<zone>` holding several box meshes: each box counts separately, so a biplane's wings are one thin box per wing and shots through the gap miss. The game hides them automatically |
+| `gunner_1`, `gunner_2`… | Empty `Object3D` at each defensive gunner mount/ring (eye & gun pivot). Optional `userData`: `label` (string, e.g. `"Rear Gunner"`), `facing` (`"front"` = `-Z` or `"rear"` = `+Z`, default `"rear"`), `yawHalfArc` (degrees left/right from facing, default `80`), `pitchMin` (degrees, default `-20`), `pitchMax` (degrees, default `75`). Used by AI gunners and the player gunner seat (`F`) |
+| `gun_ring` / `gun_ring_1`, `gun_pivot` / `gun_pivot_1`… | Optional animated ring-mount parts matched by index to `gunner_N`: `gun_ring_N` rotates about local **Y** to traverse horizontally, and `gun_pivot_N` rotates about local **X** to elevate/depress the flexible machine gun barrel(s) toward the gunner's live aim |
 
 Names are matched exactly (case-sensitive). Use `Object3D` (or `Group`) for empties.
 

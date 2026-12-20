@@ -1,17 +1,21 @@
 import type { AircraftModelFactory } from '../model/contract';
 import { createA6M2Zero } from './a6m2Zero';
+import { createAircoDH2 } from './aircoDH2';
 import { createAlbatrosDV } from './albatrosDV';
 import { createBf109E } from './bf109E';
+import { createBristolF2b } from './bristolF2b';
 import { createFokkerDr1 } from './fokkerDr1';
 import { createFokkerDVII } from './fokkerDVII';
 import { createFokkerDVIII } from './fokkerDVIII';
 import { createFokkerEIII } from './fokkerEIII';
 import { createGothaGV } from './gothaGV';
+import { createHalberstadtCLII } from './halberstadtCLII';
 import { createHandleyPageO400 } from './handleyPageO400';
 import { createJunkersDI } from './junkersDI';
 import { createNieuport17 } from './nieuport17';
 import { createP40Warhawk } from './p40Warhawk';
 import { createPlaceholderFighter } from './placeholderFighter';
+import { createRAFFE2b } from './rafFE2b';
 import { createSE5a } from './se5a';
 import { createSopwithCamel } from './sopwithCamel';
 import { createSopwithDolphin } from './sopwithDolphin';
@@ -38,6 +42,10 @@ export const MODELS: Record<string, AircraftModelFactory> = {
   'fokker-dviii': () => createFokkerDVIII(),
   'junkers-di': () => createJunkersDI(),
   'sopwith-dolphin': () => createSopwithDolphin(),
+  'airco-dh2': () => createAircoDH2(),
+  'raf-fe2b': () => createRAFFE2b(),
+  'bristol-f2b': () => createBristolF2b(),
+  'halberstadt-clii': () => createHalberstadtCLII(),
   'gotha-gv': () => createGothaGV(),
   'handley-page-o400': () => createHandleyPageO400(),
   'a6m2-zero': () => createA6M2Zero(),

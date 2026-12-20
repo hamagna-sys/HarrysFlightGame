@@ -40,14 +40,14 @@ export const fokkerDr1: AircraftSpec = {
   // Thick, high-lift wings that stall late and gently; three wings interfere, so a low lift slope.
   clAlpha: 3.9,
   stallAlpha: 0.3,
-  cd0: 0.043, // three wings, struts and an axle wing: draggy
+  cd0: 0.0440, // three wings, struts and an axle wing: draggy
   inducedDragK: 0.07, // three short wings, but lightly loaded: little induced drag in the climb
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 82_000, // 110 hp
-  staticThrust: 2_000,
-  propEfficiency: 0.8, // big, slow-turning propeller
+  staticThrust: 2_770,
+  propEfficiency: 0.83, // big, slow-turning propeller
   engineSpool: 3,
   propeller: {
     rotation: 1,

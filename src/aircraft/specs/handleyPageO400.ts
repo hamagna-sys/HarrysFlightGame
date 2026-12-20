@@ -36,14 +36,14 @@ export const handleyPageO400: AircraftSpec = {
 
   clAlpha: 4.6,
   stallAlpha: 0.36,
-  cd0: 0.044,
-  inducedDragK: 0.053,
+  cd0: 0.0369,
+  inducedDragK: 0.089,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 536_000, // 2 x 268 kW (720 hp total)
-  staticThrust: 8_890,
-  propEfficiency: 0.75,
+  staticThrust: 11_400,
+  propEfficiency: 0.74,
   engineSpool: 1.5,
   propeller: {
     rotation: -1,

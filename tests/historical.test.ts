@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { estimatePerformance, serviceCeiling, timeToAltitude } from '../src/aircraft/performance';
-import { powerLapse } from '../src/aircraft/powerplant';
+import { powerLapse, thrustAvailable } from '../src/aircraft/powerplant';
 import { AIRCRAFT } from '../src/aircraft/specs';
 import { bf109E } from '../src/aircraft/specs/bf109E';
 import { p40Warhawk } from '../src/aircraft/specs/p40Warhawk';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
+import { spadXIII } from '../src/aircraft/specs/spadXIII';
 import type { AircraftSpec } from '../src/aircraft/types';
 import { createInputs, FlightModel } from '../src/flight/FlightModel';
 import { Instructor } from '../src/flight/Instructor';
@@ -157,5 +158,25 @@ describe('engine power with altitude', () => {
     expect(serviceCeiling(sopwithCamel)).toBeGreaterThan(5000);
     expect(serviceCeiling(sopwithCamel)).toBeLessThan(7000);
     expect(serviceCeiling(p40Warhawk)).toBeLessThan(serviceCeiling(bf109E) - 1000);
+  });
+
+  it('WW1 fixed-pitch propellers roll off smoothly from staticThrust while WW2 constant-speed props keep min(grip, P*eta/v)', () => {
+    // At rest, fixed-pitch equals staticThrust.
+    expect(thrustAvailable(spadXIII, 0, 0)).toBeCloseTo(spadXIII.staticThrust, 0);
+    // SPAD XIII keeps its 220 hp (164 kW) engine without being artificially choked at low speed.
+    expect(spadXIII.enginePower).toBe(164_000);
+    const t0 = thrustAvailable(spadXIII, 0, 0);
+    const t80 = thrustAvailable(spadXIII, 80 / 3.6, 0);
+    const t120 = thrustAvailable(spadXIII, 120 / 3.6, 0);
+    const t200 = thrustAvailable(spadXIII, 200 / 3.6, 0);
+    expect(t0).toBeGreaterThan(t80);
+    expect(t80).toBeGreaterThan(t120);
+    expect(t120).toBeGreaterThan(t200);
+    expect(thrustAvailable(spadXIII, 100 / 3.6, 0)).toBeGreaterThan(3_300);
+
+    // WW2 constant-speed propellers still hold static grip until P*eta/v crosses below it.
+    expect(thrustAvailable(bf109E, 10, 0)).toBeCloseTo(bf109E.staticThrust, 0);
+    const fast = 400 / 3.6;
+    expect(thrustAvailable(bf109E, fast, 0)).toBeCloseTo((bf109E.enginePower * bf109E.propEfficiency) / fast, 1);
   });
 });

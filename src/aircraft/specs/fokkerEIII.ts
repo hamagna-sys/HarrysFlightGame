@@ -37,14 +37,14 @@ export const fokkerEIII: AircraftSpec = {
 
   clAlpha: 4.5,
   stallAlpha: 0.32,
-  cd0: 0.0724, // exposed kingpost, bracing wires, boxy nose and thick 1915 wing
+  cd0: 0.0742, // exposed kingpost, bracing wires, boxy nose and thick 1915 wing
   inducedDragK: 0.09,
   sideForceCoef: 0.95,
   idleDrag: 0.018,
 
   enginePower: 75_000, // 100 hp
-  staticThrust: 1_800,
-  propEfficiency: 0.68,
+  staticThrust: 2_480,
+  propEfficiency: 0.71,
   engineSpool: 3.0,
   propeller: {
     rotation: 1, // Oberursel rotary turns clockwise seen from the cockpit

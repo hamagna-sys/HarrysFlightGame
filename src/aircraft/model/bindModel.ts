@@ -86,14 +86,18 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
   }
 
   const hiddenInCockpit = find(PART_PATTERNS.canopy);
+  const hiddenInGunner: Object3D[] = [];
   root.traverse((o) => {
     if (o.userData?.hideInCockpit && !hiddenInCockpit.includes(o)) hiddenInCockpit.push(o);
+    if (o.userData?.hideInGunner && !hiddenInGunner.includes(o)) hiddenInGunner.push(o);
   });
 
   // --- Moving parts ---
+  const rootPusher = root.userData?.pusher === true;
   const propellers = find(PART_PATTERNS.propeller).map((node) => ({
     node,
     spin: node.userData?.spin === -1 ? -1 : node.userData?.spin === 1 ? 1 : 0,
+    pusher: rootPusher || node.userData?.pusher === true,
   }));
 
   const surfaces: ControlSurface[] = [];
@@ -116,16 +120,22 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
     node,
     weapon: PART_PATTERNS.muzzle.exec(node.name)![1].toLowerCase(),
   }));
-  if (muzzles.length === 0) warnings.push('No "muzzle_<weapon>_N" nodes; the aircraft will have no guns in combat.');
 
   const exhausts = find(PART_PATTERNS.exhaust);
 
   const hitZones = new Map<HitZone, Object3D>();
   const engineHitEntries: { idx: number; node: Object3D }[] = [];
+  const gunnerHitEntries: { idx: number; node: Object3D }[] = [];
   for (const node of find(PART_PATTERNS.hit)) {
     const engineMatch = PART_PATTERNS.hitEngine.exec(node.name);
     if (engineMatch) {
       engineHitEntries.push({ idx: Number(engineMatch[1]), node });
+      node.visible = false;
+      continue;
+    }
+    const gunnerMatch = PART_PATTERNS.hitGunner.exec(node.name);
+    if (gunnerMatch) {
+      gunnerHitEntries.push({ idx: Number(gunnerMatch[1]), node });
       node.visible = false;
       continue;
     }
@@ -138,7 +148,23 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
   if (engineHitZones.length > 0 && !hitZones.has('engine')) {
     hitZones.set('engine', engineHitZones[0]);
   }
+  gunnerHitEntries.sort((a, b) => a.idx - b.idx);
+  const gunnerHitZones = gunnerHitEntries.map((e) => e.node);
+  if (gunnerHitZones.length > 0 && !hitZones.has('gunner')) {
+    hitZones.set('gunner', gunnerHitZones[0]);
+  }
   for (const node of hitZones.values()) node.visible = false;
+
+  const gunRings = new Map<number, Object3D>();
+  for (const node of find(PART_PATTERNS.gunRing)) {
+    const m = PART_PATTERNS.gunRing.exec(node.name)!;
+    gunRings.set(m[2] ? Number(m[2]) : 1, node);
+  }
+  const gunPivots = new Map<number, Object3D>();
+  for (const node of find(PART_PATTERNS.gunPivot)) {
+    const m = PART_PATTERNS.gunPivot.exec(node.name)!;
+    gunPivots.set(m[2] ? Number(m[2]) : 1, node);
+  }
 
   const DEG = Math.PI / 180;
   const gunners = find(PART_PATTERNS.gunner)
@@ -147,6 +173,8 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
     .map(({ idx, node }) => {
       const ud = node.userData ?? {};
       const facing: 'front' | 'rear' = ud.facing === 'front' ? 'front' : 'rear';
+      const ring = gunRings.get(idx);
+      const pivot = gunPivots.get(idx);
       return {
         node,
         label: typeof ud.label === 'string' && ud.label.trim() ? ud.label.trim() : `Gunner ${idx}`,
@@ -154,8 +182,16 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
         yawHalfArc: (typeof ud.yawHalfArc === 'number' ? ud.yawHalfArc : 80) * DEG,
         pitchMin: (typeof ud.pitchMin === 'number' ? ud.pitchMin : -20) * DEG,
         pitchMax: (typeof ud.pitchMax === 'number' ? ud.pitchMax : 75) * DEG,
+        ring,
+        ringRest: ring?.quaternion.clone(),
+        pivot,
+        pivotRest: pivot?.quaternion.clone(),
       };
     });
+
+  if (muzzles.length === 0 && gunners.length === 0) {
+    warnings.push('No "muzzle_<weapon>_N" nodes; the aircraft will have no guns in combat.');
+  }
 
   // --- Size & orientation sanity checks ---
   const box = boxOfVisible(exterior);
@@ -191,14 +227,14 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
     }
   }
 
-  // Facing check: tail surfaces behind the eye, propellers usually in front.
+  // Facing check: tail surfaces behind the eye, tractor propellers in front (pushers sit aft of the pilot).
   const tail = surfaces.filter((s) => s.kind === 'rudder' || s.kind === 'elevator').map((s) => worldPos(s.node).z);
   if (eyeNode && tail.length && tail.every((z) => z < eye.z)) {
     errors.push('Tail surfaces are in front of the pilot: the model seems to face +Z. The nose must point -Z.');
   }
   for (const p of propellers) {
-    if (eyeNode && worldPos(p.node).z > eye.z) {
-      warnings.push(`"${p.node.name}" is behind the pilot (fine for a pusher, otherwise the model may face +Z).`);
+    if (eyeNode && !p.pusher && worldPos(p.node).z > eye.z) {
+      warnings.push(`"${p.node.name}" is behind the pilot (set userData.pusher = true for a pusher, otherwise the model may face +Z).`);
     }
   }
 
@@ -232,6 +268,7 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
       cockpit,
       eye,
       hiddenInCockpit,
+      hiddenInGunner,
       propellers,
       surfaces,
       gear,
@@ -239,6 +276,7 @@ export function bindAircraftModel(root: Group): { model: AircraftModel; report: 
       exhausts,
       hitZones,
       engineHitZones,
+      gunnerHitZones,
       gunners,
       size,
       triangles,

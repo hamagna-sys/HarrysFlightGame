@@ -26,8 +26,8 @@ export const GROUPS: { id: PlaneGroup; title: string; feature?: string }[] = [
   { id: 'next', title: 'Next batch' },
   { id: 'fighter', title: 'Single-seat fighters' },
   { id: 'ww2-fighter', title: 'Interwar & WW2 fighters' },
-  { id: 'pusher', title: 'Pushers', feature: 'pusher planes' },
-  { id: 'two-seater', title: 'Two-seaters with a rear gunner', feature: 'a rear gunner' },
+  { id: 'pusher', title: 'Pushers' },
+  { id: 'two-seater', title: 'Two-seaters with a rear gunner' },
   { id: 'seaplane', title: 'Seaplanes and flying boats', feature: 'water take-off and landing' },
   { id: 'bomber', title: 'Bombers', feature: 'bombers (engines, gunners, bombs)' },
 ];
@@ -80,13 +80,13 @@ export const PLANNED: PlannedPlane[] = [
   p('ww2-fighter', 'Bf 109 E', 'Germany', 1939, 'Fuel-injected energy fighter and climber with 20 mm wing cannons', ['bf109e', 'me109e', 'emil'], 'bf109-e'),
   p('ww2-fighter', 'P-40E Warhawk', 'USA', 1941, 'Rugged boom-and-zoom fighter with six .50 cals and shark mouth', ['p40e', 'p40', 'warhawk', 'kittyhawk'], 'p40-warhawk'),
 
-  p('pusher', 'Airco DH.2', 'Britain', 1916, 'Propeller behind the pilot', ['dh2']),
-  p('pusher', 'Royal Aircraft Factory FE.2b', 'Britain', 1916, 'Two-seat pusher', ['fe2']),
+  p('pusher', 'Airco DH.2', 'Britain', 1916, 'Propeller behind the pilot', ['dh2'], 'airco-dh2'),
+  p('pusher', 'Royal Aircraft Factory FE.2b', 'Britain', 1916, 'Two-seat pusher', ['fe2'], 'raf-fe2b'),
 
-  p('two-seater', 'Bristol F.2b Fighter', 'Britain', 1917, 'The "Brisfit": fights like a single-seater', ['f2b', 'brisfit', 'bristolfighter']),
+  p('two-seater', 'Bristol F.2b Fighter', 'Britain', 1917, 'The "Brisfit": fights like a single-seater', ['f2b', 'brisfit', 'bristolfighter'], 'bristol-f2b'),
   p('two-seater', 'Sopwith 1½ Strutter', 'Britain', 1916, 'First British plane with a synchronised gun', ['strutter']),
   p('two-seater', 'Royal Aircraft Factory RE.8', 'Britain', 1917, '"Harry Tate": reconnaissance', ['re8']),
-  p('two-seater', 'Halberstadt CL.II', 'Germany', 1917, 'Ground attack', ['clii', 'cl2']),
+  p('two-seater', 'Halberstadt CL.II', 'Germany', 1917, 'Ground attack', ['clii', 'cl2'], 'halberstadt-clii'),
   p('two-seater', 'Hannover CL.III', 'Germany', 1918, 'Biplane tail for the gunner\'s view', ['cliii', 'cl3']),
   p('two-seater', 'LFG Roland C.II "Walfisch"', 'Germany', 1916, 'The "Whale"', ['walfisch', 'rolandcii', 'rolandc2']),
   p('two-seater', 'Junkers J.I', 'Germany', 1917, 'Armoured ground-attack plane', ['junkersji', 'junkersj1']),

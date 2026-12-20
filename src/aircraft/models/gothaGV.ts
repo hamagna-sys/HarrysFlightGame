@@ -564,6 +564,7 @@ export function createGothaGV(): THREE.Group {
     prop.name = `propeller_${i + 1}`;
     prop.position.set(nx, nacelleY + 0.05, propHubZ);
     prop.userData.spin = 1; // clockwise seen from cockpit (pusher Mercedes D.IVa)
+    prop.userData.pusher = true;
     exterior.add(prop);
 
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.05, 0.20, 10), matAluminium);
@@ -972,6 +973,8 @@ export function createGothaGV(): THREE.Group {
   }
   addHitbox('hit_tail', 5.4, 2.2, 2.8, 0, 0.85, 6.95);
   addHitbox('hit_fuselage', 1.2, 1.3, 11.5, 0, 0.12, 1.5);
+  addHitbox('hit_gunner_1', 0.9, 0.9, 1.1, 0, 0.65, -3.55);
+  addHitbox('hit_gunner_2', 0.9, 0.9, 1.1, 0, 0.75, 2.55);
 
   // =========================================================================
   // DEFENSIVE GUNNER MOUNTS

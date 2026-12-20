@@ -360,7 +360,8 @@ const clampPct = (val: number, min: number, max: number) =>
 /** Performance figures worked out from an AircraftSpec for the dossier bars: sea level, except the top speed of a supercharged plane. */
 function computeMetrics(spec: AircraftSpec): PlaneMetrics {
   const hp = Math.round(spec.enginePower / 745.7);
-  const engineKind = spec.engineType ?? ((spec.propeller?.gyroscopic ?? 0) >= 0.12 ? 'Rotary' : 'Inline');
+  const baseKind = spec.engineType ?? ((spec.propeller?.gyroscopic ?? 0) >= 0.12 ? 'Rotary' : 'Inline');
+  const engineKind = spec.propeller?.pusher ? `Pusher ${baseKind}` : baseKind;
   const perf = estimatePerformance(spec);
   const stallKmh = Number.isFinite(perf.stallSpeed) ? perf.stallSpeed * 3.6 : NaN;
   // A supercharged plane is fastest at its critical altitude, which is the figure the history books quote.
@@ -388,6 +389,8 @@ function toughnessWord(t: number): string {
 function loadoutSummary(spec: AircraftSpec): string {
   const parts: string[] = [];
   if (spec.guns) parts.push(`${spec.guns.rpm} rpm`);
+  if (spec.gunnerGuns) parts.push(spec.guns ? 'Rear Gunner' : 'Observer Gunner');
+  if (spec.propeller?.pusher) parts.push('Pusher');
   if (spec.wep) parts.push('WEP');
   if (spec.airbrake) parts.push('Brakes');
   if (spec.bombs) parts.push(`${spec.bombs.count} bombs`);

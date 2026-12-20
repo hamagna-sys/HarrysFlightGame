@@ -107,6 +107,7 @@ describe('plane line-up', () => {
     expect(AIRCRAFT.map((a) => a.id)).toEqual([
       'sopwith-camel', 'spad-xiii', 'fokker-dr1', 'fokker-dvii', 'se5a', 'albatros-dv', 'nieuport-17',
       'fokker-eiii', 'sopwith-triplane', 'fokker-dviii', 'junkers-di', 'sopwith-dolphin',
+      'airco-dh2', 'raf-fe2b', 'bristol-f2b', 'halberstadt-clii',
       'gotha-gv', 'handley-page-o400',
       'a6m2-zero', 'spitfire-mk1a', 'bf109-e', 'p40-warhawk',
     ]);
@@ -310,7 +311,8 @@ describe.each([
     expect(model.propellers).toHaveLength(dims.props);
     expect(model.surfaces.filter((s) => s.kind === 'aileronL' || s.kind === 'aileronR')).toHaveLength(dims.ailerons);
     expect(model.muzzles).toHaveLength(dims.muzzles);
-    expect(model.hitZones.size).toBe(7);
+    expect(model.hitZones.size).toBe(8);
+    expect(model.gunnerHitZones).toHaveLength(2);
   });
 
   it('flies straight and level and matches bomber speeds', () => {

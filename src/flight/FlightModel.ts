@@ -527,10 +527,23 @@ export class FlightModel {
     if (this.ground) this.groundContact(dt);
   }
 
+  /**
+   * Extra control authority on the tail surfaces (elevator & rudder) for a pusher aircraft,
+   * where the aft propeller blows slipstream directly over the empennage while the wings
+   * ahead of the prop stay in clean air.
+   */
+  tailPropWash(speed = this.airspeed): number {
+    if (!this.spec.propeller?.pusher) return 0;
+    const thrustFactor = this.throttle * this.powerFactor;
+    const lowSpeed = clamp(1 - speed / (this.spec.controlRefSpeed * 1.4), 0, 1);
+    return 0.28 * thrustFactor * lowSpeed;
+  }
+
   /** Airborne rotation: commanded rates, weathervaning and propeller effects. */
   private flightRotate(dt: number, input: ControlInputs, speed: number, stallSeverity: number, broken: boolean): void {
     const s = this.spec;
     const eff = this.controlEffectiveness(speed);
+    const effTail = clamp(eff + this.tailPropWash(speed), 0.15, 1);
     const alphaHold = this.alphaHoldRate();
     // Limit pitch rate so the turn never exceeds the g limit
     // (gravity can add up to 1 g on top of the turn itself).
@@ -543,14 +556,14 @@ export class FlightModel {
     const spinIntensity = sp ? clamp(Math.abs(this.spinRate) / sp.rate, 0, 1) : 0;
     const enginePull = sp ? sp.enginePower * (0.35 + 0.65 * this.throttle) : 0;
     const spinGrip = 1 - spinIntensity * enginePull;
-    let targetPitch = clamp(input.pitch, -1, 1) * s.maxPitchRate * eff * control * dmg.pitchAuthority * spinGrip;
+    let targetPitch = clamp(input.pitch, -1, 1) * s.maxPitchRate * effTail * control * dmg.pitchAuthority * spinGrip;
     targetPitch = clamp(targetPitch, alphaHold - 0.5 * gRate, alphaHold + gRate);
     // Rotary quirk: rolls quicker towards the spin direction, slower the other way, with power on.
     const bias = (s.propeller?.turnBias ?? 0) * (0.3 + 0.7 * this.throttle);
     const rollIn = clamp(input.roll, -1, 1);
     const rollBias = 1 + bias * Math.sign(rollIn) * this.spinDir;
     const targetRoll = broken ? this.failureRollDir * 3 : rollIn * s.maxRollRate * eff * dmg.rollAuthority * rollBias * spinGrip;
-    const targetYaw = clamp(input.yaw, -1, 1) * s.maxYawRate * eff * control * dmg.yawAuthority;
+    const targetYaw = clamp(input.yaw, -1, 1) * s.maxYawRate * effTail * control * dmg.yawAuthority;
 
     const k = Math.min(1, s.controlResponse * dt);
     this.rates.pitch += (targetPitch - this.rates.pitch) * k;
@@ -627,7 +640,9 @@ export class FlightModel {
     let pitch = this.pitchAngle();
     let bank = this.bankAngle();
 
-    const elevator = clamp((speed / g.tailUpSpeed) ** 2, 0, 1);
+    // Pushers blow direct slipstream onto the elevator and rudder, lifting the tail earlier.
+    const washSpeed = s.propeller?.pusher ? speed + 6 * this.throttle * this.powerFactor : speed;
+    const elevator = clamp((washSpeed / g.tailUpSpeed) ** 2, 0, 1);
     const push = clamp(-input.pitch, 0, 1);
     const targetPitch = this.restPitch - (this.restPitch - TAIL_UP_PITCH) * push * elevator;
     const pitchRate = clamp((targetPitch - pitch) * 4, -TAIL_RATE, TAIL_RATE);
@@ -638,7 +653,8 @@ export class FlightModel {
     this.noseRate = pitchRate;
     const prop = this.computePropEffect();
     const asymYaw = -this.damage.asymmetricThrust * this.throttle * ASYMMETRIC_YAW_PULL * GROUND_SWING;
-    const rudder = s.maxYawRate * clamp(this.controlEffectiveness(speed) + 0.35 * this.throttle, 0.2, 1);
+    const rudderWash = s.propeller?.pusher ? 0.52 : 0.35;
+    const rudder = s.maxYawRate * clamp(this.controlEffectiveness(speed) + rudderWash * this.throttle * this.powerFactor, 0.2, 1);
     const rolling = clamp(speed / 4, 0, 1);
     const targetYaw = (clamp(input.yaw, -1, 1) * rudder + prop.yaw * GROUND_SWING + asymYaw) * rolling;
     const yawRate = this.rates.yaw + (targetYaw - this.rates.yaw) * Math.min(1, s.controlResponse * dt);

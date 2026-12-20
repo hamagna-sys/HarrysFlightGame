@@ -39,14 +39,14 @@ export const spadXIII: AircraftSpec = {
 
   clAlpha: 4.3,
   stallAlpha: 0.25,
-  cd0: 0.0402,
+  cd0: 0.0407,
   inducedDragK: 0.12, // heavily loaded wings: it climbs well, but bleeds speed in a turn
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 164_000, // 220 hp
-  staticThrust: 2_850,
-  propEfficiency: 0.75,
+  staticThrust: 3_700,
+  propEfficiency: 0.78,
   engineSpool: 2.2,
   propeller: {
     rotation: -1,

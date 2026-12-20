@@ -42,8 +42,8 @@ export const sopwithTriplane: AircraftSpec = {
   idleDrag: 0.016,
 
   enginePower: 97_000, // 130 hp
-  staticThrust: 1_900,
-  propEfficiency: 0.76,
+  staticThrust: 2_330,
+  propEfficiency: 0.79,
   engineSpool: 3.0,
   propeller: {
     rotation: 1, // Clerget 9B turns clockwise seen from the cockpit

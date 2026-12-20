@@ -40,6 +40,8 @@ export interface CombatHud {
   hurt: number;
   /** Health of each part (0..1) for the damage diagram. */
   health: Map<HitZone, number>;
+  /** True when the player's aircraft has a defensive gunner (shows gunner icon on damage diagram). */
+  hasGunner?: boolean;
   jammedGuns: number;
   onFire: boolean;
   /** Short status lines, e.g. "ENGINE ROUGH". */
@@ -84,7 +86,7 @@ export interface HudState {
   /** Predicted ground impact point for the next bomb (arcade bomb sight). */
   bombSight?: (ScreenPoint & { onTarget: boolean }) | null;
   /** Active defensive gunner seat info when player is manning a turret. */
-  gunner?: { label: string; inArc: boolean } | null;
+  gunner?: { label: string; inArc: boolean; alive?: boolean } | null;
   combat: CombatHud | null;
 }
 
@@ -315,8 +317,11 @@ export class HUD {
     this.bombSight.classList.toggle('on-target', !!s.bombSight?.onTarget);
     this.gunnerReticle.style.display = inGunner ? 'block' : 'none';
     if (s.gunner) {
-      this.gunnerReticle.classList.toggle('out-of-arc', !s.gunner.inArc);
-      this.gunnerReticle.querySelector<HTMLElement>('[data-k="gunnerTag"]')!.textContent = s.gunner.inArc
+      const dead = s.gunner.alive === false;
+      this.gunnerReticle.classList.toggle('out-of-arc', dead || !s.gunner.inArc);
+      this.gunnerReticle.querySelector<HTMLElement>('[data-k="gunnerTag"]')!.textContent = dead
+        ? `${s.gunner.label.toUpperCase()} · KILLED`
+        : s.gunner.inArc
         ? `${s.gunner.label.toUpperCase()} · AUTOPILOT`
         : `${s.gunner.label.toUpperCase()} · OUT OF ARC`;
     }
@@ -421,7 +426,7 @@ export class HUD {
     }
     this.kills.textContent = String(c.kills);
     if (c.objective) this.obj.textContent = c.objective;
-    this.damage.update(c.health, c.jammedGuns, c.status, c.onFire);
+    this.damage.update(c.health, c.jammedGuns, c.status, c.onFire, !!c.hasGunner);
     place(this.lead, c.lead ?? { x: 0, y: 0, visible: false });
     this.hitMarker.style.opacity = c.hitMarker.toFixed(2);
     this.hurt.style.opacity = c.hurt.toFixed(2);

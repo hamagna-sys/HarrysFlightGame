@@ -1,16 +1,20 @@
 import type { AircraftSpec } from '../types';
 import { a6m2Zero } from './a6m2Zero';
+import { aircoDH2 } from './aircoDH2';
 import { albatrosDV } from './albatrosDV';
 import { bf109E } from './bf109E';
+import { bristolF2b } from './bristolF2b';
 import { fokkerDr1 } from './fokkerDr1';
 import { fokkerDVII } from './fokkerDVII';
 import { fokkerDVIII } from './fokkerDVIII';
 import { fokkerEIII } from './fokkerEIII';
 import { gothaGV } from './gothaGV';
+import { halberstadtCLII } from './halberstadtCLII';
 import { handleyPageO400 } from './handleyPageO400';
 import { junkersDI } from './junkersDI';
 import { nieuport17 } from './nieuport17';
 import { p40Warhawk } from './p40Warhawk';
+import { rafFE2b } from './rafFE2b';
 import { se5a } from './se5a';
 import { sopwithCamel } from './sopwithCamel';
 import { sopwithDolphin } from './sopwithDolphin';
@@ -25,6 +29,7 @@ import { spitfireMkIa } from './spitfireMkIa';
 export const AIRCRAFT: readonly AircraftSpec[] = [
   sopwithCamel, spadXIII, fokkerDr1, fokkerDVII, se5a, albatrosDV, nieuport17,
   fokkerEIII, sopwithTriplane, fokkerDVIII, junkersDI, sopwithDolphin,
+  aircoDH2, rafFE2b, bristolF2b, halberstadtCLII,
   gothaGV, handleyPageO400,
   a6m2Zero, spitfireMkIa, bf109E, p40Warhawk,
 ];

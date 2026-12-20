@@ -221,13 +221,17 @@ export class VisualDamage {
     return false;
   }
 
-  /** Add dark oil/soot streaks down the fuselage sides once the engine is badly damaged. */
+  /** Add dark oil/soot streaks down the fuselage/nacelle sides once the engine is badly damaged. */
   addOilStreaks(enginePoint: Vector3): void {
     if (this.hasOilStreaks) return;
     this.hasOilStreaks = true;
+    // Pusher engines sit aft of the CG at the rear of the nacelle; streak only across the aft nacelle cowling.
+    const pusher = enginePoint.z > 0.1;
+    const len = pusher ? 0.55 : 1.35;
+    const zOffset = pusher ? -0.15 : 0.95;
     for (const s of [-1, 1]) {
-      const streak = new Mesh(new BoxGeometry(0.015, 0.22, 1.35), oilStreakMat);
-      streak.position.set(s * 0.42, enginePoint.y + 0.04, enginePoint.z + 0.95);
+      const streak = new Mesh(new BoxGeometry(0.015, 0.22, len), oilStreakMat);
+      streak.position.set(enginePoint.x + s * 0.42, enginePoint.y + 0.04, enginePoint.z + zOffset);
       this.group.add(streak);
     }
   }

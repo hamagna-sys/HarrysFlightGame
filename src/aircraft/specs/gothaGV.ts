@@ -29,14 +29,14 @@ export const gothaGV: AircraftSpec = {
 
   clAlpha: 4.5,
   stallAlpha: 0.38,
-  cd0: 0.0847,
+  cd0: 0.0760,
   inducedDragK: 0.05,
   sideForceCoef: 1.0,
   idleDrag: 0.016,
 
   enginePower: 388_000, // 2 x 194 kW (520 hp total)
-  staticThrust: 8_500,
-  propEfficiency: 0.74,
+  staticThrust: 9_650,
+  propEfficiency: 0.76,
   engineSpool: 1.6,
   propeller: {
     rotation: 1,
@@ -47,6 +47,7 @@ export const gothaGV: AircraftSpec = {
     referenceSpeed: 34,
     speedFade: 1.5,
     instructorCancel: 0.6,
+    pusher: true,
   },
 
   overspeed: {

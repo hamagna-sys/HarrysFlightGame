@@ -387,7 +387,8 @@ export class Battle {
       const target = h.target;
       const wasAlive = !target.damage.destroyed;
       const beforeHealth = target.damage.zone(h.zone);
-      target.damage.hit(h.zone, h.bullet.damage, target.fm, Math.random, target.guns, h.engineIndex ?? 0);
+      const partIdx = h.zone === 'gunner' ? (h.gunnerIndex ?? -1) : (h.engineIndex ?? 0);
+      target.damage.hit(h.zone, h.bullet.damage, target.fm, Math.random, target.guns, partIdx);
 
       // Visible battle damage: bullet holes, engine oil streaks, and shot-off parts.
       target.visualDamage.addBulletHole(h.point, h.zone, target.hitBoxes, target.fm.position, target.fm.orientation);
@@ -463,7 +464,12 @@ export class Battle {
   update(dt: number, blend: number, running: boolean, camera?: Vector3): void {
     for (const list of [this.enemies, this.allies]) {
       for (const u of list) {
-        u.combatant.aircraft.syncVisual(running ? dt : 0, blend, u.combatant.damage.enginePowers());
+        u.combatant.aircraft.syncVisual(
+          running ? dt : 0,
+          blend,
+          u.combatant.damage.enginePowers(),
+          u.combatant.gunners?.localAims(),
+        );
       }
     }
 

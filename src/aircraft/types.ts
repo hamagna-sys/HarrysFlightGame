@@ -116,8 +116,10 @@ export interface AircraftSpec {
 
   /** Landing gear: how the aircraft sits and rolls on the ground. Leave out and any ground contact is a crash. */
   gear?: GearSpec;
-  /** Forward-firing guns. Without them the aircraft can't shoot. */
+  /** Forward-firing guns. Without them the aircraft has no fixed pilot guns. */
   guns?: GunSpec;
+  /** Optional dedicated weapon spec for defensive gunner turrets (falls back to `guns` when omitted). */
+  gunnerGuns?: GunSpec;
   /** Internal or under-wing bomb load. Dropping bombs reduces live aircraft mass. */
   bombs?: BombSpec;
 
@@ -188,6 +190,17 @@ export interface PropellerSpec {
    * Strong on rotaries such as the Camel's Clerget. Default 0.
    */
   turnBias?: number;
+  /**
+   * Pusher layout: propeller sits aft of the CG and pilot, blowing prop wash directly over the tail
+   * surfaces (elevator & rudder) while leaving the wings in clean air.
+   */
+  pusher?: boolean;
+  /**
+   * Fixed-pitch propeller (typical of WW1 wooden props): thrust tapers smoothly from `staticThrust`
+   * at rest into `power * propEfficiency / speed` instead of hitting a flat constant-speed clamp.
+   * Defaults to `true` for WW1 aircraft and `false` for WW2+ constant-speed propellers.
+   */
+  fixedPitch?: boolean;
 }
 
 /** Snap stall and spin when turning hard and slow towards the propeller's spin direction. */
@@ -277,6 +290,12 @@ export interface GunSpec {
   damage: number;
   /** Random spread of each round, radians (cone half-angle). */
   dispersion: number;
+  /**
+   * Whether the gun fires through the propeller via an interrupter gear (default true).
+   * Set false for unsynchronised pusher nose guns or wing/over-wing guns so engine hits
+   * cannot jam a synchroniser.
+   */
+  synchronised?: boolean;
 }
 
 /** Bomb load carried by a bomber or ground-attack aircraft. */

@@ -37,14 +37,14 @@ export const fokkerDVIII: AircraftSpec = {
   // Thick, high-lift cantilever airfoil: keeps stall speed reasonable despite the small wing area.
   clAlpha: 4.9,
   stallAlpha: 0.32,
-  cd0: 0.0499, // zero bracing wires or interplane struts -> very clean for WW1
+  cd0: 0.0538, // zero bracing wires or interplane struts -> very clean for WW1
   inducedDragK: 0.065,
   sideForceCoef: 1.0,
   idleDrag: 0.014,
 
   enginePower: 82_000, // 110 hp
-  staticThrust: 2_280,
-  propEfficiency: 0.78,
+  staticThrust: 3_260,
+  propEfficiency: 0.84,
   engineSpool: 3.0,
   propeller: {
     rotation: 1, // Oberursel Ur.II turns clockwise seen from the cockpit

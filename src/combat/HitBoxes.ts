@@ -6,6 +6,8 @@ export interface HitBox {
   zone: HitZone;
   /** For multi-engine aircraft: 0-based engine index (matches propeller_1/hit_engine_1, etc.). */
   engineIndex?: number;
+  /** For multi-gunner aircraft: 0-based gunner index (matches gunner_1/hit_gunner_1, etc.). */
+  gunnerIndex?: number;
   box: Box3;
 }
 
@@ -24,7 +26,7 @@ function nodeBox(node: AircraftModel['root'] | import('three').Object3D): Box3 {
   return box;
 }
 
-/** Read the model's hit_<zone> boxes (and per-engine hit_engine_N boxes) into the aircraft frame. */
+/** Read the model's hit_<zone> boxes (and per-engine / per-gunner boxes) into the aircraft frame. */
 export function hitBoxesFromModel(model: AircraftModel): HitBox[] {
   model.root.updateWorldMatrix(true, true);
   _inv.copy(model.root.matrixWorld).invert();
@@ -35,8 +37,15 @@ export function hitBoxesFromModel(model: AircraftModel): HitBox[] {
       boxes.push({ zone: 'engine', engineIndex: i, box: nodeBox(model.engineHitZones[i]) });
     }
   }
+  const hasPerGunner = model.gunnerHitZones.length > 0;
+  if (hasPerGunner) {
+    for (let i = 0; i < model.gunnerHitZones.length; i++) {
+      boxes.push({ zone: 'gunner', gunnerIndex: i, box: nodeBox(model.gunnerHitZones[i]) });
+    }
+  }
   for (const [zone, node] of model.hitZones) {
     if (zone === 'engine' && hasPerEngine) continue;
+    if (zone === 'gunner' && hasPerGunner) continue;
     // A zone may be a group of boxes (the stacked wings of a biplane): one hit box per mesh,
     // so shots through the gaps between them miss.
     const parts = node instanceof Mesh ? [] : node.children.filter((c) => c instanceof Mesh);
@@ -59,17 +68,17 @@ export function boundingRadius(boxes: HitBox[]): number {
 
 /**
  * First box a segment passes through, in the aircraft frame.
- * Returns the zone, optional engineIndex, and how far along the segment (0..1) it entered, or null.
+ * Returns the zone, optional engineIndex / gunnerIndex, and how far along the segment (0..1) it entered, or null.
  */
 export function segmentHit(
   boxes: HitBox[],
   a: Vector3,
   b: Vector3,
-): { zone: HitZone; engineIndex?: number; t: number } | null {
-  let best: { zone: HitZone; engineIndex?: number; t: number } | null = null;
+): { zone: HitZone; engineIndex?: number; gunnerIndex?: number; t: number } | null {
+  let best: { zone: HitZone; engineIndex?: number; gunnerIndex?: number; t: number } | null = null;
   const d = [b.x - a.x, b.y - a.y, b.z - a.z];
   const o = [a.x, a.y, a.z];
-  for (const { zone, engineIndex, box } of boxes) {
+  for (const { zone, engineIndex, gunnerIndex, box } of boxes) {
     const min = [box.min.x, box.min.y, box.min.z];
     const max = [box.max.x, box.max.y, box.max.z];
     let t0 = 0;
@@ -87,7 +96,7 @@ export function segmentHit(
       t1 = Math.min(t1, tb);
       if (t0 > t1) hit = false;
     }
-    if (hit && (!best || t0 < best.t)) best = { zone, engineIndex, t: t0 };
+    if (hit && (!best || t0 < best.t)) best = { zone, engineIndex, gunnerIndex, t: t0 };
   }
   return best;
 }

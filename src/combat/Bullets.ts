@@ -25,6 +25,7 @@ export interface BulletHit {
   target: Combatant;
   zone: HitZone;
   engineIndex?: number;
+  gunnerIndex?: number;
   point: Vector3;
   bullet: Bullet;
 }
@@ -130,7 +131,7 @@ export class BulletSystem {
       const hit = segmentHit(t.hitBoxes, _a, _b);
       if (hit) {
         const point = new Vector3().lerpVectors(b.previous, b.position, hit.t);
-        return { target: t, zone: hit.zone, engineIndex: hit.engineIndex, point, bullet: b };
+        return { target: t, zone: hit.zone, engineIndex: hit.engineIndex, gunnerIndex: hit.gunnerIndex, point, bullet: b };
       }
     }
     return null;

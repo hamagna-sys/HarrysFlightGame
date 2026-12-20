@@ -44,7 +44,8 @@ import type { Group, Object3D, Quaternion, Vector3 } from 'three';
  * external files (textures must be generated in code, e.g. CanvasTexture).
  */
 
-export const HIT_ZONES = ['engine', 'pilot', 'fuel', 'wing_L', 'wing_R', 'tail', 'fuselage'] as const;
+export const CORE_HIT_ZONES = ['engine', 'pilot', 'fuel', 'wing_L', 'wing_R', 'tail', 'fuselage'] as const;
+export const HIT_ZONES = [...CORE_HIT_ZONES, 'gunner'] as const;
 export type HitZone = (typeof HIT_ZONES)[number];
 
 export type SurfaceKind = 'aileronL' | 'aileronR' | 'elevator' | 'rudder' | 'flapL' | 'flapR' | 'airbrake';
@@ -68,7 +69,10 @@ export const PART_PATTERNS = {
   exhaust: /^exhaust(_\d+)?$/,
   hit: /^hit_(.+)$/,
   hitEngine: /^hit_engine_(\d+)$/,
+  hitGunner: /^hit_gunner_(\d+)$/,
   gunner: /^gunner_(\d+)$/,
+  gunRing: /^gun_ring(_(\d+))?$/,
+  gunPivot: /^gun_pivot(_(\d+))?$/,
 } as const;
 
 export interface ControlSurface {
@@ -82,6 +86,8 @@ export interface Propeller {
   node: Object3D;
   /** 1 = clockwise seen from the cockpit, -1 = anticlockwise, 0 = not set (use the aircraft spec's direction). */
   spin: number;
+  /** True when the propeller is explicitly marked as a pusher (`userData.pusher = true`). */
+  pusher: boolean;
 }
 
 export interface Muzzle {
@@ -103,6 +109,12 @@ export interface GunnerMount {
   pitchMin: number;
   /** Maximum elevation angle, in radians (positive = above horizon). */
   pitchMax: number;
+  /** Optional traversing ring mount (`gun_ring` / `gun_ring_N`) that rotates in yaw around its local Y. */
+  ring?: Object3D;
+  ringRest?: Quaternion;
+  /** Optional elevating gun mount (`gun_pivot` / `gun_pivot_N`) that rotates in pitch around its local X. */
+  pivot?: Object3D;
+  pivotRest?: Quaternion;
 }
 
 /** A model after its named parts have been found and checked. */
@@ -113,6 +125,8 @@ export interface AircraftModel {
   /** Pilot eye position in model space. */
   eye: Vector3;
   hiddenInCockpit: Object3D[];
+  /** Meshes hidden when the player switches into a gunner seat (`userData.hideInGunner = true`). */
+  hiddenInGunner: Object3D[];
   propellers: Propeller[];
   surfaces: ControlSurface[];
   gear: Object3D | null;
@@ -121,6 +135,8 @@ export interface AircraftModel {
   hitZones: Map<HitZone, Object3D>;
   /** Optional per-engine hitboxes (`hit_engine_1`, `hit_engine_2`, ...), sorted by index. */
   engineHitZones: Object3D[];
+  /** Optional per-gunner hitboxes (`hit_gunner_1`, `hit_gunner_2`, ...), sorted by index. */
+  gunnerHitZones: Object3D[];
   /** Optional defensive gunner mount nodes (`gunner_1`, `gunner_2`, ...), sorted by index. */
   gunners: GunnerMount[];
   /** Measured from the exterior bounding box, in metres. */

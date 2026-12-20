@@ -508,6 +508,7 @@ export class Game {
       inHangar ? dt * (this.player.fm.onGround ? 0.08 : 0.18) : running && !this.crashed ? dt : 0,
       this.accumulator / PHYSICS_DT,
       this.fighter.damage.enginePowers(),
+      this.fighter.gunners?.localAims(),
     );
     this.battle.update(dt, this.accumulator / PHYSICS_DT, running, this.camera.position);
     const wreckPos = this.crashed ? this.battle.playerWreckPosition() : null;
@@ -618,7 +619,7 @@ export class Game {
       }
     }
 
-    let gunner: { label: string; inArc: boolean } | null = null;
+    let gunner: { label: string; inArc: boolean; alive: boolean } | null = null;
     if (this.gunnerSeat >= 0 && this.fighter.gunners) {
       const station = this.fighter.gunners.stations[this.gunnerSeat];
       if (station) {
@@ -626,6 +627,7 @@ export class Game {
         gunner = {
           label: station.label,
           inArc: this.fighter.gunners.isWorldDirInArc(this.gunnerSeat, _gunnerAim, this.fighter),
+          alive: this.fighter.damage.gunnerAlive(this.gunnerSeat),
         };
       }
     }
@@ -752,13 +754,18 @@ export class Game {
       }
     }
     let lead = null;
-    if (nearest && nearestDist < LEAD_RANGE && this.fighter.guns && this.fighter.alive) {
+    const inGunner = this.gunnerSeat >= 0 && !!this.fighter.gunners;
+    const activeGunSpec = inGunner ? this.fighter.gunners!.spec : this.fighter.guns?.spec;
+    const canShootLead = inGunner
+      ? this.fighter.damage.gunnerAlive(this.gunnerSeat)
+      : !!this.fighter.guns;
+    if (nearest && nearestDist < LEAD_RANGE && activeGunSpec && canShootLead && this.fighter.alive) {
       leadDirection(
         me.renderPosition,
         me.fm.velocity,
         nearest.aircraft.renderPosition,
         nearest.fm.velocity,
-        this.fighter.guns.spec.muzzleVelocity,
+        activeGunSpec.muzzleVelocity,
         _lead,
       );
       lead = this.project(_tmp.copy(me.renderPosition).addScaledVector(_lead, nearestDist));
@@ -775,8 +782,12 @@ export class Game {
             enemyPct: Math.max(0, Math.ceil((enemyBase.hp / enemyBase.maxHp) * 100)),
           }
         : null;
+    const ammo =
+      inGunner || (!this.fighter.guns && this.fighter.gunners)
+        ? (this.fighter.gunners?.ammo ?? null)
+        : (this.fighter.guns?.ammo ?? null);
     return {
-      ammo: this.fighter.guns?.ammo ?? null,
+      ammo,
       kills: this.battle.kills,
       objective: gt.balloonsTotal > 0 ? `${gt.balloonsDestroyed} / ${gt.balloonsTotal}` : null,
       baseStatus,
@@ -786,6 +797,7 @@ export class Game {
       hitMarker: this.hitMarker,
       hurt: this.hurt,
       health: this.fighter.damage.health,
+      hasGunner: !!this.fighter.gunners,
       jammedGuns: this.fighter.guns?.jammedCount ?? 0,
       onFire: this.fighter.damage.onFire,
       status: this.fighter.damage.statusLines(this.fighter.guns),

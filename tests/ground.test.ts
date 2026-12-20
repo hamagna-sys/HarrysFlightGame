@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Quaternion, Vector3 } from 'three';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
 import { prototypeFighter } from '../src/aircraft/specs/prototypeFighter';
+import { AIRCRAFT } from '../src/aircraft/specs';
+import { estimatePerformance } from '../src/aircraft/performance';
 import { createInputs, FlightModel, type GroundProvider } from '../src/flight/FlightModel';
 import { Instructor } from '../src/flight/Instructor';
 import { Terrain } from '../src/world/Terrain';
@@ -221,5 +223,33 @@ describe('maps', () => {
 
     const landmarks = createSommeLandmarks((x, z) => terrain.heightAt(x, z));
     expect(landmarks.children.length).toBeGreaterThan(10);
+  });
+
+  it('every WW1 aircraft with landing gear accelerates and lifts off inside the 900 m grass strip', () => {
+    const ww1 = AIRCRAFT.filter((s) => (s.era ?? 'WW1') === 'WW1' && s.gear);
+    expect(ww1.length).toBe(18);
+    const dt = 1 / 60;
+    for (const spec of ww1) {
+      const fm = new FlightModel(spec);
+      fm.ground = flat;
+      fm.placeOnGround(0, 0, EAST);
+      const ins = new Instructor();
+      const c = createInputs();
+      const rotateKmh = estimatePerformance(spec, 0).stallSpeed * 3.6 * 1.18;
+      let liftOffDist: number | null = null;
+      for (let i = 0; i < 45 / dt && !fm.crashReason; i++) {
+        const up = fm.airspeed * 3.6 > rotateKmh ? 0.18 : 0;
+        c.throttle = 1;
+        ins.update(fm, new Vector3(Math.cos(up), Math.sin(up), 0), c, dt);
+        fm.step(dt, c);
+        if (!fm.onGround) {
+          liftOffDist = fm.position.x;
+          break;
+        }
+      }
+      expect(fm.crashReason, spec.id).toBeNull();
+      expect(liftOffDist, `${spec.id} failed to lift off`).not.toBeNull();
+      expect(liftOffDist!, `${spec.id} take-off run ${liftOffDist?.toFixed(0)} m`).toBeLessThan(650);
+    }
   });
 });

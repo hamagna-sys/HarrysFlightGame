@@ -38,14 +38,14 @@ export const junkersDI: AircraftSpec = {
 
   clAlpha: 4.5,
   stallAlpha: 0.315,
-  cd0: 0.0452, // clean cantilever monoplane: zero struts or bracing wires
+  cd0: 0.0458, // clean cantilever monoplane: zero struts or bracing wires
   inducedDragK: 0.095,
   sideForceCoef: 1.0,
   idleDrag: 0.014,
 
   enginePower: 138_000, // 185 hp BMW IIIa
-  staticThrust: 2_380,
-  propEfficiency: 0.77,
+  staticThrust: 3_080,
+  propEfficiency: 0.80,
   engineSpool: 2.2,
   propeller: {
     rotation: 1, // direct-drive BMW IIIa

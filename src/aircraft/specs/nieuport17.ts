@@ -37,14 +37,14 @@ export const nieuport17: AircraftSpec = {
 
   clAlpha: 4.55,
   stallAlpha: 0.3,
-  cd0: 0.0519,
+  cd0: 0.0533,
   inducedDragK: 0.075,
   sideForceCoef: 1.0,
   idleDrag: 0.015,
 
   enginePower: 82_000, // 110 hp
-  staticThrust: 1_770,
-  propEfficiency: 0.72,
+  staticThrust: 2_440,
+  propEfficiency: 0.75,
   engineSpool: 3.0,
   propeller: {
     rotation: 1, // Le Rhône 9J turns clockwise seen from the cockpit
