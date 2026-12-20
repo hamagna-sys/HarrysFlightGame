@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { stackedWingHit } from './parts';
+import { buildGunnerFigure, buildPilot } from './biplaneParts';
 
 function sampleAirfoilY(t: number, chord: number, thickness: number, isUpper: boolean): number {
   const tc = Math.max(0.0001, Math.min(1, t));
@@ -873,6 +874,9 @@ export function createGothaGV(): THREE.Group {
   eye.name = 'eye';
   eye.position.set(-0.18, 0.82, -1.92);
   root.add(eye);
+  exterior.add(buildPilot(eye.position, 0x3b2d22));
+  exterior.add(buildGunnerFigure(new THREE.Vector3(0, 0.80, -3.62), 'front', 0x3b2d22));
+  exterior.add(buildGunnerFigure(new THREE.Vector3(0, 1.00, 2.66), 'rear', 0x3b2d22));
 
   // =========================================================================
   // COCKPIT GROUP (SEPARATE FROM EXTERIOR)

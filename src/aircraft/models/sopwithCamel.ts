@@ -1,5 +1,6 @@
-import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, SphereGeometry, Vector3 } from 'three';
+import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, Vector3 } from 'three';
 import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab, slab, surface, stackedWingHit } from './parts';
+import { buildPilot } from './biplaneParts';
 
 /**
  * Low-poly Sopwith Camel F.1, following the model contract (nose -Z, top +Y, right wing +X, metres).
@@ -285,13 +286,7 @@ export function createSopwithCamel(): Group {
   exterior.add(bar(new Vector3(0, -0.03, 3.1 + TAIL_Z), new Vector3(0, -0.4, 2.98 + TAIL_Z), 0.015, steel));
 
   // --- Pilot (outside view only) ---
-  const pilot = new Group();
-  pilot.position.z = COCKPIT_Z;
-  pilot.userData.hideInCockpit = true;
-  add(pilot, new Mesh(new BoxGeometry(0.42, 0.3, 0.3), mat(0x4a3b2a)), 0, 0.58, 0.68);
-  add(pilot, new Mesh(new SphereGeometry(0.115, 10, 8), leather), 0, 0.82, 0.6);
-  add(pilot, new Mesh(new BoxGeometry(0.2, 0.045, 0.05), mat(0x9fb7c0, { metalness: 0.6, roughness: 0.2 })), 0, 0.84, 0.49);
-  exterior.add(pilot);
+  exterior.add(buildPilot(EYE, 0x4a3b2a));
 
   // --- Cockpit interior + eye ---
   cockpit.position.z = COCKPIT_Z;

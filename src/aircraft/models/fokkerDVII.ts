@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { stackedWingHit } from './parts';
+import { buildPilot } from './biplaneParts';
 
 function createThickAirfoilGeometry(
   span: number,
@@ -1049,6 +1050,7 @@ export function createFokkerDVII(): THREE.Group {
   eye.name = 'eye';
   eye.position.set(0, 0.72, 1.30);
   root.add(eye);
+  exterior.add(buildPilot(eye.position, 0x3b2d22));
 
   // =========================================================================
   // COCKPIT GROUP (SEPARATE FROM EXTERIOR)

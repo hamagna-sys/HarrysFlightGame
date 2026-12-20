@@ -130,3 +130,19 @@ describe('retractable gear', () => {
     expect(model.gear!.visible).toBe(true);
   });
 });
+
+describe('crew figures', () => {
+  it('every built-in aircraft has a pilot figure and gunners where defensive stations exist', () => {
+    for (const spec of AIRCRAFT) {
+      const { model } = bindAircraftModel(MODELS[spec.modelId]());
+      expect(model.hiddenInCockpit.length, `${spec.id} missing pilot figure`).toBeGreaterThanOrEqual(1);
+      if (model.gunners.length > 0) {
+        expect(model.hiddenInGunner.length, `${spec.id} missing gunner figure`).toBeGreaterThanOrEqual(1);
+        // Multi-crew bombers have a dedicated gunner figure at each station.
+        if (spec.planeType === 'Bomber') {
+          expect(model.hiddenInGunner.length, `${spec.id} bomber gunner count`).toBe(model.gunners.length);
+        }
+      }
+    }
+  });
+});

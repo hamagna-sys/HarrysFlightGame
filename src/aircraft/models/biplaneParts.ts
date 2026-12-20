@@ -1,4 +1,4 @@
-import { BoxGeometry, CircleGeometry, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, RingGeometry, Vector3 } from 'three';
+import { BoxGeometry, CircleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, RingGeometry, SphereGeometry, Vector3 } from 'three';
 import { add, bar, clipX, type LoftStation, mat, slab, surface } from './parts';
 
 /** Building blocks shared by the WW1 models (SPAD XIII, Fokker Dr.I). */
@@ -85,15 +85,98 @@ export function buildCockpit(cockpit: Group, wood: MeshStandardMaterial, steel: 
   for (const s of [-1, 1]) add(cockpit, new Mesh(new BoxGeometry(0.02, 0.5, 1.0), wood), s * (halfWidth - 0.03), 0.2, 0.6);
 }
 
-/** Seated pilot (outside view only), centred on the eye position. */
-export function buildPilot(eye: Vector3, jacket: number): Group {
-  const pilot = new Group();
-  pilot.userData.hideInCockpit = true;
-  const leather = mat(0x3b2416, { roughness: 0.9 });
-  add(pilot, new Mesh(new BoxGeometry(0.42, 0.3, 0.3), mat(jacket)), eye.x, eye.y - 0.22, eye.z + 0.18);
-  add(pilot, new Mesh(new BoxGeometry(0.2, 0.2, 0.22), leather), eye.x, eye.y + 0.02, eye.z + 0.1);
-  add(pilot, new Mesh(new BoxGeometry(0.2, 0.045, 0.05), mat(0x9fb7c0, { metalness: 0.6, roughness: 0.2 })), eye.x, eye.y + 0.04, eye.z - 0.01);
+export interface WW1PilotOptions {
+  /** Hide in cockpit view (default true; set false for side-by-side co-pilots). */
+  hideInCockpit?: boolean;
+  /** Flying helmet colour (defaults to classic dark brown leather). */
+  helmet?: number;
+  /** Silk scarf colour (defaults to ivory white, kept distinct from aircraft livery keys). */
+  scarf?: number;
+}
+
+/**
+ * Shared low-poly Great War aviator figure facing -Z, anchored on eye position `(0, 0, 0)`:
+ * rounded leather flying coat with shoulders/arms, ivory silk scarf with a trailing tail,
+ * warm face peeking beneath a rounded leather flying helmet with ear pads, and twin round
+ * brass-rimmed aviator goggles.
+ */
+function buildWW1Aviator(jacket: number, opts: { helmet?: number; scarf?: number; standing?: boolean } = {}): Group {
+  const figure = new Group();
+  const jacketMat = mat(jacket, { roughness: 0.88 });
+  const leather = mat(opts.helmet ?? 0x3b2416, { roughness: 0.9 });
+  const skin = mat(0xd4a684, { roughness: 0.82 });
+  const scarfMat = mat(opts.scarf ?? 0xf4f0e6, { roughness: 0.92 });
+  const strapMat = mat(0x221a14, { roughness: 0.9 });
+  const brass = mat(0x9c7d44, { metalness: 0.55, roughness: 0.35 });
+  const glass = mat(0x8fb5c4, { metalness: 0.65, roughness: 0.15 });
+
+  // Rounded flying-coat torso and sloping shoulders.
+  const chest = new Mesh(new SphereGeometry(0.18, 12, 8), jacketMat);
+  chest.scale.set(1.04, opts.standing ? 1.12 : 0.96, 0.66);
+  add(figure, chest, 0, opts.standing ? -0.28 : -0.25, 0.16);
+  for (const s of [-1, 1] as const) {
+    add(figure, new Mesh(new SphereGeometry(0.072, 8, 6), jacketMat), s * 0.16, -0.17, 0.16);
+    const handY = opts.standing ? -0.21 : -0.35;
+    const handZ = opts.standing ? -0.08 : -0.02;
+    figure.add(bar(new Vector3(s * 0.17, -0.18, 0.16), new Vector3(s * 0.135, handY, handZ), 0.048, jacketMat, 7));
+  }
+
+  // Ivory silk aviator scarf wrapped around the collar with a short streaming tail.
+  const collar = new Mesh(new SphereGeometry(0.082, 10, 6), scarfMat);
+  collar.scale.set(1.32, 0.44, 0.98);
+  add(figure, collar, 0, -0.11, 0.12);
+  const scarfTail = new Mesh(new BoxGeometry(0.052, 0.016, 0.23), scarfMat);
+  scarfTail.rotation.set(-0.15, 0.22, 0.08);
+  add(figure, scarfTail, -0.075, -0.115, 0.255);
+
+  // Neck and lower face peeking out beneath the helmet.
+  add(figure, new Mesh(new CylinderGeometry(0.044, 0.05, 0.08, 10), skin), 0, -0.075, 0.115);
+  const face = new Mesh(new SphereGeometry(0.084, 10, 8), skin);
+  face.scale.set(0.9, 0.96, 0.96);
+  add(figure, face, 0, 0.005, 0.086);
+
+  // Rounded brown leather flying helmet + ear-flap cups.
+  const helmet = new Mesh(new SphereGeometry(0.104, 12, 8), leather);
+  helmet.scale.set(0.95, 1.02, 1.06);
+  add(figure, helmet, 0, 0.032, 0.112);
+  for (const s of [-1, 1] as const) {
+    const ear = new Mesh(new CylinderGeometry(0.036, 0.032, 0.026, 8), leather);
+    ear.rotation.z = Math.PI / 2;
+    add(figure, ear, s * 0.095, 0.006, 0.106);
+  }
+
+  // Twin-lens brass-rimmed aviator goggles + dark strap around the helmet.
+  const strap = new Mesh(new CylinderGeometry(0.102, 0.102, 0.024, 12), strapMat);
+  strap.scale.set(0.97, 1, 1.07);
+  add(figure, strap, 0, 0.034, 0.11);
+  add(figure, new Mesh(new BoxGeometry(0.024, 0.012, 0.014), strapMat), 0, 0.034, 0.002);
+  for (const s of [-1, 1] as const) {
+    const rim = new Mesh(new CylinderGeometry(0.029, 0.029, 0.024, 10), brass);
+    rim.rotation.x = Math.PI / 2;
+    add(figure, rim, s * 0.038, 0.034, 0.006);
+    const lens = new Mesh(new CircleGeometry(0.023, 10), glass);
+    lens.rotation.y = Math.PI; // face forward (-Z)
+    add(figure, lens, s * 0.038, 0.034, -0.007);
+  }
+
+  return figure;
+}
+
+/** Uniform seated WW1 pilot (hidden in cockpit view by default), centred on the eye position. */
+export function buildPilot(eye: Vector3, jacket = 0x4b3a28, opts: WW1PilotOptions = {}): Group {
+  const pilot = buildWW1Aviator(jacket, { helmet: opts.helmet, scarf: opts.scarf });
+  pilot.position.copy(eye);
+  if (opts.hideInCockpit ?? true) pilot.userData.hideInCockpit = true;
   return pilot;
+}
+
+/** Uniform standing WW1 gunner figure (hidden in gunner view), centred on the gunner's eye position. */
+export function buildGunnerFigure(eye: Vector3, facing: 'front' | 'rear', jacket = 0x4b3a28): Group {
+  const gunner = buildWW1Aviator(jacket, { standing: true });
+  gunner.position.copy(eye);
+  if (facing === 'rear') gunner.rotation.y = Math.PI;
+  gunner.userData.hideInGunner = true;
+  return gunner;
 }
 
 /**
@@ -156,13 +239,8 @@ export function buildGunnerRing(opts: {
   }
   ring.add(bar(new Vector3(-0.14, 0.24, dirZ * r * 0.85), new Vector3(0.14, 0.24, dirZ * r * 0.85), 0.016, steel, 5));
 
-  // Gunner figure standing inside the ring (rotates with ring, hidden when player enters gunner view).
-  const gunner = new Group();
-  gunner.userData.hideInGunner = true;
-  const leather = mat(0x3b2416, { roughness: 0.9 });
-  add(gunner, new Mesh(new BoxGeometry(0.38, 0.34, 0.26), mat(opts.jacket ?? 0x4b3a28)), 0, 0.02, -dirZ * 0.10);
-  add(gunner, new Mesh(new BoxGeometry(0.19, 0.19, 0.21), leather), 0, 0.26, -dirZ * 0.06);
-  add(gunner, new Mesh(new BoxGeometry(0.19, 0.042, 0.05), mat(0x9fb7c0, { metalness: 0.6, roughness: 0.2 })), 0, 0.28, dirZ * 0.05);
+  // Uniform WW1 gunner figure standing inside the ring (rotates with ring, hidden in gunner view).
+  const gunner = buildGunnerFigure(new Vector3(0, 0.25, dirZ * 0.04), facing, opts.jacket ?? 0x4b3a28);
   ring.add(gunner);
 
   // Elevating gun mount (`gun_pivot_N`) rotates about local X.

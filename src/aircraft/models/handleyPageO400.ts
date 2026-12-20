@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { stackedWingHit } from './parts';
+import { buildGunnerFigure, buildPilot } from './biplaneParts';
 
 function sampleAirfoilY(t: number, chord: number, thickness: number, isUpper: boolean): number {
   const tc = Math.max(0.0001, Math.min(1, t));
@@ -836,6 +837,10 @@ export function createHandleyPageO400(): THREE.Group {
   eye.name = 'eye';
   eye.position.set(-0.30, 0.92, -3.30);
   root.add(eye);
+  exterior.add(buildPilot(eye.position, 0x4b3a28));
+  exterior.add(buildPilot(new THREE.Vector3(0.30, 0.92, -3.30), 0x4b3a28, { hideInCockpit: false }));
+  exterior.add(buildGunnerFigure(new THREE.Vector3(0, 0.82, -5.28), 'front', 0x4b3a28));
+  exterior.add(buildGunnerFigure(new THREE.Vector3(0, 1.18, 4.30), 'rear', 0x4b3a28));
 
   // =========================================================================
   // COCKPIT GROUP (SEPARATE FROM EXTERIOR)
