@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stackedWingHit } from './parts';
 
 function sampleAirfoilY(t: number, chord: number, thickness: number, isUpper: boolean): number {
   const tc = Math.max(0.0001, Math.min(1, t));
@@ -959,8 +960,16 @@ export function createGothaGV(): THREE.Group {
   addHitbox('hit_engine_2', 1.4, 1.2, 3.0, nacelleX, 0.25, 0.35);
   addHitbox('hit_pilot', 1.1, 1.1, 1.6, 0, 0.25, -2.0);
   addHitbox('hit_fuel', 1.1, 1.1, 2.2, 0, 0.12, 0.45);
-  addHitbox('hit_wing_L', 11.2, 2.7, 3.0, -6.2, 0.75, 0.85);
-  addHitbox('hit_wing_R', 11.2, 2.7, 3.0, 6.2, 0.75, 0.85);
+  {
+    const wingHit = stackedWingHit('hit_wing_L', 2, 11.2, 2.7, 3.0, hitMat, 0.8);
+    wingHit.position.set(-6.2, 0.75, 0.85);
+    root.add(wingHit);
+  }
+  {
+    const wingHit = stackedWingHit('hit_wing_R', 2, 11.2, 2.7, 3.0, hitMat, 0.8);
+    wingHit.position.set(6.2, 0.75, 0.85);
+    root.add(wingHit);
+  }
   addHitbox('hit_tail', 5.4, 2.2, 2.8, 0, 0.85, 6.95);
   addHitbox('hit_fuselage', 1.2, 1.3, 11.5, 0, 0.12, 1.5);
 

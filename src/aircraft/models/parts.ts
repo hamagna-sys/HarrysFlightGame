@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   BufferGeometry,
   CircleGeometry,
   Color,
@@ -171,4 +172,20 @@ export function clipX(points: [number, number][], x0: number, x1: number): [numb
     return out;
   };
   return clip(clip(points, (x) => x >= x0, x0), (x) => x <= x1, x1);
+}
+
+/**
+ * Hit zone for the stacked wings of a biplane or triplane: one thin box per wing, spread over the
+ * height `h`, so shots through the gap between the wings miss. Name it `hit_wing_L` / `hit_wing_R`.
+ */
+export function stackedWingHit(name: string, wings: 2 | 3, w: number, h: number, d: number, material: Material, thickness = 0.45): Group {
+  const group = new Group();
+  group.name = name;
+  const t = Math.min(thickness, h / wings);
+  for (let i = 0; i < wings; i++) {
+    const slabBox = new Mesh(new BoxGeometry(w, t, d), material);
+    slabBox.position.y = -h / 2 + t / 2 + ((h - t) * i) / (wings - 1);
+    group.add(slabBox);
+  }
+  return group;
 }

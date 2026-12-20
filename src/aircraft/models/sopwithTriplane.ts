@@ -1,5 +1,5 @@
 import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, Vector3 } from 'three';
-import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab, slab } from './parts';
+import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab, slab, stackedWingHit } from './parts';
 import { buildCockpit, buildPilot, flap, station, undersideEdge, wingPanel } from './biplaneParts';
 
 /**
@@ -236,8 +236,8 @@ export function createSopwithTriplane(): Group {
   hit('engine', 0.9, 0.9, 0.85, 0, 0.05, -1.35);
   hit('pilot', 0.5, 0.8, 0.58, 0, 0.42, EYE.z + 0.08);
   hit('fuel', 0.65, 0.5, 0.55, 0, 0.04, 0.12);
-  hit('wing_L', 3.7, 1.7, 1.4, -2.2, 0.42, 0.06);
-  hit('wing_R', 3.7, 1.7, 1.4, 2.2, 0.42, 0.06);
+  add(root, stackedWingHit('hit_wing_L', 3, 3.7, 1.7, 1.4, hitMat), -2.2, 0.42, 0.06);
+  add(root, stackedWingHit('hit_wing_R', 3, 3.7, 1.7, 1.4, hitMat), 2.2, 0.42, 0.06);
   hit('tail', 2.7, 1.1, 1.1, 0, 0.35, 3.5);
   hit('fuselage', 0.8, 0.85, 4.0, 0, 0.02, 1.15);
 

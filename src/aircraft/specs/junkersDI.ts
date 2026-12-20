@@ -26,7 +26,7 @@ export const junkersDI: AircraftSpec = {
   niche: 'All-Metal Boom & Zoom',
   planeType: 'Fighter',
 
-  toughness: 1.35, // all-metal corrugated duralumin: very hard to shoot apart
+  toughness: 1.3, // all-metal corrugated duralumin: very hard to shoot apart
   historical: {
     topSpeed: [{ altitude: 0, kmh: 221 }],
     climb: { altitude: 1_000, seconds: 170 },

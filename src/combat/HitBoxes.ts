@@ -37,7 +37,11 @@ export function hitBoxesFromModel(model: AircraftModel): HitBox[] {
   }
   for (const [zone, node] of model.hitZones) {
     if (zone === 'engine' && hasPerEngine) continue;
-    boxes.push({ zone, box: nodeBox(node) });
+    // A zone may be a group of boxes (the stacked wings of a biplane): one hit box per mesh,
+    // so shots through the gaps between them miss.
+    const parts = node instanceof Mesh ? [] : node.children.filter((c) => c instanceof Mesh);
+    if (parts.length > 0) for (const part of parts) boxes.push({ zone, box: nodeBox(part) });
+    else boxes.push({ zone, box: nodeBox(node) });
   }
   return boxes;
 }

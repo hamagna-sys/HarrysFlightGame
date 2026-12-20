@@ -53,8 +53,12 @@
   downhill at full power until it has room to turn round, then comes back head-on. This is what the
   P-40 was missing: it had been shot down in half its duels and won 6-8%; it is now shot down in
   13-25% and inside the balance target against the Zero and the Bf 109. The 109 gains at height too.
-  The balance tool flies every pool from a low and a high start. Open: the Junkers D.I dominates the
-  Fokker D.VII from a high start.
+  The balance tool flies every pool from a low and a high start.
+- Wing hit boxes: a biplane's or triplane's wings were one solid box covering both wings and the gap
+  between them, two to three times as tall as a monoplane's wing box, so biplanes soaked up wing
+  hits (93% of hits on the D.VII against the Junkers D.I). Each wing is now its own thin box and
+  shots through the gap miss. Biplanes are shot down about half as often as before; the Junkers D.I
+  (toughness 1.3) and Fokker D.VIII (1.1) were re-tuned, and every pair is inside the balance target.
 - Balance tool (`npm run balance`, see balance/README.md): AI-vs-AI duels inside every era and tier,
   compared with a saved baseline and per-pair targets, so a change to a plane or to the AI shows its
   effect on every matchup.

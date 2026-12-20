@@ -1,5 +1,5 @@
 import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, Vector3 } from 'three';
-import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab, slab } from './parts';
+import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab, slab, stackedWingHit } from './parts';
 import { buildCockpit, buildPilot, flap, station, undersideEdge, wingPanel } from './biplaneParts';
 
 /**
@@ -269,8 +269,8 @@ export function createSE5a(): Group {
   hit('engine', 0.9, 0.9, 1.05, 0, 0.02, -1.5);
   hit('pilot', 0.5, 0.8, 0.6, 0, 0.45, EYE.z + 0.1);
   hit('fuel', 0.7, 0.55, 0.6, 0, 0.05, 0.25);
-  hit('wing_L', 3.7, 1.6, 1.7, -2.25, 0.35, 0.2);
-  hit('wing_R', 3.7, 1.6, 1.7, 2.25, 0.35, 0.2);
+  add(root, stackedWingHit('hit_wing_L', 2, 3.7, 1.6, 1.7, hitMat), -2.25, 0.35, 0.2);
+  add(root, stackedWingHit('hit_wing_R', 2, 3.7, 1.6, 1.7, hitMat), 2.25, 0.35, 0.2);
   hit('tail', 3.0, 1.2, 1.2, 0, 0.42, 3.75);
   hit('fuselage', 0.85, 0.9, 4.4, 0, 0, 1.3);
 

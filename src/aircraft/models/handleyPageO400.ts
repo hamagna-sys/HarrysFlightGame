@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stackedWingHit } from './parts';
 
 function sampleAirfoilY(t: number, chord: number, thickness: number, isUpper: boolean): number {
   const tc = Math.max(0.0001, Math.min(1, t));
@@ -925,8 +926,16 @@ export function createHandleyPageO400(): THREE.Group {
   addHitbox('hit_engine_2', 1.6, 1.4, 3.2, nacelleX, 0.72, -0.2);
   addHitbox('hit_pilot', 1.4, 1.3, 1.8, 0, 0.35, -3.35);
   addHitbox('hit_fuel', 1.5, 1.4, 2.8, 0, 0.15, 0.3);
-  addHitbox('hit_wing_L', 14.5, 3.8, 3.4, -8.0, 1.1, 0.75);
-  addHitbox('hit_wing_R', 14.5, 3.8, 3.4, 8.0, 1.1, 0.75);
+  {
+    const wingHit = stackedWingHit('hit_wing_L', 2, 14.5, 3.8, 3.4, hitMat, 0.8);
+    wingHit.position.set(-8.0, 1.1, 0.75);
+    root.add(wingHit);
+  }
+  {
+    const wingHit = stackedWingHit('hit_wing_R', 2, 14.5, 3.8, 3.4, hitMat, 0.8);
+    wingHit.position.set(8.0, 1.1, 0.75);
+    root.add(wingHit);
+  }
   addHitbox('hit_tail', 7.2, 2.4, 3.2, 0, 1.25, 11.9);
   addHitbox('hit_fuselage', 1.6, 1.7, 17.5, 0, 0.15, 3.1);
 

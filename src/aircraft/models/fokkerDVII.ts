@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stackedWingHit } from './parts';
 
 function createThickAirfoilGeometry(
   span: number,
@@ -1191,8 +1192,16 @@ export function createFokkerDVII(): THREE.Group {
   addHitbox('hit_engine', 0.85, 0.95, 1.1, 0, 0.02, -1.4);
   addHitbox('hit_pilot', 0.5, 0.8, 0.6, 0, 0.28, 1.28);
   addHitbox('hit_fuel', 0.74, 0.72, 0.62, 0, 0.0, -0.08);
-  addHitbox('hit_wing_L', 4.1, 1.8, 1.9, -2.42, 0.35, 0.45);
-  addHitbox('hit_wing_R', 4.1, 1.8, 1.9, 2.42, 0.35, 0.45);
+  {
+    const wingHit = stackedWingHit('hit_wing_L', 2, 4.1, 1.8, 1.9, hitMat, 0.45);
+    wingHit.position.set(-2.42, 0.35, 0.45);
+    root.add(wingHit);
+  }
+  {
+    const wingHit = stackedWingHit('hit_wing_R', 2, 4.1, 1.8, 1.9, hitMat, 0.45);
+    wingHit.position.set(2.42, 0.35, 0.45);
+    root.add(wingHit);
+  }
   addHitbox('hit_tail', 2.9, 1.3, 1.3, 0, 0.36, 4.25);
   addHitbox('hit_fuselage', 0.85, 0.95, 5.2, 0, 0.0, 1.45);
 

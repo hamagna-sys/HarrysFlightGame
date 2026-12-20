@@ -1,5 +1,5 @@
 import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, Vector3 } from 'three';
-import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab, slab } from './parts';
+import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab, slab, stackedWingHit } from './parts';
 import { buildCockpit, buildPilot, flap, station, undersideEdge, wingPanel } from './biplaneParts';
 
 /**
@@ -236,8 +236,8 @@ export function createSopwithDolphin(): Group {
   hit('engine', 0.9, 0.95, 1.1, 0, 0.04, -1.5);
   hit('pilot', 0.5, 0.85, 0.6, 0, 0.58, EYE.z + 0.06);
   hit('fuel', 0.7, 0.55, 0.6, 0, 0.05, 0.65);
-  hit('wing_L', 4.5, 1.5, 1.8, -2.7, 0.22, 0.22);
-  hit('wing_R', 4.5, 1.5, 1.8, 2.7, 0.22, 0.22);
+  add(root, stackedWingHit('hit_wing_L', 2, 4.5, 1.5, 1.8, hitMat), -2.7, 0.22, 0.22);
+  add(root, stackedWingHit('hit_wing_R', 2, 4.5, 1.5, 1.8, hitMat), 2.7, 0.22, 0.22);
   hit('tail', 3.0, 1.2, 1.2, 0, 0.40, 4.08);
   hit('fuselage', 0.88, 0.92, 4.7, 0, 0.02, 1.4);
 

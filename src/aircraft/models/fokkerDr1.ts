@@ -1,5 +1,5 @@
 import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, Vector3 } from 'three';
-import { add, bar, loft, type LoftStation, mat, named, sideSlab, slab } from './parts';
+import { add, bar, loft, type LoftStation, mat, named, sideSlab, slab, stackedWingHit } from './parts';
 import { balkenkreuz, buildCockpit, buildPilot, camoStrips, flap, paintStrips, station, undersideEdge, wingPanel } from './biplaneParts';
 
 /**
@@ -252,8 +252,8 @@ export function createFokkerDr1(): Group {
   hit('engine', 1.0, 1.0, 0.6, 0, NOSE_Y, -1.6);
   hit('pilot', 0.5, 0.8, 0.6, 0, 0.45, EYE.z + 0.1);
   hit('fuel', 0.6, 0.5, 0.5, 0, 0.1, -0.45);
-  hit('wing_L', 3.2, 2.1, 1.4, -2.0, 0.5, 0.05);
-  hit('wing_R', 3.2, 2.1, 1.4, 2.0, 0.5, 0.05);
+  add(root, stackedWingHit('hit_wing_L', 3, 3.2, 2.1, 1.4, hitMat), -2.0, 0.5, 0.05);
+  add(root, stackedWingHit('hit_wing_R', 3, 3.2, 2.1, 1.4, hitMat), 2.0, 0.5, 0.05);
   hit('tail', 2.5, 1.3, 1.0, 0, 0.5, 3.3);
   hit('fuselage', 0.8, 0.9, 4.0, 0, 0, 1.0);
 

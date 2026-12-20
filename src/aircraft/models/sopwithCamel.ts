@@ -1,5 +1,5 @@
 import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, SphereGeometry, Vector3 } from 'three';
-import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab, slab, surface } from './parts';
+import { add, bar, clipX, loft, type LoftStation, mat, named, roundel, sideSlab, slab, surface, stackedWingHit } from './parts';
 
 /**
  * Low-poly Sopwith Camel F.1, following the model contract (nose -Z, top +Y, right wing +X, metres).
@@ -306,8 +306,8 @@ export function createSopwithCamel(): Group {
   hit('engine', 1.0, 1.0, 0.6, 0, 0.02, -1.68 + NOSE_Z);
   hit('pilot', 0.5, 0.8, 0.6, 0, 0.45, 0.6 + COCKPIT_Z);
   hit('fuel', 0.6, 0.5, 0.45, 0, 0.1, 1.05 + COCKPIT_Z);
-  hit('wing_L', 3.9, 1.7, 1.9, -2.35, 0.35, 0.3 + WING_Z);
-  hit('wing_R', 3.9, 1.7, 1.9, 2.35, 0.35, 0.3 + WING_Z);
+  add(root, stackedWingHit('hit_wing_L', 2, 3.9, 1.7, 1.9, hitMat), -2.35, 0.35, 0.3 + WING_Z);
+  add(root, stackedWingHit('hit_wing_R', 2, 3.9, 1.7, 1.9, hitMat), 2.35, 0.35, 0.3 + WING_Z);
   hit('tail', 2.9, 1.2, 1.3, 0, 0.45, HINGE_Z);
   hit('fuselage', 0.85, 0.9, 4.3, 0, 0, 1.55);
 

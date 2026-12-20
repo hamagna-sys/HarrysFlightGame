@@ -93,6 +93,7 @@ export const fokkerDVIII: AircraftSpec = {
   yawStability: 1.7,
   stallWingDrop: 1.8,
   maxG: 7,
+  toughness: 1.1, // thick plywood-skinned cantilever wing with no bracing wires to shoot away
 
   modelId: 'fokker-dviii',
 };

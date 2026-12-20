@@ -1,5 +1,5 @@
 import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RingGeometry, Vector3 } from 'three';
-import { add, bar, loft, type LoftStation, mat, named, sideSlab, slab } from './parts';
+import { add, bar, loft, type LoftStation, mat, named, sideSlab, slab, stackedWingHit } from './parts';
 import { balkenkreuz, buildCockpit, buildPilot, camoStrips, flap, paintStrips, wingPanel } from './biplaneParts';
 
 /**
@@ -253,8 +253,8 @@ export function createAlbatrosDV(): Group {
   hit('engine', 0.9, 0.95, 1.15, 0, 0.06, -1.35);
   hit('pilot', 0.5, 0.8, 0.6, 0, 0.45, EYE.z + 0.08);
   hit('fuel', 0.7, 0.55, 0.6, 0, 0.05, 0.25);
-  hit('wing_L', 4.1, 1.5, 1.7, -2.5, 0.25, 0.15);
-  hit('wing_R', 4.1, 1.5, 1.7, 2.5, 0.25, 0.15);
+  add(root, stackedWingHit('hit_wing_L', 2, 4.1, 1.5, 1.7, hitMat), -2.5, 0.25, 0.15);
+  add(root, stackedWingHit('hit_wing_R', 2, 4.1, 1.5, 1.7, hitMat), 2.5, 0.25, 0.15);
   hit('tail', 3.0, 1.3, 1.4, 0, 0.35, 4.3);
   hit('fuselage', 0.9, 0.95, 4.9, 0, 0.04, 1.5);
 

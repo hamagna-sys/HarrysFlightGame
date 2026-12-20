@@ -45,9 +45,22 @@ describe('hit boxes', () => {
     expect(segmentHit(boxes, new Vector3(5, 0, -10), new Vector3(5, 0, 10))).toBeNull();
   });
 
+  it('a shot between a biplane\u2019s wings misses, one through either wing hits', () => {
+    const c = plane('player', 0, 500, 0, 0);
+    const wings = c.hitBoxes.filter((b) => b.zone === 'wing_L');
+    expect(wings).toHaveLength(2);
+    const [lower, upper] = wings.map((b) => b.box).sort((a, b) => a.min.y - b.min.y);
+    expect(upper.min.y - lower.max.y).toBeGreaterThan(0.5);
+    const x = (lower.min.x + lower.max.x) / 2;
+    const through = (y: number) => segmentHit(c.hitBoxes, new Vector3(x, y, 10), new Vector3(x, y, -10));
+    expect(through((lower.max.y + upper.min.y) / 2)).toBeNull();
+    expect(through((lower.min.y + lower.max.y) / 2)?.zone).toBe('wing_L');
+    expect(through((upper.min.y + upper.max.y) / 2)?.zone).toBe('wing_L');
+  });
+
   it('the Camel has every damage zone and two guns', () => {
     const c = plane('player', 0, 500, 0, 0);
-    expect(c.hitBoxes.map((b) => b.zone).sort()).toEqual(['engine', 'fuel', 'fuselage', 'pilot', 'tail', 'wing_L', 'wing_R']);
+    expect([...new Set(c.hitBoxes.map((b) => b.zone))].sort()).toEqual(['engine', 'fuel', 'fuselage', 'pilot', 'tail', 'wing_L', 'wing_R']);
     expect(c.guns?.muzzles).toHaveLength(2);
     expect(c.radius).toBeGreaterThan(4);
     expect(c.radius).toBeLessThan(6);
