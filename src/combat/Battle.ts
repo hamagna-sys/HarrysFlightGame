@@ -189,10 +189,16 @@ export class Battle {
     this.refreshList();
   }
 
+  private isFriendlyModel(modelId: string): boolean {
+    return this.player.spec.modelId === modelId || this.allies.some((a) => a.combatant.spec.modelId === modelId);
+  }
+
   /** A new enemy ahead of the player (bearing in radians off the player's heading), coming at them. */
   spawnEnemy(bearing = (Math.random() - 0.5) * 2): Combatant {
     const c = new Combatant(this.enemySpec, 'enemy');
-    applyLivery(c.aircraft.model.root, ENEMY_LIVERIES[this.enemySpec.modelId] ?? {});
+    if (this.enemySpec.modelId === this.player.spec.modelId) {
+      applyLivery(c.aircraft.model.root, ENEMY_LIVERIES[this.enemySpec.modelId] ?? {});
+    }
     const pfm = this.player.fm;
     pfm.forward(_fwd);
     const heading = Math.atan2(_fwd.x, -_fwd.z) + bearing;
@@ -253,7 +259,7 @@ export class Battle {
     const speed = reinforcement ? spec.cruiseSpeed * 0.72 : spec.cruiseSpeed;
 
     const c = new Combatant(spec, team);
-    if (team === 'enemy') {
+    if (team === 'enemy' && this.isFriendlyModel(spec.modelId)) {
       applyLivery(c.aircraft.model.root, ENEMY_LIVERIES[spec.modelId] ?? {});
     }
     c.fm.ground = this.ground;

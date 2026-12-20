@@ -164,7 +164,9 @@ export class Game {
     if (this.mode.hasEnemies) {
       const preview = new Aircraft(enemySpec);
       preview.fm.ground = this.world;
-      applyLivery(preview.model.root, ENEMY_LIVERIES[enemySpec.modelId] ?? {});
+      if (enemySpec.modelId === spec.modelId) {
+        applyLivery(preview.model.root, ENEMY_LIVERIES[enemySpec.modelId] ?? {});
+      }
       preview.model.root.visible = false;
       this.scene.add(preview.model.root);
       this.enemyPreview = preview;

@@ -507,13 +507,13 @@ export function createBf109E(): Group {
     const bxY = WING_Y + (3.25 - 0.34) * Math.tan(DIHEDRAL);
     const topCross = emilBalkenkreuz(0.84);
     topCross.rotation.x = -Math.PI / 2;
-    topCross.rotation.y = s * DIHEDRAL;
-    add(wing, topCross, s * 3.25, bxY + 0.13, -0.14);
+    topCross.rotation.y = -s * DIHEDRAL;
+    add(wing, topCross, s * 3.25, bxY + 0.098, -0.14);
 
     const botCross = emilBalkenkreuz(0.76);
     botCross.rotation.x = Math.PI / 2;
-    botCross.rotation.y = -s * DIHEDRAL;
-    add(wing, botCross, s * 3.25, bxY - 0.085, -0.14);
+    botCross.rotation.y = s * DIHEDRAL;
+    add(wing, botCross, s * 3.25, bxY - 0.040, -0.14);
   }
 
   // Wingtip nav lights

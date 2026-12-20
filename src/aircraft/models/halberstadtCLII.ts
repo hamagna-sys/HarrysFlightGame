@@ -206,11 +206,11 @@ export function createHalberstadtCLII(): Group {
   }
   exterior.add(rudder);
 
-  // Fuselage Balkenkreuz markings.
+  // Fuselage Balkenkreuz markings (placed 5 mm proud of the fuselage taper between z = 0.95 and 2.45).
   for (const s of [-1, 1]) {
     const fc = balkenkreuz(0.50);
-    fc.rotation.y = Math.atan2(s, 0.12);
-    add(exterior, fc, s * 0.305, 0.08, 2.35);
+    fc.rotation.y = Math.atan2(s, 0.0933);
+    add(exterior, fc, s * 0.333, 0.08, 2.15);
   }
 
   // --- Undercarriage: matches spec gear.mainWheel [0.84, -1.48, -0.70] ---

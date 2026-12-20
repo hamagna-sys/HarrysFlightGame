@@ -566,8 +566,8 @@ export function createSpitfireMkIa(): Group {
       [0.24, ROUNDEL_RED],
     ]);
     topR.rotation.x = -Math.PI / 2;
-    topR.rotation.y = s * DIHEDRAL;
-    add(wing, topR, s * 3.34, rY + 0.145, -0.24);
+    topR.rotation.y = -s * DIHEDRAL;
+    add(wing, topR, s * 3.34, rY + 0.122, -0.24);
 
     const botR = roundel([
       [0.54, ROUNDEL_BLUE],
@@ -575,8 +575,8 @@ export function createSpitfireMkIa(): Group {
       [0.16, ROUNDEL_RED],
     ]);
     botR.rotation.x = Math.PI / 2;
-    botR.rotation.y = -s * DIHEDRAL;
-    add(wing, botR, s * 3.34, rY - 0.088, -0.24);
+    botR.rotation.y = s * DIHEDRAL;
+    add(wing, botR, s * 3.34, rY - 0.036, -0.24);
 
     // 4 red-doped .303 Browning gun port patches per wing + muzzle nodes
     const gunSpans = [1.85, 2.30, 3.05, 3.55];

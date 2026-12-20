@@ -553,13 +553,13 @@ export function createP40Warhawk(): Group {
     const stY = WING_Y + (3.80 - 0.42) * Math.tan(DIHEDRAL);
     const topS = warhawkStar(0.56);
     topS.rotation.x = -Math.PI / 2;
-    topS.rotation.y = s * DIHEDRAL;
-    add(wing, topS, s * 3.80, stY + 0.14, -0.34);
+    topS.rotation.y = -s * DIHEDRAL;
+    add(wing, topS, s * 3.80, stY + 0.109, -0.34);
 
     const botS = warhawkStar(0.52);
     botS.rotation.x = Math.PI / 2;
-    botS.rotation.y = -s * DIHEDRAL;
-    add(wing, botS, s * 3.80, stY - 0.095, -0.34);
+    botS.rotation.y = s * DIHEDRAL;
+    add(wing, botS, s * 3.80, stY - 0.042, -0.34);
   }
 
   const tipY = WING_Y + (HALF_SPAN - 0.42) * Math.tan(DIHEDRAL);

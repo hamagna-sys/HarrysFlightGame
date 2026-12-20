@@ -245,7 +245,7 @@ export function createSopwithCamel(): Group {
   ];
   add(exterior, new Mesh(sideSlab(fin.map(([f, u]) => [f - HINGE_Z, u]), 0.05), pc10), 0, 0.23, 0);
 
-  // Rudder with RFC stripes: blue at the hinge, then white, then red.
+  // Rudder with RFC stripes: red at the hinge, then white, then blue.
   // Outline is [aft, up] from the hinge.
   // A tall "D", about 0.62 m deep and 1.1 m high.
   const RUDDER_DEPTH = 0.62;
@@ -255,7 +255,7 @@ export function createSopwithCamel(): Group {
   const rudder = named(new Group(), 'rudder');
   rudder.position.set(0, 0, HINGE_Z);
   const stripe = [0, 1, 2, 3].map((i) => (i * RUDDER_DEPTH) / 3);
-  [RFC_BLUE, WHITE, RFC_RED].forEach((color, i) => {
+  [RFC_RED, WHITE, RFC_BLUE].forEach((color, i) => {
     const band = clipX(rudderOutline, stripe[i], stripe[i + 1]);
     // sideSlab takes [forward, up]; aft is -forward.
     rudder.add(new Mesh(sideSlab(band.map(([a, u]) => [-a, u]), 0.045), mat(color)));

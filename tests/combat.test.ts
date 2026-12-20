@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Box3, Vector3 } from 'three';
+import { Box3, Scene, Vector3 } from 'three';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
 import { fokkerDr1 } from '../src/aircraft/specs/fokkerDr1';
 import { p40Warhawk } from '../src/aircraft/specs/p40Warhawk';
@@ -9,6 +9,7 @@ import { a6m2Zero } from '../src/aircraft/specs/a6m2Zero';
 import type { AircraftSpec } from '../src/aircraft/types';
 import { Instructor } from '../src/flight/Instructor';
 import type { GroundProvider } from '../src/flight/FlightModel';
+import { Battle } from '../src/combat/Battle';
 import { BulletSystem } from '../src/combat/Bullets';
 import { Combatant } from '../src/combat/Combatant';
 import { EnemyPilot, matchup } from '../src/combat/EnemyPilot';
@@ -338,5 +339,32 @@ describe('toughness', () => {
     const lostNormal = 1 - normal.damage.zone('tail');
     const lostRugged = 1 - rugged.damage.zone('tail');
     expect(lostRugged).toBeCloseTo(lostNormal / p40Warhawk.toughness!, 5);
+  });
+});
+
+describe('enemy liveries', () => {
+  function materialHexes(c: Combatant): Set<number> {
+    const out = new Set<number>();
+    c.aircraft.model.root.traverse((o) => {
+      const m = (o as { material?: { color?: { getHex(): number } } | { color?: { getHex(): number } }[] }).material;
+      for (const mat of Array.isArray(m) ? m : m ? [m] : []) if (mat.color) out.add(mat.color.getHex());
+    });
+    return out;
+  }
+
+  it('keeps default historical paint for different aircraft, and swaps only on mirror matches (preserving emblems)', () => {
+    const player = new Combatant(sopwithCamel, 'player');
+    const diffBattle = new Battle(new Scene(), FLAT, player, fokkerDr1, 1);
+    const dr1 = diffBattle.spawnEnemy(0);
+    const dr1Colors = materialHexes(dr1);
+    expect(dr1Colors.has(0x5e6236)).toBe(true); // keeps default olive Dr.I paint
+    expect(dr1Colors.has(0x9e1b17)).toBe(false); // not swapped to all-red enemy livery
+
+    const mirrorBattle = new Battle(new Scene(), FLAT, player, sopwithCamel, 1);
+    const mirrorCamel = mirrorBattle.spawnEnemy(0);
+    const camelColors = materialHexes(mirrorCamel);
+    expect(camelColors.has(0x6e1d18)).toBe(true); // mirror match gets dark red alternate paint
+    expect(camelColors.has(0x1f3784)).toBe(true); // RFC roundel blue preserved
+    expect(camelColors.has(0xb3242a)).toBe(true); // RFC roundel red preserved
   });
 });

@@ -4,24 +4,21 @@ import { BufferAttribute, Color, Material, Mesh, MeshStandardMaterial, Object3D 
 export type Livery = Record<number, number>;
 
 /**
- * Enemy colours, by model id, so an enemy never looks like your own plane even when it's
- * the same type. Keys must match the model's colours exactly.
+ * Alternate paint schemes, by model id, applied to enemies in mirror matches (when an enemy
+ * flies the same aircraft model as you or a friendly wingman) so you can tell friend from foe
+ * without altering national emblems. Keys must match the model's colours exactly.
  */
 export const ENEMY_LIVERIES: Record<string, Livery> = {
-  // Camel: dark red dope, pale blue undersides, black-and-white markings.
+  // Camel: dark red dope, pale blue undersides (keeping RFC markings intact).
   'sopwith-camel': {
     0x57553a: 0x6e1d18, // khaki-green -> dark red
     0xd8ccaa: 0xa9bccb, // linen -> pale blue
-    0x1f3784: 0x141414, // roundel blue -> black
-    0xb3242a: 0x141414, // roundel red -> black
   },
-  // SPAD: dark grey-blue camouflage, black-and-white cocardes.
+  // SPAD: dark grey-blue camouflage (keeping French cocardes & rudder stripes intact).
   'spad-xiii': {
     0x6f6440: 0x34404f, // brown -> slate
     0x4f5733: 0x262f3a, // green -> dark slate
     0xcfc4a2: 0x9aa4ab, // buff underside -> grey
-    0x1f3a8a: 0x141414, // cocarde blue -> black
-    0xb42a2a: 0x141414, // cocarde red -> black
   },
   // Fokker Dr.I: the famous all-red triplane look.
   'fokker-dr1': {
@@ -34,12 +31,10 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0xa82020: 0xd1a21f, // red -> yellow
     0xe8e4d8: 0x24304a, // white -> dark blue
   },
-  // SE5a: dark slate-blue enemy scheme with black markings.
+  // SE5a: dark slate-blue enemy scheme.
   'se5a': {
     0x534c34: 0x2d3b4e, // PC10 olive -> slate blue
     0xd8cca8: 0x9aa4ab, // linen underside -> grey
-    0x1b3a7a: 0x141414, // roundel blue -> black
-    0xa82424: 0x141414, // roundel red -> black
   },
   // Albatros D.V: Prussian blue & charcoal Jasta enemy scheme.
   'albatros-dv': {
@@ -47,24 +42,20 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0x435434: 0x2a2a2e, // dark green wings -> charcoal
     0x6b5362: 0x9e7a24, // mauve wings -> ochre gold
   },
-  // Nieuport 17: crimson-red enemy sesquiplane with black markings.
+  // Nieuport 17: crimson-red enemy sesquiplane.
   'nieuport-17': {
     0xcfd3d6: 0x8c2320, // silver -> crimson
     0xbfc5ca: 0x751d1a, // silver underside -> dark red
-    0x1f3a8a: 0x141414, // cocarde blue -> black
-    0xb42a2a: 0x141414, // cocarde red -> black
   },
   // Fokker E.III Eindecker: dark olive-grey enemy monoplane.
   'fokker-eiii': {
     0xdfd3b4: 0x565c4a, // cream linen -> dark olive-grey
     0xcfc2a2: 0x8d9488, // shaded linen -> muted grey
   },
-  // Sopwith Triplane: deep crimson enemy triplane with black markings.
+  // Sopwith Triplane: deep crimson enemy triplane.
   'sopwith-triplane': {
     0x565038: 0x7c1d1a, // PC10 olive -> deep crimson
     0xdad0b0: 0xa0abb5, // linen -> slate grey
-    0x1b3a7a: 0x141414, // roundel blue -> black
-    0xa82424: 0x141414, // roundel red -> black
   },
   // Fokker D.VIII: crimson cowling & slate-blue parasol wing enemy scheme.
   'fokker-dviii': {
@@ -77,33 +68,25 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0x4d5a3b: 0x233144, // green -> dark navy
     0x6c5664: 0x9c7b28, // mauve -> ochre gold
   },
-  // Sopwith Dolphin: dark charcoal-blue enemy scheme with black markings.
+  // Sopwith Dolphin: dark charcoal-blue enemy scheme.
   'sopwith-dolphin': {
     0x514c36: 0x293647, // PC10 olive -> charcoal blue
     0xd9ceb0: 0x98a2aa, // linen -> grey
-    0x1b3a7a: 0x141414, // roundel blue -> black
-    0xa82424: 0x141414, // roundel red -> black
   },
-  // Airco DH.2: dark crimson-maroon enemy pusher scheme with black markings.
+  // Airco DH.2: dark crimson-maroon enemy pusher scheme.
   'airco-dh2': {
     0x5c553b: 0x6f221d, // PC10 olive -> deep maroon
     0xdccfa9: 0xa2b0bc, // linen -> pale blue-grey
-    0x1b3a7a: 0x141414, // roundel blue -> black
-    0xa82424: 0x141414, // roundel red -> black
   },
   // Royal Aircraft Factory FE.2b: dark slate-navy enemy pusher scheme.
   'raf-fe2b': {
     0x57523a: 0x2c3b4c, // PC10 olive -> slate navy
     0xd9cda8: 0x9aa4ac, // linen -> pale grey
-    0x1b3a7a: 0x141414, // roundel blue -> black
-    0xa82424: 0x141414, // roundel red -> black
   },
   // Bristol F.2b Fighter: dark charcoal-green & steel enemy two-seater scheme.
   'bristol-f2b': {
     0x4f4b34: 0x2b3442, // PC10 olive -> dark steel blue
     0xd8cca8: 0x99a4ad, // linen -> muted grey
-    0x1b3a7a: 0x141414, // roundel blue -> black
-    0xa82424: 0x141414, // roundel red -> black
   },
   // Halberstadt CL.II: dark navy & ochre Schlachtstaffel enemy scheme.
   'halberstadt-clii': {
@@ -116,25 +99,21 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0x99b3c2: 0x2f3b47, // sky blue upper -> dark slate
     0xb4cad6: 0x45505c, // pale blue underside -> muted charcoal
   },
-  // Handley Page O/400: dark midnight-blue enemy night-bomber scheme with black markings.
+  // Handley Page O/400: dark midnight-blue enemy night-bomber scheme.
   'handley-page-o400': {
     0x353e2c: 0x222c3c, // NIVO dark green -> midnight blue
     0x2b3324: 0x1a222f, // darker green trim -> deeper navy
-    0x1c3054: 0x141414, // roundel blue -> black
-    0x992424: 0x141414, // roundel red -> black
   },
   // A6M2 Zero: late-war IJN dark green upper over muted slate underside.
   'a6m2-zero': {
     0xb8beb2: 0x354834, // Ame-iro grey-green -> IJN dark green
     0x9ea69a: 0x7c8682, // underside -> darker slate
   },
-  // Spitfire Mk Ia: dark slate-blue & charcoal enemy scheme with black roundels.
+  // Spitfire Mk Ia: dark slate-blue & charcoal enemy scheme (keeping RAF roundels, fin flash & gun patches intact).
   'spitfire-mk1a': {
     0x6b563c: 0x2e3b4e, // Dark Earth -> dark slate blue
     0x435036: 0x232930, // Dark Green -> charcoal
     0xbecdb4: 0x949ea6, // Sky Type S -> muted grey
-    0x1b3466: 0x141414, // roundel blue -> black
-    0xa82424: 0x141414, // roundel red -> black
   },
   // Bf 109 E: dark slate night-fighter scheme with crimson nose & rudder.
   'bf109-e': {
@@ -143,12 +122,10 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0x6b7064: 0x3d4854, // RLM 02 -> steel blue-grey
     0x8eb0c2: 0x6c7c8c, // RLM 65 -> muted slate blue
   },
-  // P-40E Warhawk: desert sand & azure Kittyhawk scheme with dark charcoal roundels.
+  // P-40E Warhawk: desert sand & azure Kittyhawk scheme (keeping USAAF stars, sharkmouth & red spinner intact).
   'p40-warhawk': {
     0x4b5338: 0xb89660, // Olive Drab -> desert sand
     0x8e969c: 0x7ca2bd, // Neutral Grey -> pale azure
-    0x1b3466: 0x1c1c1c, // star blue -> charcoal
-    0xb82226: 0x222222, // spinner & jaw red -> dark charcoal
   },
 };
 
