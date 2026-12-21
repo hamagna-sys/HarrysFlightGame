@@ -1,0 +1,274 @@
+import { Scene, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { breguet14 } from '../src/aircraft/specs/breguet14';
+import { bristolF2b } from '../src/aircraft/specs/bristolF2b';
+import { fokkerDVII } from '../src/aircraft/specs/fokkerDVII';
+import { handleyPageO400 } from '../src/aircraft/specs/handleyPageO400';
+import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
+import { AttackerPilot } from '../src/combat/AttackerPilot';
+import { Battle, FRONTLINE_TICKET_VALUES } from '../src/combat/Battle';
+import { BombSystem } from '../src/combat/Bombs';
+import { Combatant } from '../src/combat/Combatant';
+import { Effects } from '../src/combat/Effects';
+import { GroundTargetSystem } from '../src/combat/GroundTargets';
+import { findBattleSize } from '../src/world/modes';
+import { MAPS } from '../src/world/maps';
+import { World } from '../src/world/World';
+
+const flatGround = { heightAt: () => 50, isWater: () => false };
+
+function makeFrontlineMission(sizeId: 'small' | 'medium' | 'large') {
+  const size = findBattleSize(sizeId)!;
+  const frontline = {
+    friendlyBase: { x: -3000, z: 0, name: 'Allied Base' },
+    enemyBase: { x: 3000, z: 0, name: 'German Base' },
+    balloons: [
+      { x: -1600, z: -700, agl: 380, name: 'Allied North Balloon', team: 'player' as const },
+      { x: -1600, z: 700, agl: 380, name: 'Allied South Balloon', team: 'player' as const },
+      { x: 1600, z: -700, agl: 380, name: 'German North Balloon', team: 'enemy' as const },
+      { x: 1600, z: 700, agl: 380, name: 'German South Balloon', team: 'enemy' as const },
+    ],
+    artillery: [
+      { x: -1000, z: -500, team: 'player' as const, name: 'Allied Gun 1', targetX: 600, targetZ: -500 },
+      { x: -1000, z: 0, team: 'player' as const, name: 'Allied Gun 2', targetX: 600, targetZ: 0 },
+      { x: -1000, z: 500, team: 'player' as const, name: 'Allied Gun 3', targetX: 600, targetZ: 500 },
+      { x: 1000, z: -500, team: 'enemy' as const, name: 'German Gun 1', targetX: -600, targetZ: -500 },
+      { x: 1000, z: 0, team: 'enemy' as const, name: 'German Gun 2', targetX: -600, targetZ: 0 },
+      { x: 1000, z: 500, team: 'enemy' as const, name: 'German Gun 3', targetX: -600, targetZ: 500 },
+    ],
+    depots: [
+      { x: -1900, z: -300, team: 'player' as const, name: 'Allied Depot N' },
+      { x: -1900, z: 300, team: 'player' as const, name: 'Allied Depot S' },
+      { x: 1900, z: -300, team: 'enemy' as const, name: 'German Depot N' },
+      { x: 1900, z: 300, team: 'enemy' as const, name: 'German Depot S' },
+    ],
+    aaPits: [
+      { x: -1200, z: -200, team: 'player' as const },
+      { x: 1200, z: 200, team: 'enemy' as const },
+    ],
+    lanes: [
+      {
+        id: 'center-assault',
+        name: 'Center Assault',
+        kind: 'assault' as const,
+        waypoints: [
+          [-2600, 0],
+          [0, 0],
+          [2600, 0],
+        ] as [number, number][],
+      },
+      {
+        id: 'south-convoy',
+        name: 'South Convoy',
+        kind: 'convoy' as const,
+        waypoints: [
+          [-2600, 500],
+          [0, 500],
+          [2600, 500],
+        ] as [number, number][],
+      },
+    ],
+  };
+  return {
+    kind: 'frontline' as const,
+    friendly: frontline.friendlyBase,
+    enemy: frontline.enemyBase,
+    frontline,
+    battleSize: size,
+  };
+}
+
+describe('Frontline (WW1) mode', () => {
+  it('spawns exact 8v8 / 12v12 / 20v20 WW1 squadrons with player slot replacement and flanking bomber corridors', () => {
+    for (const [sizeId, perSide] of [
+      ['small', 8],
+      ['medium', 12],
+      ['large', 20],
+    ] as const) {
+      const scene = new Scene();
+      const player = new Combatant(sopwithCamel, 'player');
+      player.fm.ground = flatGround;
+      player.fm.reset(new Vector3(-2550, 590, 0), Math.PI / 2, 45, 0.8);
+      const battle = new Battle(scene, flatGround, player, fokkerDVII, 0, {}, [], makeFrontlineMission(sizeId));
+      battle.reset();
+
+      expect(battle.allies).toHaveLength(perSide - 1); // player fills 1 slot
+      expect(battle.enemies).toHaveLength(perSide);
+      expect(battle.maxTickets).toBe(findBattleSize(sizeId)!.tickets);
+      expect(battle.alliedTickets).toBe(battle.maxTickets);
+      expect(battle.enemyTickets).toBe(battle.maxTickets);
+
+      // Strictly WW1 aircraft only.
+      for (const u of [...battle.allies, ...battle.enemies]) {
+        expect(u.combatant.spec.era ?? 'WW1').toBe('WW1');
+      }
+
+      // Opposing heavy bombers use flanking corridors + vertical separation.
+      const alliedBomber = battle.allies.find((u) => u.role === 'bomber')!.bomberPilot!;
+      const enemyBomber = battle.enemies.find((u) => u.role === 'bomber')!.bomberPilot!;
+      expect(Math.abs(alliedBomber.ingressPoint.z - enemyBomber.ingressPoint.z)).toBeGreaterThan(1000);
+      expect(Math.abs(alliedBomber.cruiseAgl - enemyBomber.cruiseAgl)).toBeGreaterThanOrEqual(80);
+    }
+
+    // Attack/Recon two-seater player replaces an attacker slot; bomber player replaces a bomber slot.
+    const s2 = new Scene();
+    const pAtt = new Combatant(breguet14, 'player');
+    pAtt.fm.ground = flatGround;
+    pAtt.fm.reset(new Vector3(-2550, 320, 0), Math.PI / 2, 42, 0.8);
+    const bAtt = new Battle(s2, flatGround, pAtt, fokkerDVII, 0, {}, [], makeFrontlineMission('small'));
+    bAtt.reset();
+    expect(bAtt.allies.filter((u) => u.role === 'attacker')).toHaveLength(1);
+    expect(bAtt.allies.filter((u) => u.role === 'fighter')).toHaveLength(4);
+    expect(bAtt.allies.filter((u) => u.role === 'bomber')).toHaveLength(2);
+
+    const s3 = new Scene();
+    const pBom = new Combatant(handleyPageO400, 'player');
+    pBom.fm.ground = flatGround;
+    pBom.fm.reset(new Vector3(-2550, 510, 0), Math.PI / 2, 36, 0.8);
+    const bBom = new Battle(s3, flatGround, pBom, fokkerDVII, 0, {}, [], makeFrontlineMission('small'));
+    bBom.reset();
+    expect(bBom.allies.filter((u) => u.role === 'bomber')).toHaveLength(1);
+  });
+
+  it('spawns tanks, armored cars, infantry columns, supply trucks, depots, artillery, and team balloons on all 3 maps', () => {
+    for (const map of MAPS) {
+      const scene = new Scene();
+      const world = new World(scene, map, { includeGermanBalloons: false });
+      const layout = world.frontlineLayout();
+      const gt = new GroundTargetSystem(world);
+      gt.spawnFrontline(layout);
+
+      expect(gt.bases).toHaveLength(2);
+      expect(gt.balloons.filter((b) => b.team === 'player')).toHaveLength(2);
+      expect(gt.balloons.filter((b) => b.team === 'enemy')).toHaveLength(2);
+      expect(gt.artillery.filter((a) => a.team === 'player')).toHaveLength(3);
+      expect(gt.artillery.filter((a) => a.team === 'enemy')).toHaveLength(3);
+      expect(gt.depots.filter((d) => d.team === 'player')).toHaveLength(2);
+      expect(gt.depots.filter((d) => d.team === 'enemy')).toHaveLength(2);
+      expect(gt.units.some((u) => u.kind === 'tank')).toBe(true);
+      expect(gt.units.some((u) => u.kind === 'armored-car')).toBe(true);
+      expect(gt.units.some((u) => u.kind === 'infantry')).toBe(true);
+      expect(gt.units.some((u) => u.kind === 'truck')).toBe(true);
+    }
+  });
+
+  it('makes balloons team-aware, advances & skirmishes ground columns, and bleeds tickets cleanly', () => {
+    const gt = new GroundTargetSystem(flatGround);
+    const effects = new Effects();
+    const mission = makeFrontlineMission('small');
+    gt.spawnFrontline(mission.frontline);
+
+    // Friendly rounds ignore friendly balloons and hit enemy balloons.
+    const allyBalloon = gt.balloons.find((b) => b.team === 'player')!;
+    const enemyBalloon = gt.balloons.find((b) => b.team === 'enemy')!;
+    expect(
+      gt.testBullet(
+        allyBalloon.position.clone().add(new Vector3(-30, 0, 0)),
+        allyBalloon.position.clone().add(new Vector3(30, 0, 0)),
+        200,
+        effects,
+        'player',
+      ),
+    ).toBeNull();
+    const hit = gt.testBullet(
+      enemyBalloon.position.clone().add(new Vector3(-30, 0, 0)),
+      enemyBalloon.position.clone().add(new Vector3(30, 0, 0)),
+      200,
+      effects,
+      'player',
+    );
+    expect(hit?.kind).toBe('balloon');
+    expect(hit?.team).toBe('enemy');
+    expect(hit?.destroyed).toBe(true);
+
+    // Advancing assault units move forward until opposing tanks meet and skirmish.
+    const allyTank = gt.units.find((u) => u.team === 'player' && u.kind === 'tank')!;
+    const startX = allyTank.position.x;
+    const dummy = new Combatant(sopwithCamel, 'player');
+    dummy.fm.ground = flatGround;
+    dummy.fm.reset(new Vector3(0, 600, 0), 0, 45, 0.8);
+    gt.step(5, dummy, effects);
+    expect(allyTank.position.x).toBeGreaterThan(startX + 10);
+
+    // Move enemy tank within engagement range and confirm skirmishing halts & damages both.
+    const enemyTank = gt.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
+    enemyTank.position.copy(allyTank.position).add(new Vector3(180, 0, 0));
+    const beforeHp = enemyTank.hp;
+    gt.step(1, dummy, effects);
+    expect(allyTank.engaged).toBe(true);
+    expect(enemyTank.hp).toBeLessThan(beforeHp);
+
+    // Ticket depletion triggers onTicketsDepleted once and ground-control bleed engages at >= 60% loss.
+    const scene = new Scene();
+    const onTicketsDepleted = vi.fn();
+    const battle = new Battle(scene, flatGround, dummy, fokkerDVII, 0, { onTicketsDepleted }, [], mission);
+    battle.reset();
+    for (const a of battle.groundTargets.artillery.filter((x) => x.team === 'enemy')) a.destroyed = true;
+    for (const d of battle.groundTargets.depots.filter((x) => x.team === 'enemy')) d.destroyed = true;
+    const beforeTickets = battle.enemyTickets;
+    battle.fight(1.0, false);
+    expect(battle.enemyGroundBleed).toBe(true);
+    expect(battle.enemyTickets).toBeCloseTo(beforeTickets - FRONTLINE_TICKET_VALUES.controlBleedPerSec, 1);
+
+    battle.bleedTickets('enemy', battle.enemyTickets + 50);
+    expect(battle.enemyTickets).toBe(0);
+    expect(onTicketsDepleted).toHaveBeenCalledTimes(1);
+    expect(onTicketsDepleted).toHaveBeenCalledWith('enemy');
+    battle.bleedTickets('enemy', 100);
+    expect(onTicketsDepleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('AttackerPilot engages ground targets, pulls up when low, and switches to defend against close fighters', () => {
+    const gt = new GroundTargetSystem(flatGround);
+    const bombs = new BombSystem();
+    gt.spawnFrontline(makeFrontlineMission('small').frontline);
+
+    const self = new Combatant(bristolF2b, 'player');
+    self.fm.ground = flatGround;
+    self.fm.reset(new Vector3(1000, 300, 0), Math.PI / 2, 42, 0.9);
+    const pilot = new AttackerPilot(self, 0.6);
+
+    pilot.update(0.05, gt, null, flatGround, bombs);
+    expect(['approach', 'strafe']).toContain(pilot.mode);
+
+    // Too low -> must pull up.
+    self.fm.reset(new Vector3(1000, 110, 0), Math.PI / 2, 42, 0.9); // 60 m AGL
+    pilot.update(0.05, gt, null, flatGround, bombs);
+    expect(pilot.mode).toBe('pullup');
+
+    // Close hostile fighter -> switch to defend.
+    const threat = new Combatant(fokkerDVII, 'enemy');
+    threat.fm.ground = flatGround;
+    threat.fm.reset(new Vector3(850, 260, 0), Math.PI / 2, 46, 0.9);
+    pilot.update(0.05, gt, threat, flatGround, bombs);
+    expect(pilot.mode).toBe('defend');
+  });
+
+  it('runs a 20v20 Large Frontline battle cleanly with unthrottled AI and no NaNs', () => {
+    const scene = new Scene();
+    const player = new Combatant(sopwithCamel, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(-2550, 590, 0), Math.PI / 2, 45, 0.8);
+    const battle = new Battle(scene, flatGround, player, fokkerDVII, 0, {}, [], makeFrontlineMission('large'));
+    battle.reset();
+
+    expect(battle.allies).toHaveLength(19);
+    expect(battle.enemies).toHaveLength(20);
+
+    const dt = 1 / 60;
+    for (let i = 0; i < 60; i++) {
+      battle.think(dt);
+      battle.fly(dt);
+      battle.fight(dt, false);
+      battle.update(dt, 1, true);
+    }
+
+    for (const u of [...battle.allies, ...battle.enemies]) {
+      expect(Number.isFinite(u.combatant.fm.position.x)).toBe(true);
+      expect(Number.isFinite(u.combatant.fm.position.y)).toBe(true);
+      expect(Number.isFinite(u.combatant.fm.position.z)).toBe(true);
+    }
+    expect(Number.isFinite(battle.alliedTickets)).toBe(true);
+    expect(Number.isFinite(battle.enemyTickets)).toBe(true);
+  });
+});

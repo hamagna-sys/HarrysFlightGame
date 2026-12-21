@@ -8,7 +8,7 @@ import {
   Scene,
   Vector3,
 } from 'three';
-import type { BalloonSite } from '../combat/GroundTargets';
+import type { BalloonSite, FrontlineLayout } from '../combat/GroundTargets';
 import type { GroundProvider } from '../flight/FlightModel';
 import { type Airfield, createAirfield } from './Airfield';
 import { createClouds } from './Clouds';
@@ -134,6 +134,256 @@ export class World implements GroundProvider {
     return {
       friendly: { x: -1900, z: 1800, name: 'Allied Base' },
       enemy: { x: 1800, z: -1500, name: 'Enemy Base' },
+    };
+  }
+
+  /** Full two-sided WW1 Frontline battlefield layout (bases, balloons, artillery, depots, AA pits, lanes). */
+  frontlineLayout(): FrontlineLayout {
+    const bases = this.baseSites();
+
+    if (this.map.terrain === 'somme') {
+      // Anchored near the Spring 1916 Somme front line (Ovillers / La Boisselle / Fricourt) and D929 road on dry Picardy ground.
+      return {
+        friendlyBase: bases.friendly,
+        enemyBase: bases.enemy,
+        balloons: [
+          { x: -2300, z: -1600, agl: 390, name: 'Allied North Balloon', team: 'player' },
+          { x: -1900, z: 1600, agl: 380, name: 'Allied South Balloon', team: 'player' },
+          { x: 2400, z: -2400, agl: 410, name: 'Thiepval Balloon', team: 'enemy' },
+          { x: 3100, z: 350, agl: 400, name: 'Pozières Balloon', team: 'enemy' },
+        ],
+        artillery: [
+          { x: -1850, z: -1850, team: 'player', name: 'Allied Battery Alpha', targetX: 800, targetZ: -1550 },
+          { x: -1750, z: -150, team: 'player', name: 'Allied Battery Bravo', targetX: 1050, targetZ: -100 },
+          { x: -1450, z: 1450, team: 'player', name: 'Allied Battery Charlie', targetX: 1250, targetZ: 1250 },
+          { x: 1450, z: -1950, team: 'enemy', name: 'German Battery 1', targetX: -1050, targetZ: -1600 },
+          { x: 1650, z: -350, team: 'enemy', name: 'German Battery 2', targetX: -1000, targetZ: -150 },
+          { x: 1850, z: 1150, team: 'enemy', name: 'German Battery 3', targetX: -900, targetZ: 1200 },
+        ],
+        depots: [
+          { x: -2600, z: -300, team: 'player', name: 'Allied North Depot' },
+          { x: -2300, z: 1950, team: 'player', name: 'Allied South Depot' },
+          { x: 2250, z: -1550, team: 'enemy', name: 'German North Depot' },
+          { x: 2550, z: 750, team: 'enemy', name: 'German South Depot' },
+        ],
+        aaPits: [
+          { x: -1100, z: -1050, team: 'player' },
+          { x: -950, z: 1050, team: 'player' },
+          { x: 1000, z: -1000, team: 'enemy' },
+          { x: 1150, z: 1050, team: 'enemy' },
+        ],
+        lanes: [
+          {
+            id: 'somme-assault-north',
+            name: 'Ovillers Sector',
+            kind: 'assault',
+            waypoints: [
+              [-2500, -1100],
+              [-1400, -1100],
+              [-300, -900],
+              [900, -850],
+              [2100, -750],
+            ],
+          },
+          {
+            id: 'somme-assault-south',
+            name: 'Fricourt Sector',
+            kind: 'assault',
+            waypoints: [
+              [-2400, 1100],
+              [-1100, 950],
+              [200, 800],
+              [1400, 650],
+              [2400, 450],
+            ],
+          },
+          {
+            id: 'somme-convoy-north',
+            name: 'Albert–Pozières Road',
+            kind: 'convoy',
+            waypoints: [
+              [-3050, 850],
+              [-2600, -300],
+              [-1200, -300],
+              [43, -623],
+              [1400, -1200],
+              [2250, -1550],
+              [2900, -650],
+            ],
+          },
+          {
+            id: 'somme-convoy-south',
+            name: 'South Supply Road',
+            kind: 'convoy',
+            waypoints: [
+              [-3050, 1180],
+              [-2300, 1950],
+              [-900, 1750],
+              [600, 1500],
+              [1800, 1100],
+              [2550, 750],
+              [2900, -450],
+            ],
+          },
+        ],
+      };
+    }
+
+    if (this.map.terrain === 'flat') {
+      return {
+        friendlyBase: bases.friendly,
+        enemyBase: bases.enemy,
+        balloons: [
+          { x: -1500, z: 1750, agl: 380, name: 'Allied West Balloon', team: 'player' },
+          { x: 1500, z: 1750, agl: 380, name: 'Allied East Balloon', team: 'player' },
+          { x: -1500, z: -1750, agl: 380, name: 'Enemy West Balloon', team: 'enemy' },
+          { x: 1500, z: -1750, agl: 380, name: 'Enemy East Balloon', team: 'enemy' },
+        ],
+        artillery: [
+          { x: -1200, z: 1400, team: 'player', name: 'Allied Battery West', targetX: -1050, targetZ: -900 },
+          { x: 0, z: 1400, team: 'player', name: 'Allied Battery Centre', targetX: 0, targetZ: -900 },
+          { x: 1200, z: 1400, team: 'player', name: 'Allied Battery East', targetX: 1050, targetZ: -900 },
+          { x: -1200, z: -1400, team: 'enemy', name: 'Enemy Battery West', targetX: -1050, targetZ: 900 },
+          { x: 0, z: -1400, team: 'enemy', name: 'Enemy Battery Centre', targetX: 0, targetZ: 900 },
+          { x: 1200, z: -1400, team: 'enemy', name: 'Enemy Battery East', targetX: 1050, targetZ: 900 },
+        ],
+        depots: [
+          { x: -950, z: 2150, team: 'player', name: 'Allied West Depot' },
+          { x: 950, z: 2150, team: 'player', name: 'Allied East Depot' },
+          { x: -950, z: -2150, team: 'enemy', name: 'Enemy West Depot' },
+          { x: 950, z: -2150, team: 'enemy', name: 'Enemy East Depot' },
+        ],
+        aaPits: [
+          { x: -750, z: 900, team: 'player' },
+          { x: 750, z: 900, team: 'player' },
+          { x: -750, z: -900, team: 'enemy' },
+          { x: 750, z: -900, team: 'enemy' },
+        ],
+        lanes: [
+          {
+            id: 'flat-assault-west',
+            name: 'West Salient',
+            kind: 'assault',
+            waypoints: [
+              [-900, 2600],
+              [-750, 1200],
+              [-650, 0],
+              [-750, -1200],
+              [-900, -2600],
+            ],
+          },
+          {
+            id: 'flat-assault-east',
+            name: 'East Salient',
+            kind: 'assault',
+            waypoints: [
+              [900, 2600],
+              [750, 1200],
+              [650, 0],
+              [750, -1200],
+              [900, -2600],
+            ],
+          },
+          {
+            id: 'flat-convoy-west',
+            name: 'West Supply Road',
+            kind: 'convoy',
+            waypoints: [
+              [-250, 2900],
+              [-950, 2150],
+              [-1450, 1000],
+              [-1450, -1000],
+              [-950, -2150],
+              [-250, -2900],
+            ],
+          },
+          {
+            id: 'flat-convoy-east',
+            name: 'East Supply Road',
+            kind: 'convoy',
+            waypoints: [
+              [250, 2900],
+              [950, 2150],
+              [1450, 1000],
+              [1450, -1000],
+              [950, -2150],
+              [250, -2900],
+            ],
+          },
+        ],
+      };
+    }
+
+    // Island: dry corridor between Allied (-1900, 1800) and Enemy (1800, -1500), avoiding eastern bay.
+    return {
+      friendlyBase: bases.friendly,
+      enemyBase: bases.enemy,
+      balloons: [
+        { x: -1850, z: 700, agl: 380, name: 'Allied West Balloon', team: 'player' },
+        { x: -500, z: 1550, agl: 370, name: 'Allied South Balloon', team: 'player' },
+        { x: 350, z: -1450, agl: 390, name: 'Enemy North Balloon', team: 'enemy' },
+        { x: 1450, z: -450, agl: 375, name: 'Enemy East Balloon', team: 'enemy' },
+      ],
+      artillery: [
+        { x: -1500, z: 950, team: 'player', name: 'Allied Battery Alpha', targetX: 150, targetZ: -650 },
+        { x: -950, z: 1100, team: 'player', name: 'Allied Battery Bravo', targetX: 550, targetZ: -350 },
+        { x: -450, z: 1350, team: 'player', name: 'Allied Battery Charlie', targetX: 900, targetZ: -100 },
+        { x: 350, z: -1050, team: 'enemy', name: 'Enemy Battery 1', targetX: -1150, targetZ: 600 },
+        { x: 850, z: -850, team: 'enemy', name: 'Enemy Battery 2', targetX: -750, targetZ: 850 },
+        { x: 1200, z: -550, team: 'enemy', name: 'Enemy Battery 3', targetX: -400, targetZ: 1050 },
+      ],
+      depots: [
+        { x: -1450, z: 1450, team: 'player', name: 'Allied West Depot' },
+        { x: -950, z: 1650, team: 'player', name: 'Allied South Depot' },
+        { x: 950, z: -1350, team: 'enemy', name: 'Enemy North Depot' },
+        { x: 1400, z: -950, team: 'enemy', name: 'Enemy East Depot' },
+      ],
+      aaPits: [
+        { x: -850, z: 500, team: 'player' },
+        { x: -300, z: 850, team: 'player' },
+        { x: 300, z: -550, team: 'enemy' },
+        { x: 850, z: -250, team: 'enemy' },
+      ],
+      lanes: [
+        {
+          id: 'island-assault-west',
+          name: 'West Ridge Road',
+          kind: 'assault',
+          waypoints: [
+            [-1600, 1450],
+            [-1150, 550],
+            [-450, -150],
+            [350, -850],
+            [1300, -1350],
+          ],
+        },
+        {
+          id: 'island-assault-east',
+          name: 'Central Valley Road',
+          kind: 'assault',
+          waypoints: [
+            [-1300, 1650],
+            [-450, 950],
+            [200, 350],
+            [850, -400],
+            [1500, -1200],
+          ],
+        },
+        {
+          id: 'island-convoy',
+          name: 'Supply Track',
+          kind: 'convoy',
+          waypoints: [
+            [-1700, 1600],
+            [-1450, 1450],
+            [-950, 1650],
+            [-100, 750],
+            [500, -100],
+            [950, -1350],
+            [1600, -1450],
+          ],
+        },
+      ],
     };
   }
 

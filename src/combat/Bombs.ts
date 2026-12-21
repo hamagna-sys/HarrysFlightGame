@@ -11,11 +11,11 @@ import type { BombSpec } from '../aircraft/types';
 import { GRAVITY, type GroundProvider } from '../flight/FlightModel';
 import type { Combatant, Team } from './Combatant';
 import type { Effects } from './Effects';
-import type { GroundTargetSystem } from './GroundTargets';
+import type { DestroyedUnitInfo, GroundTargetSystem } from './GroundTargets';
 
 /** Light aerodynamic drag on falling bombs (1/s). */
 export const BOMB_DRAG = 0.04;
-const MAX_BOMBS = 64;
+const MAX_BOMBS = 128;
 const MAX_FLIGHT_TIME = 45;
 
 export interface FallingBomb {
@@ -34,6 +34,9 @@ export interface BombImpact {
   aaDestroyed: number;
   balloonsDestroyed: number;
   basesDestroyed: Team[];
+  artilleryDestroyed: Team[];
+  depotsDestroyed: Team[];
+  unitsDestroyed: DestroyedUnitInfo[];
 }
 
 const _m = new Matrix4();

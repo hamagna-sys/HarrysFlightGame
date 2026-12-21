@@ -1,9 +1,30 @@
 import type { MapDef } from './maps';
 
-export type GameModeId = 'free-flight' | 'dogfight' | 'balloon-busting' | 'raid-escort' | 'intercept-defend';
+export type GameModeId = 'free-flight' | 'dogfight' | 'balloon-busting' | 'raid-escort' | 'intercept-defend' | 'frontline';
 export type StartMode = 'air' | 'runway';
 export type LivesMode = 'respawn' | 'single';
-export type MissionKind = 'raid-escort' | 'intercept-defend';
+export type MissionKind = 'raid-escort' | 'intercept-defend' | 'frontline';
+export type BattleSize = 'small' | 'medium' | 'large';
+
+export interface BattleSizeConfig {
+  id: BattleSize;
+  label: string;
+  perSide: number;
+  fighters: number;
+  attackers: number;
+  bombers: number;
+  tickets: number;
+  /** Multiplier applied to per-kill ticket losses so larger furballs don't end too quickly. */
+  killBleedScale: number;
+}
+
+export const BATTLE_SIZES: readonly BattleSizeConfig[] = [
+  { id: 'small', label: 'Small (8v8)', perSide: 8, fighters: 4, attackers: 2, bombers: 2, tickets: 800, killBleedScale: 1.0 },
+  { id: 'medium', label: 'Medium (12v12)', perSide: 12, fighters: 6, attackers: 3, bombers: 3, tickets: 1200, killBleedScale: 0.85 },
+  { id: 'large', label: 'Large (20v20)', perSide: 20, fighters: 10, attackers: 5, bombers: 5, tickets: 1800, killBleedScale: 0.65 },
+];
+
+export const DEFAULT_BATTLE_SIZE: BattleSize = 'medium';
 
 export interface GameModeDef {
   id: GameModeId;
@@ -22,6 +43,8 @@ export interface GameModeDef {
   missionKind?: MissionKind;
   /** Whether the user can toggle Respawn vs Single Life for this mode. */
   configurableLives?: boolean;
+  /** Whether the user can choose Small (8v8) / Medium (12v12) / Large (20v20). */
+  configurableBattleSize?: boolean;
 }
 
 export const MODES: readonly GameModeDef[] = [
@@ -79,12 +102,26 @@ export const MODES: readonly GameModeDef[] = [
     missionKind: 'intercept-defend',
     configurableLives: true,
   },
+  {
+    id: 'frontline',
+    name: 'Frontline (WW1)',
+    blurb: 'Two-sided WW1 ticket battle: advancing tanks, armored cars, infantry columns, supply convoys, artillery, depots, balloons, and rear bases. First to zero tickets loses.',
+    defaultStart: 'air',
+    hasEnemies: true,
+    defaultEnemies: 12,
+    configurableEnemies: false,
+    balloons: 0,
+    missionKind: 'frontline',
+    configurableLives: true,
+    configurableBattleSize: true,
+  },
 ];
 
 const MODE_KEY = 'hfg.mode';
 const START_KEY = 'hfg.start';
 const ENEMIES_KEY = 'hfg.enemies';
 const LIVES_KEY = 'hfg.lives';
+const BATTLE_SIZE_KEY = 'hfg.battleSize';
 const BEST_TIME_PREFIX = 'hfg.best.';
 
 export function findMode(id: string | null | undefined): GameModeDef | undefined {
@@ -151,6 +188,33 @@ export function chooseLives(params: URLSearchParams, mode: GameModeDef): LivesMo
 export function saveLives(lives: LivesMode): void {
   try {
     localStorage.setItem(LIVES_KEY, lives);
+  } catch {
+    // Storage unavailable.
+  }
+}
+
+export function findBattleSize(id: string | null | undefined): BattleSizeConfig | undefined {
+  return BATTLE_SIZES.find((s) => s.id === id);
+}
+
+/** Pick Frontline battle size (`?size=small|medium|large` wins, then saved choice, then medium 12v12). */
+export function chooseBattleSize(params: URLSearchParams): BattleSizeConfig {
+  const fromUrl = params.get('size');
+  const urlMatch = findBattleSize(fromUrl);
+  if (urlMatch) return urlMatch;
+  try {
+    const saved = localStorage.getItem(BATTLE_SIZE_KEY);
+    const savedMatch = findBattleSize(saved);
+    if (savedMatch) return savedMatch;
+  } catch {
+    // Storage unavailable.
+  }
+  return findBattleSize(DEFAULT_BATTLE_SIZE)!;
+}
+
+export function saveBattleSize(size: BattleSize): void {
+  try {
+    localStorage.setItem(BATTLE_SIZE_KEY, size);
   } catch {
     // Storage unavailable.
   }

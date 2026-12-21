@@ -4,7 +4,7 @@ import type { CrashReason, GroundProvider } from '../flight/FlightModel';
 import type { Effects } from './Effects';
 
 const GRAVITY = 9.81;
-const MAX_PIECES = 80;
+const MAX_PIECES = 140;
 
 export interface DebrisPiece {
   mesh: Object3D;

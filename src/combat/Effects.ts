@@ -1,6 +1,6 @@
 import { Color, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
 
-const MAX_PUFFS = 2500;
+const MAX_PUFFS = 4500;
 
 interface Puff {
   position: Vector3;

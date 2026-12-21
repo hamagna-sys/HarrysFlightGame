@@ -12,7 +12,18 @@ import { HUD, type ScreenPoint } from '../ui/HUD';
 import { Minimap } from '../ui/Minimap';
 import { type MapDef, MAPS } from '../world/maps';
 import { DEFAULT_DIFFICULTY, type DifficultySettings } from '../world/difficulty';
-import { formatTime, type GameModeDef, type LivesMode, loadBestTime, MODES, saveBestTime, type StartMode } from '../world/modes';
+import {
+  type BattleSizeConfig,
+  DEFAULT_BATTLE_SIZE,
+  findBattleSize,
+  formatTime,
+  type GameModeDef,
+  type LivesMode,
+  loadBestTime,
+  MODES,
+  saveBestTime,
+  type StartMode,
+} from '../world/modes';
 import { World } from '../world/World';
 import { Battle } from '../combat/Battle';
 import { predictBombImpact } from '../combat/Bombs';
@@ -43,12 +54,14 @@ export interface GameOptions {
   autoplay?: boolean;
   /** The map to fly on (defaults to the first one). */
   map?: MapDef;
-  /** Game mode (Free Flight, Quick Dogfight, Balloon Busting, Raid/Escort, Intercept/Defend). */
+  /** Game mode (Free Flight, Quick Dogfight, Balloon Busting, Raid/Escort, Intercept/Defend, Frontline). */
   mode?: GameModeDef;
   /** Spawn on the runway or in the air. */
   startMode?: StartMode;
   /** Whether the player can respawn mid-mission or has a single life per sortie. */
   livesMode?: LivesMode;
+  /** Frontline battle size preset (8v8 / 12v12 / 20v20). */
+  battleSize?: BattleSizeConfig;
   /** Difficulty preset and realism toggles (defaults to Veteran). */
   difficulty?: DifficultySettings;
   /** Number of active enemy fighters (for modes with enemies). */
@@ -67,6 +80,7 @@ export class Game {
   private readonly mode: GameModeDef;
   private readonly startMode: StartMode;
   private readonly livesMode: LivesMode;
+  private readonly battleSize: BattleSizeConfig;
   private difficulty: DifficultySettings;
   private readonly player: Aircraft;
   private readonly fighter: Combatant;
@@ -136,10 +150,12 @@ export class Game {
     this.mode = options.mode ?? (map.enemies > 0 ? MODES[1] : MODES[0]);
     this.startMode = map.airfields.length === 0 ? 'air' : (options.startMode ?? this.mode.defaultStart);
     this.livesMode = this.mode.configurableLives ? (options.livesMode ?? 'respawn') : 'respawn';
+    this.battleSize = options.battleSize ?? findBattleSize(DEFAULT_BATTLE_SIZE)!;
     this.difficulty = options.difficulty ?? DEFAULT_DIFFICULTY;
+    const isFrontline = this.mode.missionKind === 'frontline';
     const enemyCount = options.enemyCount ?? (this.mode.hasEnemies ? this.mode.defaultEnemies : 0);
 
-    this.world = new World(this.scene, map, { includeGermanBalloons: this.mode.balloons === 0 });
+    this.world = new World(this.scene, map, { includeGermanBalloons: this.mode.balloons === 0 && !isFrontline });
     const spec = options.aircraft ?? DEFAULT_AIRCRAFT;
     const enemySpec = options.enemy ?? DEFAULT_ENEMY;
     this.player = new Aircraft(spec);
@@ -149,7 +165,20 @@ export class Game {
     this.scene.add(this.player.model.root);
     this.fighter = new Combatant(spec, 'player', this.player);
     const balloonSites = this.mode.balloons > 0 ? this.world.balloonSites() : [];
-    const mission = this.mode.missionKind ? { kind: this.mode.missionKind, ...this.world.baseSites() } : null;
+    const mission = this.mode.missionKind
+      ? isFrontline
+        ? (() => {
+            const frontline = this.world.frontlineLayout();
+            return {
+              kind: 'frontline' as const,
+              friendly: frontline.friendlyBase,
+              enemy: frontline.enemyBase,
+              frontline,
+              battleSize: this.battleSize,
+            };
+          })()
+        : { kind: this.mode.missionKind, ...this.world.baseSites() }
+      : null;
     this.battle = new Battle(
       this.scene,
       this.world,
@@ -165,6 +194,13 @@ export class Game {
         onBaseDestroyed: (team) => this.handleBaseDestroyed(team),
         onAlliedBombersLost: () => this.finishMission(false, 'DEFEAT · ALL BOMBERS LOST'),
         onEnemyRaidStopped: () => this.finishMission(true, 'VICTORY · ENEMY RAID STOPPED'),
+        onTicketsDepleted: (loser) => this.handleTicketsDepleted(loser),
+        onFrontlineTargetDestroyed: (kind, team, unitKind) => {
+          if (team !== 'enemy') return;
+          if (kind === 'depot') this.message = { text: 'SUPPLY DEPOT DESTROYED', time: 2.8 };
+          else if (kind === 'artillery') this.message = { text: 'ARTILLERY DESTROYED', time: 2.6 };
+          else if (kind === 'unit' && unitKind === 'tank') this.message = { text: 'TANK DESTROYED', time: 2.4 };
+        },
       },
       balloonSites,
       mission,
@@ -379,12 +415,44 @@ export class Game {
     this.message = null;
   }
 
+  private handleTicketsDepleted(loser: 'player' | 'enemy'): void {
+    const won = loser === 'enemy';
+    if (this.missionComplete) return;
+    const isBest = won && saveBestTime(this.world.map.id, this.mode.id, this.sortieTime);
+    const best = won ? loadBestTime(this.world.map.id, this.mode.id) : null;
+    const bestTag = isBest ? 'NEW BEST!' : best ? `Best ${formatTime(best)}` : '';
+    const left = Math.round(won ? this.battle.alliedTickets : this.battle.enemyTickets);
+    const parts = [
+      `Time ${formatTime(this.sortieTime)}`,
+      `Air kills ${this.battle.kills}`,
+      `Ground ${this.battle.groundTargetsDestroyed}`,
+      `${won ? 'Allied' : 'Enemy'} tickets ${left}`,
+      ...(bestTag ? [bestTag] : []),
+    ];
+    this.missionComplete = {
+      title: won ? 'VICTORY · ENEMY TICKETS DEPLETED' : 'DEFEAT · ALLIED TICKETS DEPLETED',
+      detail: parts.join('  ·  '),
+    };
+    this.message = null;
+  }
+
   private handleBaseDestroyed(team: 'player' | 'enemy'): void {
+    if (this.mode.missionKind === 'frontline') {
+      this.message = {
+        text: team === 'enemy' ? 'ENEMY BASE DESTROYED (-100)' : 'ALLIED BASE DESTROYED (-100)',
+        time: 4,
+      };
+      return;
+    }
     const won = team === 'enemy';
     this.finishMission(won, won ? 'VICTORY · ENEMY BASE DESTROYED' : 'DEFEAT · ALLIED BASE DESTROYED');
   }
 
   private handleBalloonDestroyed(): void {
+    if (this.mode.missionKind === 'frontline') {
+      this.message = { text: 'BALLOON DESTROYED (-60)', time: 3 };
+      return;
+    }
     const done = this.battle.groundTargets.balloonsDestroyed;
     const total = this.battle.groundTargets.balloonsTotal;
     if (total > 0 && done >= total && !this.missionComplete) {
@@ -437,12 +505,19 @@ export class Game {
       this.player.fm.placeOnGround(start.x, start.z, heading);
       this.throttle.set(0);
     } else if (this.mode.missionKind) {
-      // Air start for Raid/Escort & Intercept/Defend: above the Allied sector, heading toward the Enemy sector.
+      // Air start for Raid/Escort, Intercept/Defend & Frontline: above the Allied sector, heading toward Enemy sector.
       const { friendly, enemy } = this.world.baseSites();
       heading = Math.atan2(enemy.x - friendly.x, -(enemy.z - friendly.z));
-      const leadBomber = this.mode.missionKind === 'raid-escort' && this.player.spec.planeType === 'Bomber';
-      const forwardLead = leadBomber ? 370 : 450;
-      const agl = leadBomber ? 460 : 540;
+      const pType = this.player.spec.planeType ?? 'Fighter';
+      const isFrontline = this.mode.missionKind === 'frontline';
+      const leadBomber = this.mode.missionKind === 'raid-escort' && pType === 'Bomber';
+      const forwardLead = leadBomber ? 370 : isFrontline && (pType === 'Attack' || pType === 'Recon') ? 500 : 450;
+      const agl =
+        leadBomber || (isFrontline && pType === 'Bomber')
+          ? 460
+          : isFrontline && (pType === 'Attack' || pType === 'Recon')
+            ? 280
+            : 540;
       const sx = friendly.x + Math.sin(heading) * forwardLead;
       const sz = friendly.z - Math.cos(heading) * forwardLead;
       const sy = this.world.heightAt(sx, sz) + agl;
@@ -505,6 +580,7 @@ export class Game {
 
   /** Mid-mission respawn (when Respawn lives mode is active): relaunches only the player while the sortie continues. */
   private respawnPlayerOnly(): void {
+    if (this.mode.missionKind === 'frontline') this.battle.bleedPlayerDeath();
     this.placePlayerAtSpawn();
     this.battle.respawnPlayer();
     this.rearmCooldown = 0;
@@ -710,10 +786,14 @@ export class Game {
         const proj = this.project(impact);
         if (proj.visible) {
           const r = bombSpec.blastRadius;
+          const gt = this.battle.groundTargets;
           const onTarget =
-            this.battle.groundTargets.livingAAGuns.some((g) => g.team === 'enemy' && g.position.distanceTo(impact) <= r) ||
-            this.battle.groundTargets.livingBalloons.some((b) => b.basePosition.distanceTo(impact) <= r) ||
-            this.battle.groundTargets.bases.some((b) => !b.destroyed && b.team === 'enemy' && b.position.distanceTo(impact) <= r + 32);
+            gt.livingAAGuns.some((g) => g.team === 'enemy' && g.position.distanceTo(impact) <= r) ||
+            gt.livingBalloons.some((b) => b.team === 'enemy' && b.basePosition.distanceTo(impact) <= r) ||
+            gt.livingArtillery.some((a) => a.team === 'enemy' && a.position.distanceTo(impact) <= r + 10) ||
+            gt.livingDepots.some((d) => d.team === 'enemy' && d.position.distanceTo(impact) <= r + 18) ||
+            gt.livingUnits.some((u) => u.team === 'enemy' && u.position.distanceTo(impact) <= r + u.hitRadius) ||
+            gt.bases.some((b) => !b.destroyed && b.team === 'enemy' && b.position.distanceTo(impact) <= r + 32);
           bombSight = { ...proj, onTarget };
         }
       }
@@ -825,15 +905,23 @@ export class Game {
         nearestDist = distance;
       }
     }
+    const isFrontline = this.mode.missionKind === 'frontline';
     for (const a of this.battle.friendlyUnits) {
       const pos = a.aircraft.renderPosition;
       const distance = pos.distanceTo(me.renderPosition);
       const isBomber = a.spec.planeType === 'Bomber';
+      if (isFrontline && !isBomber && distance > 2800) continue;
       targets.push({ ...this.edgeProject(pos), distance, kind: 'ally', label: isBomber ? 'ALLY BOMBER' : 'ALLY' });
     }
     for (const b of this.battle.groundTargets.livingBalloons) {
       const distance = b.position.distanceTo(me.renderPosition);
-      targets.push({ ...this.edgeProject(b.position), distance, kind: 'balloon', label: 'BALLOON' });
+      if (b.team === 'player') {
+        if (distance <= 3200) {
+          targets.push({ ...this.edgeProject(b.position), distance, kind: 'balloon-friendly', label: 'ALLY BALLOON' });
+        }
+      } else {
+        targets.push({ ...this.edgeProject(b.position), distance, kind: 'balloon', label: 'BALLOON' });
+      }
     }
     for (const base of this.battle.groundTargets.bases) {
       if (base.destroyed) continue;
@@ -849,8 +937,41 @@ export class Game {
     for (const g of this.battle.groundTargets.livingAAGuns) {
       if (g.team === 'player') continue;
       const distance = g.position.distanceTo(me.renderPosition);
-      if (distance <= 2100) {
+      if (distance <= (isFrontline ? 1800 : 2100)) {
         targets.push({ ...this.edgeProject(g.position), distance, kind: 'aa', label: 'AA' });
+      }
+    }
+    if (isFrontline) {
+      for (const art of this.battle.groundTargets.livingArtillery) {
+        if (art.team === 'player') continue;
+        const distance = art.position.distanceTo(me.renderPosition);
+        if (distance <= 2600) {
+          targets.push({ ...this.edgeProject(art.position), distance, kind: 'artillery', label: 'ARTILLERY' });
+        }
+      }
+      for (const dep of this.battle.groundTargets.livingDepots) {
+        if (dep.team === 'player') continue;
+        const distance = dep.position.distanceTo(me.renderPosition);
+        if (distance <= 3200) {
+          targets.push({ ...this.edgeProject(dep.position), distance, kind: 'depot', label: 'DEPOT' });
+        }
+      }
+      for (const u of this.battle.groundTargets.livingUnits) {
+        if (u.team === 'player') continue;
+        const distance = u.position.distanceTo(me.renderPosition);
+        if (distance <= 2400) {
+          const kind =
+            u.kind === 'truck' ? 'convoy' : u.kind === 'infantry' ? 'infantry' : 'armor';
+          const label =
+            u.kind === 'tank'
+              ? 'TANK'
+              : u.kind === 'armored-car'
+                ? 'ARMORED CAR'
+                : u.kind === 'infantry'
+                  ? 'INFANTRY'
+                  : 'CONVOY';
+          targets.push({ ...this.edgeProject(u.position), distance, kind, label });
+        }
       }
     }
     let lead = null;
@@ -881,7 +1002,21 @@ export class Game {
     const friendlyBase = gt.baseFor('player');
     const enemyBase = gt.baseFor('enemy');
     let baseStatus: CombatHud['baseStatus'] = null;
-    if (this.mode.missionKind === 'raid-escort' && enemyBase) {
+    if (this.mode.missionKind === 'frontline') {
+      const maxT = Math.max(1, this.battle.maxTickets);
+      const aT = Math.ceil(this.battle.alliedTickets);
+      const eT = Math.ceil(this.battle.enemyTickets);
+      baseStatus = {
+        friendlyName: 'Allied Tickets',
+        friendlyPct: Math.max(0, Math.min(100, (this.battle.alliedTickets / maxT) * 100)),
+        friendlyText: `${aT} / ${this.battle.maxTickets}`,
+        friendlyBleed: this.battle.alliedGroundBleed,
+        enemyName: 'Enemy Tickets',
+        enemyPct: Math.max(0, Math.min(100, (this.battle.enemyTickets / maxT) * 100)),
+        enemyText: `${eT} / ${this.battle.maxTickets}`,
+        enemyBleed: this.battle.enemyGroundBleed,
+      };
+    } else if (this.mode.missionKind === 'raid-escort' && enemyBase) {
       const alive = this.battle.alliedBombersAlive;
       const total = Math.max(1, this.battle.alliedBombersTotal);
       baseStatus = {
@@ -917,7 +1052,7 @@ export class Game {
       ammo,
       infiniteAmmo: this.difficulty.realism.infiniteAmmo,
       kills: this.battle.kills,
-      objective: gt.balloonsTotal > 0 ? `${gt.balloonsDestroyed} / ${gt.balloonsTotal}` : null,
+      objective: !isFrontline && gt.balloonsTotal > 0 ? `${gt.balloonsDestroyed} / ${gt.balloonsTotal}` : null,
       baseStatus,
       missionComplete: this.missionComplete,
       targets,
@@ -966,6 +1101,7 @@ export class Game {
     const heading = Math.atan2(_tmp.x, -_tmp.z);
     this.rig.aimDirection(_aim);
     const aimFlat = Math.hypot(_aim.x, _aim.z) > 0.05;
+    const gt = this.battle.groundTargets;
     this.minimap.update({
       x: pos.x,
       z: pos.z,
@@ -989,14 +1125,39 @@ export class Game {
           bomber: a.spec.planeType === 'Bomber',
         };
       }),
-      bases: this.battle.groundTargets.bases.map((b) => ({
+      bases: gt.bases.map((b) => ({
         x: b.position.x,
         z: b.position.z,
         friendly: b.team === 'player',
         hpRatio: b.hp / b.maxHp,
       })),
-      balloons: this.battle.groundTargets.livingBalloons.map((b) => ({ x: b.position.x, z: b.position.z })),
-      aaGuns: this.battle.groundTargets.livingAAGuns.filter((g) => g.team === 'enemy').map((g) => ({ x: g.position.x, z: g.position.z })),
+      balloons: gt.livingBalloons.map((b) => ({
+        x: b.position.x,
+        z: b.position.z,
+        friendly: b.team === 'player',
+      })),
+      artillery: gt.livingArtillery.map((a) => ({
+        x: a.position.x,
+        z: a.position.z,
+        friendly: a.team === 'player',
+      })),
+      depots: gt.livingDepots.map((d) => ({
+        x: d.position.x,
+        z: d.position.z,
+        friendly: d.team === 'player',
+      })),
+      units: gt.livingUnits.map((u) => ({
+        x: u.position.x,
+        z: u.position.z,
+        heading: u.heading,
+        friendly: u.team === 'player',
+        kind: u.kind,
+      })),
+      aaGuns: gt.livingAAGuns.map((g) => ({
+        x: g.position.x,
+        z: g.position.z,
+        friendly: g.team === 'player',
+      })),
     });
   }
 

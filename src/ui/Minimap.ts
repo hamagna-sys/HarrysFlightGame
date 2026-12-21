@@ -31,10 +31,16 @@ export interface MinimapState {
   allies?: { x: number; z: number; heading: number; bomber?: boolean }[];
   /** Base Assault opposing bases. */
   bases?: { x: number; z: number; friendly: boolean; hpRatio: number }[];
-  /** Enemy observation balloons to mark on the map (amber diamonds). */
-  balloons?: { x: number; z: number }[];
-  /** Enemy AA gun pits to mark on the map (small orange dots). */
-  aaGuns?: { x: number; z: number }[];
+  /** Observation balloons to mark on the map (amber diamonds for enemy, cyan for friendly). */
+  balloons?: { x: number; z: number; friendly?: boolean }[];
+  /** Artillery batteries to mark on the map (small triangle markers). */
+  artillery?: { x: number; z: number; friendly?: boolean }[];
+  /** Supply depots to mark on the map (small outlined squares). */
+  depots?: { x: number; z: number; friendly?: boolean }[];
+  /** Ground units (tanks, armored cars, infantry, trucks). */
+  units?: { x: number; z: number; heading: number; friendly: boolean; kind: 'tank' | 'armored-car' | 'infantry' | 'truck' }[];
+  /** AA gun pits to mark on the map (small dots). */
+  aaGuns?: { x: number; z: number; friendly?: boolean }[];
 }
 
 const BASE_RESOLUTION = 1024;
@@ -58,6 +64,8 @@ export class Minimap {
   private readonly fullCanvas: HTMLCanvasElement;
   private readonly fullCtx: CanvasRenderingContext2D;
   private readonly fullTitle: HTMLSpanElement;
+  private readonly legendEl: HTMLDivElement;
+  private readonly legendItems: Record<'ally' | 'balloon' | 'depot' | 'artillery' | 'unit', HTMLSpanElement>;
   private fullOpen = false;
   private zoomIndex = 1;
   /** Units for the scale bar. */
@@ -114,21 +122,38 @@ export class Minimap {
     this.fullCanvas.width = this.fullCanvas.height = fullPx;
     this.fullCtx = this.fullCanvas.getContext('2d')!;
 
-    const legend = document.createElement('div');
-    legend.className = 'tactical-map-legend';
-    legend.innerHTML =
-      this.terrain.shape === 'somme'
+    this.legendEl = document.createElement('div');
+    this.legendEl.className = 'tactical-map-legend';
+    this.legendEl.innerHTML =
+      (this.terrain.shape === 'somme'
         ? '<span><i class="lg-dot lg-you"></i>You</span>' +
           '<span><i class="lg-dot lg-enemy"></i>Enemy</span>' +
+          '<span data-lg="ally" class="hidden"><i class="lg-dot lg-ally"></i>Ally</span>' +
+          '<span data-lg="balloon" class="hidden"><i class="lg-diamond lg-balloon"></i>Balloon</span>' +
+          '<span data-lg="depot" class="hidden"><i class="lg-square lg-depot"></i>Depot</span>' +
+          '<span data-lg="artillery" class="hidden"><i class="lg-tri lg-arty"></i>Artillery</span>' +
+          '<span data-lg="unit" class="hidden"><i class="lg-rect lg-unit"></i>Ground</span>' +
           '<span><i class="lg-line lg-front"></i>Front Line</span>' +
           '<span><i class="lg-line lg-road"></i>Roman Road</span>' +
           '<span><i class="lg-line lg-river"></i>River</span>' +
           '<span><i class="lg-dot lg-field"></i>Airfield</span>'
         : '<span><i class="lg-dot lg-you"></i>You</span>' +
           '<span><i class="lg-dot lg-enemy"></i>Enemy</span>' +
-          '<span><i class="lg-dot lg-field"></i>Airfield</span>';
+          '<span data-lg="ally" class="hidden"><i class="lg-dot lg-ally"></i>Ally</span>' +
+          '<span data-lg="balloon" class="hidden"><i class="lg-diamond lg-balloon"></i>Balloon</span>' +
+          '<span data-lg="depot" class="hidden"><i class="lg-square lg-depot"></i>Depot</span>' +
+          '<span data-lg="artillery" class="hidden"><i class="lg-tri lg-arty"></i>Artillery</span>' +
+          '<span data-lg="unit" class="hidden"><i class="lg-rect lg-unit"></i>Ground</span>' +
+          '<span><i class="lg-dot lg-field"></i>Airfield</span>');
+    this.legendItems = {
+      ally: this.legendEl.querySelector<HTMLSpanElement>('[data-lg="ally"]')!,
+      balloon: this.legendEl.querySelector<HTMLSpanElement>('[data-lg="balloon"]')!,
+      depot: this.legendEl.querySelector<HTMLSpanElement>('[data-lg="depot"]')!,
+      artillery: this.legendEl.querySelector<HTMLSpanElement>('[data-lg="artillery"]')!,
+      unit: this.legendEl.querySelector<HTMLSpanElement>('[data-lg="unit"]')!,
+    };
 
-    frame.append(header, this.fullCanvas, legend);
+    frame.append(header, this.fullCanvas, this.legendEl);
     this.fullOverlay.appendChild(frame);
     root.appendChild(this.fullOverlay);
   }
@@ -148,6 +173,12 @@ export class Minimap {
   }
 
   update(s: MinimapState): void {
+    this.legendItems.ally.classList.toggle('hidden', !(s.allies && s.allies.length > 0));
+    this.legendItems.balloon.classList.toggle('hidden', !(s.balloons && s.balloons.length > 0));
+    this.legendItems.depot.classList.toggle('hidden', !(s.depots && s.depots.length > 0));
+    this.legendItems.artillery.classList.toggle('hidden', !(s.artillery && s.artillery.length > 0));
+    this.legendItems.unit.classList.toggle('hidden', !(s.units && s.units.length > 0));
+
     const view = ZOOM_LEVELS[this.zoomIndex];
     const whole = this.zoomIndex === WHOLE_MAP;
     this.drawView(this.ctx, this.canvas.width, view, whole ? 0 : s.x, whole ? 0 : s.z, s, false);
@@ -215,34 +246,92 @@ export class Minimap {
       this.drawLabels(ctx, px, cx, cz, scale, fullMode);
     }
 
-    // Enemy observation balloons (amber diamonds) & AA gun pits (small orange dots).
     const u0 = fullMode ? px / 520 : px / 210;
+
+    // Supply depots (small outlined squares).
+    for (const d of s.depots ?? []) {
+      const dx = px / 2 + (d.x - cx) * scale;
+      const dy = px / 2 + (d.z - cz) * scale;
+      if (dx < 5 || dx > px - 5 || dy < 5 || dy > px - 5) continue;
+      ctx.setTransform(1, 0, 0, 1, dx, dy);
+      const sz = 3.6 * u0;
+      ctx.fillStyle = d.friendly ? 'rgba(92,214,255,0.85)' : 'rgba(255,140,74,0.88)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+      ctx.lineWidth = 1.1 * u0;
+      ctx.fillRect(-sz, -sz, sz * 2, sz * 2);
+      ctx.strokeRect(-sz, -sz, sz * 2, sz * 2);
+    }
+
+    // Artillery batteries (tiny triangle dots).
+    for (const art of s.artillery ?? []) {
+      const ax = px / 2 + (art.x - cx) * scale;
+      const ay = px / 2 + (art.z - cz) * scale;
+      if (ax < 4 || ax > px - 4 || ay < 4 || ay > px - 4) continue;
+      ctx.setTransform(1, 0, 0, 1, ax, ay);
+      ctx.fillStyle = art.friendly ? '#6cd4ff' : '#ff7b4a';
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.lineWidth = 1 * u0;
+      ctx.beginPath();
+      ctx.moveTo(0, -3.5 * u0);
+      ctx.lineTo(3.2 * u0, 2.8 * u0);
+      ctx.lineTo(-3.2 * u0, 2.8 * u0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // AA gun pits (small dots).
     for (const g of s.aaGuns ?? []) {
       const gx = px / 2 + (g.x - cx) * scale;
       const gy = px / 2 + (g.z - cz) * scale;
       if (gx < 4 || gx > px - 4 || gy < 4 || gy > px - 4) continue;
       ctx.setTransform(1, 0, 0, 1, gx, gy);
-      ctx.fillStyle = '#ff9442';
+      ctx.fillStyle = g.friendly ? '#5cd6ff' : '#ff9442';
       ctx.strokeStyle = 'rgba(0,0,0,0.85)';
       ctx.lineWidth = 1 * u0;
       ctx.beginPath();
-      ctx.arc(0, 0, 2.8 * u0, 0, Math.PI * 2);
+      ctx.arc(0, 0, 2.6 * u0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
+
+    // Ground units (tanks/armored cars as tiny rectangles, trucks as small dashes, infantry as tiny circles).
+    for (const unit of s.units ?? []) {
+      const ux = px / 2 + (unit.x - cx) * scale;
+      const uy = px / 2 + (unit.z - cz) * scale;
+      if (ux < 4 || ux > px - 4 || uy < 4 || uy > px - 4) continue;
+      ctx.setTransform(1, 0, 0, 1, ux, uy);
+      ctx.fillStyle = unit.friendly ? '#5cd6ff' : '#ff6352';
+      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.lineWidth = 0.85 * u0;
+      if (unit.kind === 'infantry') {
+        ctx.beginPath();
+        ctx.arc(0, 0, 1.9 * u0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.rotate(unit.heading);
+        const w = (unit.kind === 'tank' ? 3.8 : unit.kind === 'armored-car' ? 3 : 2.1) * u0;
+        const l = (unit.kind === 'tank' ? 5.6 : unit.kind === 'armored-car' ? 4.8 : 4.2) * u0;
+        ctx.fillRect(-w / 2, -l / 2, w, l);
+        ctx.strokeRect(-w / 2, -l / 2, w, l);
+      }
+    }
+
+    // Observation balloons (amber diamonds for enemy, cyan for friendly).
     for (const b of s.balloons ?? []) {
       const m = 8 * u0;
       const bx = Math.min(px - m, Math.max(m, px / 2 + (b.x - cx) * scale));
       const by = Math.min(px - m, Math.max(m, px / 2 + (b.z - cz) * scale));
       ctx.setTransform(1, 0, 0, 1, bx, by);
-      ctx.fillStyle = '#ffd154';
+      ctx.fillStyle = b.friendly ? '#5cd6ff' : '#ffd154';
       ctx.strokeStyle = 'rgba(0,0,0,0.85)';
       ctx.lineWidth = 1.3 * u0;
       ctx.beginPath();
-      ctx.moveTo(0, -6 * u0);
-      ctx.lineTo(5 * u0, 0);
-      ctx.lineTo(0, 6 * u0);
-      ctx.lineTo(-5 * u0, 0);
+      ctx.moveTo(0, -5.5 * u0);
+      ctx.lineTo(4.6 * u0, 0);
+      ctx.lineTo(0, 5.5 * u0);
+      ctx.lineTo(-4.6 * u0, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();

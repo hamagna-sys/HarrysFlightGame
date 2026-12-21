@@ -5,7 +5,7 @@ import { Combatant } from '../src/combat/Combatant';
 import { Effects } from '../src/combat/Effects';
 import { GroundTargetSystem } from '../src/combat/GroundTargets';
 import { findMap } from '../src/world/maps';
-import { chooseEnemyCount, chooseLives, chooseMode, chooseStart, formatTime, MODES } from '../src/world/modes';
+import { BATTLE_SIZES, chooseBattleSize, chooseEnemyCount, chooseLives, chooseMode, chooseStart, formatTime, MODES } from '../src/world/modes';
 
 const flatGround = { heightAt: () => 50, isWater: () => false };
 
@@ -15,15 +15,21 @@ describe('game modes', () => {
     const flat = findMap('flat')!;
     const somme = findMap('somme-1916')!;
 
-    expect(MODES.map((m) => m.id)).toEqual(['free-flight', 'dogfight', 'balloon-busting', 'raid-escort', 'intercept-defend']);
+    expect(MODES.map((m) => m.id)).toEqual(['free-flight', 'dogfight', 'balloon-busting', 'raid-escort', 'intercept-defend', 'frontline']);
     expect(chooseMode(new URLSearchParams('mode=balloon-busting'), island).id).toBe('balloon-busting');
     expect(chooseMode(new URLSearchParams('mode=raid-escort'), somme).id).toBe('raid-escort');
     expect(chooseMode(new URLSearchParams('mode=intercept-defend'), somme).id).toBe('intercept-defend');
+    expect(chooseMode(new URLSearchParams('mode=frontline'), somme).id).toBe('frontline');
     expect(chooseMode(new URLSearchParams('mode=base-assault'), somme).id).toBe('raid-escort'); // legacy redirect
+    expect(BATTLE_SIZES.map((s) => s.perSide)).toEqual([8, 12, 20]);
+    expect(chooseBattleSize(new URLSearchParams('size=small')).perSide).toBe(8);
+    expect(chooseBattleSize(new URLSearchParams('size=medium')).perSide).toBe(12);
+    expect(chooseBattleSize(new URLSearchParams('size=large')).perSide).toBe(20);
     expect(chooseStart(new URLSearchParams('start=runway'), MODES[1], flat)).toBe('air'); // Flat has no runway
     expect(chooseStart(new URLSearchParams('start=runway'), MODES[2], somme)).toBe('runway');
     expect(chooseLives(new URLSearchParams('lives=single'), MODES[3])).toBe('single');
     expect(chooseLives(new URLSearchParams('lives=respawn'), MODES[4])).toBe('respawn');
+    expect(chooseLives(new URLSearchParams('lives=single'), MODES[5])).toBe('single');
     expect(chooseLives(new URLSearchParams('lives=single'), MODES[1])).toBe('respawn'); // non-mission modes ignore lives
     expect(chooseEnemyCount(new URLSearchParams('enemies=3'), MODES[1])).toBe(3);
     expect(chooseEnemyCount(new URLSearchParams('enemies=3'), MODES[0])).toBe(0);

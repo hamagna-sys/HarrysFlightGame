@@ -11,11 +11,16 @@ import {
 } from '../world/difficulty';
 import { type MapDef, MAPS, saveMap } from '../world/maps';
 import {
+  BATTLE_SIZES,
+  type BattleSizeConfig,
+  DEFAULT_BATTLE_SIZE,
+  findBattleSize,
   formatTime,
   type GameModeDef,
   type LivesMode,
   loadBestTime,
   MODES,
+  saveBattleSize,
   saveEnemyCount,
   saveLives,
   saveMode,
@@ -49,7 +54,8 @@ function saveDockTab(tab: 'aircraft' | 'mission'): void {
 
 /**
  * Map, Game Mode, Start Position (Air / Runway), Sortie Lives (Respawn / Single Life),
- * Difficulty Presets & Realism Toggles, Enemy Count, dock tabs, mission pill, and floating popovers.
+ * Battle Size (Small / Medium / Large), Difficulty Presets & Realism Toggles, Enemy Count,
+ * dock tabs, mission pill, and floating popovers.
  */
 export function bindMapPicker(
   overlay: HTMLElement,
@@ -60,6 +66,7 @@ export function bindMapPicker(
   currentLives: LivesMode = 'respawn',
   initialDifficulty: DifficultySettings = DEFAULT_DIFFICULTY,
   onDifficultyChange?: (settings: DifficultySettings) => void,
+  currentBattleSize: BattleSizeConfig = findBattleSize(DEFAULT_BATTLE_SIZE)!,
 ): void {
   let difficulty = initialDifficulty;
 
@@ -88,10 +95,11 @@ export function bindMapPicker(
   const updateMissionPill = () => {
     if (!missionPill) return;
     const startLabel = currentStart === 'runway' ? 'Runway' : 'Air start';
+    const sizeSuffix = currentMode.configurableBattleSize ? ` · ${currentBattleSize.perSide}v${currentBattleSize.perSide}` : '';
     const livesSuffix = currentMode.configurableLives && currentLives === 'single' ? ' · Single life' : '';
     const presetName = DIFFICULTY_PRESETS[difficulty.preset].name;
     const diffSuffix = ` · ${presetName}${hasCustomRealism(difficulty) ? '*' : ''}`;
-    missionPill.textContent = `${currentMap.name} · ${currentMode.name} · ${startLabel}${livesSuffix}${diffSuffix}`;
+    missionPill.textContent = `${currentMap.name} · ${currentMode.name} · ${startLabel}${sizeSuffix}${livesSuffix}${diffSuffix}`;
   };
   if (missionPill) {
     updateMissionPill();
@@ -178,7 +186,7 @@ export function bindMapPicker(
   }
 
   // 3. Start Position toggle (Air / Runway)
-  const startWrap = overlay.querySelector<HTMLElement>('.start-toggle:not(.lives-toggle)');
+  const startWrap = overlay.querySelector<HTMLElement>('.start-toggle:not(.lives-toggle):not(.battle-size-toggle)');
   if (startWrap) {
     startWrap.addEventListener('click', (e) => e.stopPropagation());
     const hasRunway = currentMap.airfields.length > 0;
@@ -223,6 +231,26 @@ export function bindMapPicker(
         reloadWithoutParam('lives');
       });
       livesWrap.appendChild(b);
+    }
+  }
+
+  // 3b2. Battle Size toggle (Small 8v8 / Medium 12v12 / Large 20v20) for Frontline
+  const battleSizeSection = overlay.querySelector<HTMLElement>('.battle-size-section');
+  const battleSizeWrap = overlay.querySelector<HTMLElement>('.battle-size-toggle');
+  if (battleSizeSection) battleSizeSection.classList.toggle('hidden', !currentMode.configurableBattleSize);
+  if (battleSizeWrap && currentMode.configurableBattleSize) {
+    battleSizeWrap.addEventListener('click', (e) => e.stopPropagation());
+    for (const s of BATTLE_SIZES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = s.label;
+      b.classList.toggle('selected', currentBattleSize.id === s.id);
+      b.addEventListener('click', () => {
+        if (currentBattleSize.id === s.id) return;
+        saveBattleSize(s.id);
+        reloadWithoutParam('size');
+      });
+      battleSizeWrap.appendChild(b);
     }
   }
 

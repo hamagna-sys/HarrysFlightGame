@@ -17,7 +17,19 @@ export interface TargetMarker {
   angle: number;
   /** Metres. */
   distance: number;
-  kind?: 'enemy' | 'ally' | 'balloon' | 'aa' | 'base-friendly' | 'base-enemy';
+  kind?:
+    | 'enemy'
+    | 'ally'
+    | 'balloon'
+    | 'balloon-friendly'
+    | 'aa'
+    | 'artillery'
+    | 'depot'
+    | 'convoy'
+    | 'armor'
+    | 'infantry'
+    | 'base-friendly'
+    | 'base-enemy';
   label?: string;
 }
 
@@ -33,9 +45,11 @@ export interface CombatHud {
     friendlyName: string;
     friendlyPct: number;
     friendlyText?: string;
+    friendlyBleed?: boolean;
     enemyName: string;
     enemyPct: number;
     enemyText?: string;
+    enemyBleed?: boolean;
   } | null;
   /** Mission Complete summary banner (shown without locking controls). */
   missionComplete?: { title: string; detail: string } | null;
@@ -190,9 +204,11 @@ export class HUD {
   private readonly missionTitle: HTMLElement;
   private readonly missionDetail: HTMLElement;
   private readonly basesBar: HTMLElement;
+  private readonly baseFriendlySide: HTMLElement;
   private readonly baseFriendlyName: HTMLElement;
   private readonly baseFriendlyFill: HTMLElement;
   private readonly baseFriendlyPct: HTMLElement;
+  private readonly baseEnemySide: HTMLElement;
   private readonly baseEnemyName: HTMLElement;
   private readonly baseEnemyFill: HTMLElement;
   private readonly baseEnemyPct: HTMLElement;
@@ -216,11 +232,11 @@ export class HUD {
       </div>
 
       <div class="hud-bases" data-k="basesBar">
-        <div class="hud-base-side friendly">
+        <div class="hud-base-side friendly" data-k="baseFriendlySide">
           <div class="hud-base-head"><span data-k="baseFriendlyName">ALLIED BASE</span><span data-k="baseFriendlyPct">100%</span></div>
           <div class="hud-base-track"><div data-k="baseFriendlyFill"></div></div>
         </div>
-        <div class="hud-base-side enemy">
+        <div class="hud-base-side enemy" data-k="baseEnemySide">
           <div class="hud-base-head"><span data-k="baseEnemyName">ENEMY BASE</span><span data-k="baseEnemyPct">100%</span></div>
           <div class="hud-base-track"><div data-k="baseEnemyFill"></div></div>
         </div>
@@ -265,9 +281,11 @@ export class HUD {
     this.compassTrack = q('compassTrack');
     this.compassNum = q('compassNum');
     this.basesBar = q('basesBar');
+    this.baseFriendlySide = q('baseFriendlySide');
     this.baseFriendlyName = q('baseFriendlyName');
     this.baseFriendlyFill = q('baseFriendlyFill');
     this.baseFriendlyPct = q('baseFriendlyPct');
+    this.baseEnemySide = q('baseEnemySide');
     this.baseEnemyName = q('baseEnemyName');
     this.baseEnemyFill = q('baseEnemyFill');
     this.baseEnemyPct = q('baseEnemyPct');
@@ -405,12 +423,15 @@ export class HUD {
     this.objRow.style.display = c && c.objective ? 'flex' : 'none';
     this.basesBar.style.display = c?.baseStatus ? 'flex' : 'none';
     if (c?.baseStatus) {
-      this.baseFriendlyName.textContent = c.baseStatus.friendlyName.toUpperCase();
-      this.baseFriendlyPct.textContent = c.baseStatus.friendlyText ?? `${c.baseStatus.friendlyPct}%`;
-      this.baseFriendlyFill.style.width = `${c.baseStatus.friendlyPct}%`;
-      this.baseEnemyName.textContent = c.baseStatus.enemyName.toUpperCase();
-      this.baseEnemyPct.textContent = c.baseStatus.enemyText ?? `${c.baseStatus.enemyPct}%`;
-      this.baseEnemyFill.style.width = `${c.baseStatus.enemyPct}%`;
+      const bs = c.baseStatus;
+      this.baseFriendlyName.textContent = bs.friendlyName.toUpperCase();
+      this.baseFriendlyPct.textContent = `${bs.friendlyText ?? `${bs.friendlyPct}%`}${bs.friendlyBleed ? ' ▼' : ''}`;
+      this.baseFriendlyFill.style.width = `${bs.friendlyPct}%`;
+      this.baseFriendlySide.classList.toggle('bleeding', !!bs.friendlyBleed);
+      this.baseEnemyName.textContent = bs.enemyName.toUpperCase();
+      this.baseEnemyPct.textContent = `${bs.enemyText ?? `${bs.enemyPct}%`}${bs.enemyBleed ? ' ▼' : ''}`;
+      this.baseEnemyFill.style.width = `${bs.enemyPct}%`;
+      this.baseEnemySide.classList.toggle('bleeding', !!bs.enemyBleed);
     }
     this.damage.el.style.display = c ? 'block' : 'none';
     this.message.textContent = c?.message ?? '';
@@ -466,10 +487,16 @@ export class HUD {
       if (t.kind === 'base-enemy') return 100;
       if (t.kind === 'base-friendly') return 95;
       if (t.kind === 'balloon') return 90;
+      if (t.kind === 'depot') return 85 - Math.min(t.distance, 10000) / 10000;
       if (t.kind === 'enemy' && t.label === 'ENEMY BOMBER') return 80 - Math.min(t.distance, 10000) / 10000;
       if (t.kind === 'enemy') return 70 - Math.min(t.distance, 10000) / 1000;
+      if (t.kind === 'armor') return 60 - Math.min(t.distance, 10000) / 1000;
+      if (t.kind === 'convoy') return 55 - Math.min(t.distance, 10000) / 1000;
       if (t.kind === 'ally' && t.label === 'ALLY BOMBER') return 50 - Math.min(t.distance, 10000) / 10000;
+      if (t.kind === 'artillery') return 45 - Math.min(t.distance, 10000) / 1000;
+      if (t.kind === 'balloon-friendly') return 42 - Math.min(t.distance, 10000) / 1000;
       if (t.kind === 'aa') return 40 - Math.min(t.distance, 10000) / 1000;
+      if (t.kind === 'infantry') return 35 - Math.min(t.distance, 10000) / 1000;
       return 30 - Math.min(t.distance, 10000) / 1000;
     };
 
@@ -503,8 +530,19 @@ export class HUD {
 
     for (const { t, i } of order) {
       const { x, y } = coords[i];
-      // Skip offscreen labels for distant friendly fighters to keep the edge calm.
-      if (!t.onScreen && t.kind === 'ally' && t.label === 'ALLY' && t.distance > 1500) continue;
+      // Skip offscreen labels for ground clutter and distant friendly fighters to keep the edge calm.
+      if (
+        !t.onScreen &&
+        (t.kind === 'convoy' ||
+          t.kind === 'armor' ||
+          t.kind === 'infantry' ||
+          t.kind === 'artillery' ||
+          t.kind === 'aa' ||
+          t.kind === 'balloon-friendly' ||
+          (t.kind === 'ally' && t.label !== 'ALLY BOMBER' && t.distance > 1500))
+      ) {
+        continue;
+      }
       const text = texts[i];
       const lw = Math.max(40, text.length * 6.4 + 10);
       const lh = 16;
@@ -532,7 +570,13 @@ export class HUD {
       el.classList.toggle('label-left', !t.onScreen && x > w - 150);
       el.classList.toggle('label-right', !t.onScreen && x < 150);
       el.classList.toggle('kind-balloon', t.kind === 'balloon');
+      el.classList.toggle('kind-balloon-friendly', t.kind === 'balloon-friendly');
       el.classList.toggle('kind-aa', t.kind === 'aa');
+      el.classList.toggle('kind-artillery', t.kind === 'artillery');
+      el.classList.toggle('kind-depot', t.kind === 'depot');
+      el.classList.toggle('kind-convoy', t.kind === 'convoy');
+      el.classList.toggle('kind-armor', t.kind === 'armor');
+      el.classList.toggle('kind-infantry', t.kind === 'infantry');
       el.classList.toggle('kind-ally', t.kind === 'ally' || t.kind === 'base-friendly');
       el.classList.toggle('kind-base-enemy', t.kind === 'base-enemy');
       el.style.transform = `translate(${x}px, ${y}px)`;

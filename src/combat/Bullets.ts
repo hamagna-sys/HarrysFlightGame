@@ -10,7 +10,7 @@ const LIFETIME = 2.2;
 const DRAG = 0.25;
 /** Drawn length of a tracer streak, seconds of flight. */
 const STREAK = 0.022;
-const MAX_BULLETS = 2400;
+const MAX_BULLETS = 4800;
 /** Max distance (m) a round can travel inside a hollow fuselage to hit a nested vital component. */
 const MAX_FUSELAGE_PENETRATION = 2.2;
 /** Damage split when a round pierces the fuselage skin into a nested fuel/pilot/gunner/engine box. */
@@ -95,6 +95,14 @@ export class BulletSystem {
    */
   step(dt: number, targets: readonly Combatant[], ground: GroundProvider | null, onGround?: (p: Vector3) => void): BulletHit[] {
     const hits: BulletHit[] = [];
+    const playerTargets: Combatant[] = [];
+    const enemyTargets: Combatant[] = [];
+    for (let j = 0; j < targets.length; j++) {
+      const t = targets[j];
+      if (t.fm.crashReason) continue;
+      if (t.team === 'player') playerTargets.push(t);
+      else enemyTargets.push(t);
+    }
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
       b.previous.copy(b.position);
@@ -103,8 +111,9 @@ export class BulletSystem {
       b.position.addScaledVector(b.velocity, dt);
       b.age += dt;
 
+      const opposing = b.owner.team === 'player' ? enemyTargets : playerTargets;
       let gone = b.age > LIFETIME;
-      if (!gone && this.testTargets(b, targets, dt, hits)) {
+      if (!gone && this.testTargets(b, opposing, dt, hits)) {
         gone = true;
       } else if (!gone && ground) {
         const h = ground.heightAt(b.position.x, b.position.z);
@@ -125,7 +134,7 @@ export class BulletSystem {
   private testTargets(b: Bullet, targets: readonly Combatant[], dt: number, out: BulletHit[]): boolean {
     const segLen = b.velocity.length() * dt;
     for (const t of targets) {
-      if (t === b.owner || t.team === b.owner.team || t.fm.crashReason) continue;
+      if (t === b.owner) continue;
       const fm = t.fm;
       // Broad phase: is the segment anywhere near the aircraft?
       if (b.position.distanceTo(fm.position) > t.radius + segLen + 2) continue;
