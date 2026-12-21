@@ -36,7 +36,7 @@ const mat = (color: number, extra: ConstructorParameters<typeof MeshStandardMate
  * Mown strip, edge markers, a landing "T", canvas hangars and a windsock.
  * Built in field coordinates (strip along -Z), then rotated into place.
  */
-export function createAirfield(f: Airfield, elevation: number): Group {
+export function createAirfield(f: Airfield, elevation: number, style: 'grass' | 'worn' = 'grass'): Group {
   const root = new Group();
   root.name = `airfield-${f.name}`;
   root.position.set(f.x, elevation, f.z);
@@ -45,8 +45,8 @@ export function createAirfield(f: Airfield, elevation: number): Group {
   // Mown stripes across the strip; polygon offset keeps them from flickering against the terrain.
   const bands = 9;
   const bandLength = f.length / bands;
-  const light = mat(0x7aa84e, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
-  const dark = mat(0x6a9744, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  const light = mat(style === 'worn' ? 0x857f55 : 0x7aa84e, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  const dark = mat(style === 'worn' ? 0x736d47 : 0x6a9744, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   for (let i = 0; i < bands; i++) {
     const band = new Mesh(new PlaneGeometry(f.width, bandLength).rotateX(-Math.PI / 2), i % 2 ? light : dark);
     band.position.set(0, 0.05, f.length / 2 - bandLength * (i + 0.5));

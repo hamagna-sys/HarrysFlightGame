@@ -14,6 +14,14 @@ import { type Airfield, createAirfield } from './Airfield';
 import { createClouds } from './Clouds';
 import { Sky, SKY_COLORS } from './Sky';
 import { createSommeLandmarks, SOMME_GERMAN_BALLOON_SITES } from './Somme';
+import {
+  createWesternFrontLandmarks,
+  WF_ALLIED_BASE,
+  WF_FRONTLINE_LAYOUT,
+  WF_GERMAN_BALLOON_SITES,
+  WF_GERMAN_BASE,
+  type WesternFrontLandmarks,
+} from './WesternFront';
 import type { MapDef } from './maps';
 import { Terrain } from './Terrain';
 
@@ -23,10 +31,11 @@ export class World implements GroundProvider {
   readonly terrain: Terrain;
   readonly sky: Sky;
   readonly sun: DirectionalLight;
-  readonly sunDirection = new Vector3(-0.45, 0.75, -0.5).normalize();
+  readonly sunDirection: Vector3;
   readonly airfields: readonly Airfield[];
   /** Ground height of each airfield, same order as `airfields`. */
   readonly airfieldElevations: readonly number[];
+  private readonly westernFrontLandmarks: WesternFrontLandmarks | null = null;
 
   constructor(
     scene: Scene,
@@ -34,15 +43,28 @@ export class World implements GroundProvider {
     options: { includeGermanBalloons?: boolean } = {},
   ) {
     this.airfields = map.airfields;
-    scene.fog = new Fog(SKY_COLORS.horizon, 3000, 26000);
+    const atmo = map.atmosphere;
+    this.sunDirection = atmo
+      ? new Vector3(...atmo.sun.direction).normalize()
+      : new Vector3(-0.45, 0.75, -0.5).normalize();
 
-    this.sky = new Sky(this.sunDirection);
+    scene.fog = atmo
+      ? new Fog(atmo.fog.color, atmo.fog.near, atmo.fog.far)
+      : new Fog(SKY_COLORS.horizon, 3000, 26000);
+
+    this.sky = new Sky(this.sunDirection, atmo?.sky);
     scene.add(this.sky.mesh);
 
-    // Ground bounce: a warm, fairly bright grey-green, so aircraft undersides aren't murky.
-    scene.add(new HemisphereLight(0xcfe3ff, 0x8f9474, 1.3));
+    // Ground bounce: a warm, fairly bright grey-green (or muted ochre on autumn maps), so aircraft undersides aren't murky.
+    scene.add(
+      new HemisphereLight(
+        atmo?.hemisphere.sky ?? 0xcfe3ff,
+        atmo?.hemisphere.ground ?? 0x8f9474,
+        atmo?.hemisphere.intensity ?? 1.3,
+      ),
+    );
 
-    this.sun = new DirectionalLight(0xfff0d8, 2.6);
+    this.sun = new DirectionalLight(atmo?.sun.color ?? 0xfff0d8, atmo?.sun.intensity ?? 2.6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const cam = this.sun.shadow.camera;
@@ -63,9 +85,15 @@ export class World implements GroundProvider {
     );
     scene.add(this.terrain.mesh);
     this.airfieldElevations = this.terrain.flatElevations;
-    this.airfields.forEach((f, i) => scene.add(createAirfield(f, this.airfieldElevations[i])));
+    this.airfields.forEach((f, i) => scene.add(createAirfield(f, this.airfieldElevations[i], atmo?.airfieldStyle ?? 'grass')));
     if (map.terrain === 'somme') {
       scene.add(createSommeLandmarks((x, z) => this.terrain.heightAt(x, z), options.includeGermanBalloons ?? true));
+    } else if (map.terrain === 'western-front') {
+      this.westernFrontLandmarks = createWesternFrontLandmarks(
+        (x, z) => this.terrain.heightAt(x, z),
+        options.includeGermanBalloons ?? true,
+      );
+      scene.add(this.westernFrontLandmarks.group);
     }
 
     const water = new Mesh(
@@ -82,7 +110,7 @@ export class World implements GroundProvider {
     water.receiveShadow = true;
     scene.add(water);
 
-    scene.add(createClouds());
+    scene.add(createClouds(42, 90, 15000, atmo?.clouds));
   }
 
   /** Height of whatever is underneath (terrain or the sea surface). */
@@ -100,6 +128,7 @@ export class World implements GroundProvider {
 
   /** Three enemy observation balloon sites for Balloon Busting mode on this map. */
   balloonSites(): readonly BalloonSite[] {
+    if (this.map.terrain === 'western-front') return WF_GERMAN_BALLOON_SITES;
     if (this.map.terrain === 'somme') return SOMME_GERMAN_BALLOON_SITES;
     if (this.map.terrain === 'flat') {
       return [
@@ -116,8 +145,11 @@ export class World implements GroundProvider {
     ];
   }
 
-  /** Opposing friendly & enemy base sites for Base Assault mode on this map. */
+  /** Opposing friendly & enemy base sites for Base Assault / Raid / Intercept modes on this map. */
   baseSites(): { friendly: { x: number; z: number; name: string }; enemy: { x: number; z: number; name: string } } {
+    if (this.map.terrain === 'western-front') {
+      return { friendly: WF_ALLIED_BASE, enemy: WF_GERMAN_BASE };
+    }
     if (this.map.terrain === 'somme') {
       return {
         friendly: { x: -3200, z: 1100, name: 'Allied Base' },
@@ -139,6 +171,7 @@ export class World implements GroundProvider {
 
   /** Full two-sided WW1 Frontline battlefield layout (bases, balloons, artillery, depots, AA pits, lanes). */
   frontlineLayout(): FrontlineLayout {
+    if (this.map.terrain === 'western-front') return WF_FRONTLINE_LAYOUT;
     const bases = this.baseSites();
 
     if (this.map.terrain === 'somme') {
@@ -387,10 +420,11 @@ export class World implements GroundProvider {
     };
   }
 
-  /** Keep the sky centred on the camera and the shadow box on the player. */
-  update(cameraPosition: Vector3, focus: Vector3): void {
+  /** Keep the sky centred on the camera, the shadow box on the player, and animate ambient landmarks. */
+  update(cameraPosition: Vector3, focus: Vector3, dt = 0): void {
     this.sky.mesh.position.copy(cameraPosition);
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(this.sunDirection, 1500);
+    this.westernFrontLandmarks?.update(dt);
   }
 }

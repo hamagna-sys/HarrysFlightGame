@@ -6,19 +6,27 @@ export const SKY_COLORS = {
   ground: new Color(0x6f8796),
 };
 
+export interface SkyPalette {
+  zenith: Color | number;
+  horizon: Color | number;
+  ground: Color | number;
+  sunGlow?: Color | number;
+}
+
 /** Gradient sky dome with a sun glow. Follows the camera. */
 export class Sky {
   readonly mesh: Mesh;
 
-  constructor(sunDirection: Vector3) {
+  constructor(sunDirection: Vector3, palette: SkyPalette = SKY_COLORS) {
     const material = new ShaderMaterial({
       side: BackSide,
       depthWrite: false,
       depthTest: false,
       uniforms: {
-        zenith: { value: SKY_COLORS.zenith },
-        horizon: { value: SKY_COLORS.horizon },
-        ground: { value: SKY_COLORS.ground },
+        zenith: { value: new Color(palette.zenith) },
+        horizon: { value: new Color(palette.horizon) },
+        ground: { value: new Color(palette.ground) },
+        sunGlow: { value: new Color(palette.sunGlow ?? 0xffebb8) },
         sunDir: { value: sunDirection.clone().normalize() },
       },
       vertexShader: /* glsl */ `
@@ -32,6 +40,7 @@ export class Sky {
         uniform vec3 zenith;
         uniform vec3 horizon;
         uniform vec3 ground;
+        uniform vec3 sunGlow;
         uniform vec3 sunDir;
         varying vec3 vDir;
         void main() {
@@ -41,7 +50,7 @@ export class Sky {
             ? mix(horizon, zenith, pow(h, 0.55))
             : mix(horizon, ground, pow(min(-h * 4.0, 1.0), 0.6));
           float s = max(dot(d, sunDir), 0.0);
-          col += vec3(1.0, 0.92, 0.75) * (pow(s, 900.0) * 2.0 + pow(s, 12.0) * 0.18);
+          col += sunGlow * (pow(s, 900.0) * 2.0 + pow(s, 12.0) * 0.18);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

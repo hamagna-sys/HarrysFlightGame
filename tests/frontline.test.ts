@@ -130,7 +130,7 @@ describe('Frontline (WW1) mode', () => {
     expect(bBom.allies.filter((u) => u.role === 'bomber')).toHaveLength(1);
   });
 
-  it('spawns tanks, armored cars, infantry columns, supply trucks, depots, artillery, and team balloons on all 3 maps', () => {
+  it('spawns tanks, armored cars, infantry columns, supply trucks, depots, artillery, and team balloons on all maps', () => {
     for (const map of MAPS) {
       const scene = new Scene();
       const world = new World(scene, map, { includeGermanBalloons: false });

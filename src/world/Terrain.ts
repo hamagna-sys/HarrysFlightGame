@@ -2,6 +2,7 @@ import { BufferAttribute, Color, Mesh, MeshStandardMaterial, PlaneGeometry, Vect
 import { smoothstep } from '../flight/math';
 import { fbm, valueNoise } from './noise';
 import { frontLineOffset, sommeNaturalHeight } from './Somme';
+import { westernFrontNaturalHeight, wfFrontLineOffset } from './WesternFront';
 
 /** An area levelled flat, e.g. for an airfield. Heading is clockwise from north (-Z). */
 export interface FlatArea {
@@ -14,7 +15,7 @@ export interface FlatArea {
   blend: number;
 }
 
-export type TerrainShape = 'island' | 'flat' | 'somme';
+export type TerrainShape = 'island' | 'flat' | 'somme' | 'western-front';
 
 /** Height of the level farmland on the flat map (just above the sea plane so they never fight). */
 export const FLAT_GROUND = 5;
@@ -116,6 +117,9 @@ export class Terrain {
     if (this.shape === 'somme') {
       return sommeNaturalHeight(x, z, this.half);
     }
+    if (this.shape === 'western-front') {
+      return westernFrontNaturalHeight(x, z, this.half);
+    }
     const nx = x / 5500;
     const nz = z / 5500;
     const base = fbm(nx, nz, 5, this.seed);
@@ -199,6 +203,42 @@ export class Terrain {
           else color.copy(grass).lerp(meadow, valueNoise(cx / 340, cz / 340, 13));
           // Blend into the scarred front-line belt cleanly.
           if (dFront < 640) color.lerp(mud, 1 - smoothstep(380, 640, dFront));
+        }
+      } else if (this.shape === 'western-front' && h > 0) {
+        // Autumn 1917 Western Front: muted olive/russet/wheat patchwork torn open by a wide mud-and-chalk scar.
+        const dFront = Math.abs(wfFrontLineOffset(cx, cz));
+        const autumnMeadow = new Color(0x6e7b44);
+        const autumnOlive = new Color(0x4b5d33);
+        const autumnWheat = new Color(0xa68f4a);
+        const autumnRusset = new Color(0x7c5a37);
+        const shellMud = new Color(0x524535);
+        const dampSilt = new Color(0x454139);
+        const scarChalk = new Color(0xb7ad98);
+        const ridgeStone = new Color(0x8a8374);
+
+        if (dFront < 480) {
+          const patch = valueNoise(cx / 150, cz / 150, 53);
+          const wet = valueNoise(cx / 220, cz / 220, 61);
+          color.copy(shellMud).lerp(dampSilt, smoothstep(0.42, 0.72, wet));
+          color.lerp(scarChalk, smoothstep(0.62, 0.88, patch) * 0.72);
+          if (h > 108) color.lerp(ridgeStone, smoothstep(108, 134, h) * 0.55);
+        } else {
+          if (h < 50) {
+            color.copy(marsh).lerp(autumnMeadow, 0.55 + valueNoise(cx / 380, cz / 380, 19) * 0.45);
+          } else {
+            const field = valueNoise(cx / 560, cz / 560, 31);
+            if (field < 0.24) color.copy(autumnOlive);
+            else if (field < 0.39) color.copy(autumnRusset);
+            else if (field > 0.74) color.copy(autumnWheat);
+            else color.copy(autumnMeadow).lerp(ploughed, valueNoise(cx / 310, cz / 310, 11) * 0.35);
+          }
+          if (h > 112 || slope > 0.22) color.lerp(ridgeStone, Math.min(0.65, smoothstep(112, 138, h) * 0.6 + slope * 0.8));
+          // Scorched earth transition belt flanking both reserve lines.
+          if (dFront < 1080) {
+            const scorch = 1 - smoothstep(480, 1080, dFront);
+            color.lerp(mud, scorch * 0.78);
+            if (dFront < 720) color.lerp(shellMud, (1 - smoothstep(480, 720, dFront)) * 0.55);
+          }
         }
       } else if (h < -4) color.copy(seabed);
       else if (h < 18) color.copy(sand);

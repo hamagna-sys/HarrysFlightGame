@@ -527,8 +527,8 @@ export class Game {
       // Air start for Balloon Busting: 2.1 km out on the Allied approach, lined up on the balloon line.
       const sites = this.world.balloonSites();
       const target = sites[Math.floor(sites.length / 2)] ?? sites[0];
-      // Approach from the west on Somme (Allied side), or from the south on Island/Flat.
-      heading = this.world.map.terrain === 'somme' ? Math.PI / 2 : 0;
+      // Approach from the west on Somme / Western Front (Allied side), or from the south on Island/Flat.
+      heading = this.world.map.terrain === 'somme' || this.world.map.terrain === 'western-front' ? Math.PI / 2 : 0;
       const approachDist = 2100;
       const sx = target.x - Math.sin(heading) * approachDist;
       const sz = target.z + Math.cos(heading) * approachDist;
@@ -707,7 +707,7 @@ export class Game {
     } else {
       this.rig.update(dt, freeLook, camTarget, player.renderOrientation, player.model.eye, gunnerStation?.localPos);
     }
-    this.world.update(this.camera.position, inHangar ? showcaseTarget : camTarget);
+    this.world.update(this.camera.position, inHangar ? showcaseTarget : camTarget, running ? dt : 0);
     this.rig.shake = running && !this.crashed ? player.fm.buffet : 0;
     if (running) {
       this.hitMarker = Math.max(0, this.hitMarker - dt * 4);

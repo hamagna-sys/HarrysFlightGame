@@ -225,6 +225,57 @@ describe('maps', () => {
     expect(landmarks.children.length).toBeGreaterThan(10);
   });
 
+  it('the Western Front (1917) map has level airfields, clear climb-outs, commanding ridge relief, dry depots, atmosphere, and animated smoke', async () => {
+    const { findMap } = await import('../src/world/maps');
+    const { createWesternFrontLandmarks, isWfWater, WF_FRONTLINE_LAYOUT } = await import('../src/world/WesternFront');
+    const wf = findMap('western-front')!;
+    expect(wf).toBeDefined();
+    expect(wf.airfields).toHaveLength(2);
+    expect(wf.atmosphere).toBeDefined();
+    expect(wf.labels?.length).toBeGreaterThanOrEqual(12);
+
+    const terrain = new Terrain(
+      7,
+      32000,
+      220,
+      wf.airfields.map((f) => ({ x: f.x, z: f.z, heading: f.heading, halfLength: f.length / 2, halfWidth: f.width / 2, blend: 350 })),
+      'western-front',
+    );
+    // Both airfields sit level on dry plateaus with clear climb-out toward No Man's Land.
+    wf.airfields.forEach((f, i) => {
+      const elev = terrain.flatElevations[i];
+      expect(elev).toBeGreaterThan(40);
+      for (const d of [-f.length / 2, 0, f.length / 2]) {
+        const p = fieldPoint(f, d);
+        expect(Math.abs(terrain.heightAt(p.x, p.z) - elev)).toBeLessThan(0.05);
+      }
+      for (let d = 100; d <= 1800; d += 100) {
+        const p = fieldPoint(f, f.length / 2 + d);
+        expect(terrain.heightAt(p.x, p.z) - elev).toBeLessThan(d * 0.06 + 40);
+      }
+    });
+
+    // Commanding ridge relief: Mont Saint-Denis crest > flanking plain > Canal du Nord valley.
+    expect(terrain.heightAt(-90, -640)).toBeGreaterThan(terrain.heightAt(-1200, 300) + 35);
+    expect(terrain.heightAt(-1200, 300)).toBeGreaterThan(terrain.heightAt(0, 1420) + 12);
+
+    // Every base, depot, artillery gun, and AA pit sits on dry ground above water level.
+    for (const pt of [
+      WF_FRONTLINE_LAYOUT.friendlyBase,
+      WF_FRONTLINE_LAYOUT.enemyBase,
+      ...WF_FRONTLINE_LAYOUT.depots,
+      ...WF_FRONTLINE_LAYOUT.artillery,
+      ...WF_FRONTLINE_LAYOUT.aaPits,
+    ]) {
+      expect(isWfWater(pt.x, pt.z)).toBe(false);
+      expect(terrain.heightAt(pt.x, pt.z)).toBeGreaterThan(25);
+    }
+
+    const landmarks = createWesternFrontLandmarks((x, z) => terrain.heightAt(x, z));
+    expect(landmarks.group.children.length).toBeGreaterThan(20);
+    landmarks.update(0.5);
+  });
+
   it('every WW1 aircraft with landing gear accelerates and lifts off inside the 900 m grass strip', () => {
     const ww1 = AIRCRAFT.filter((s) => (s.era ?? 'WW1') === 'WW1' && s.gear);
     expect(ww1.length).toBe(52);

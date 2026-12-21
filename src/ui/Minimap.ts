@@ -6,6 +6,15 @@ import {
   SOMME_RIVER_PATH,
   type MapLabel,
 } from '../world/Somme';
+import {
+  WF_BROOK_PATH,
+  WF_EXTRA_ROADS,
+  WF_FRONT_LINE,
+  wfFrontLineOffset,
+  WF_LANES,
+  WF_RAIL_LINES,
+  WF_RIVER_PATH,
+} from '../world/WesternFront';
 import { UNIT_SETS, type UnitSet } from './units';
 
 /** Anything the minimap can draw terrain from. */
@@ -125,7 +134,7 @@ export class Minimap {
     this.legendEl = document.createElement('div');
     this.legendEl.className = 'tactical-map-legend';
     this.legendEl.innerHTML =
-      (this.terrain.shape === 'somme'
+      this.terrain.shape === 'somme' || this.terrain.shape === 'western-front'
         ? '<span><i class="lg-dot lg-you"></i>You</span>' +
           '<span><i class="lg-dot lg-enemy"></i>Enemy</span>' +
           '<span data-lg="ally" class="hidden"><i class="lg-dot lg-ally"></i>Ally</span>' +
@@ -134,7 +143,8 @@ export class Minimap {
           '<span data-lg="artillery" class="hidden"><i class="lg-tri lg-arty"></i>Artillery</span>' +
           '<span data-lg="unit" class="hidden"><i class="lg-rect lg-unit"></i>Ground</span>' +
           '<span><i class="lg-line lg-front"></i>Front Line</span>' +
-          '<span><i class="lg-line lg-road"></i>Roman Road</span>' +
+          `<span><i class="lg-line lg-road"></i>${this.terrain.shape === 'somme' ? 'Roman Road' : 'Road'}</span>` +
+          (this.terrain.shape === 'western-front' ? '<span><i class="lg-line lg-rail"></i>Rail</span>' : '') +
           '<span><i class="lg-line lg-river"></i>River</span>' +
           '<span><i class="lg-dot lg-field"></i>Airfield</span>'
         : '<span><i class="lg-dot lg-you"></i>You</span>' +
@@ -144,7 +154,7 @@ export class Minimap {
           '<span data-lg="depot" class="hidden"><i class="lg-square lg-depot"></i>Depot</span>' +
           '<span data-lg="artillery" class="hidden"><i class="lg-tri lg-arty"></i>Artillery</span>' +
           '<span data-lg="unit" class="hidden"><i class="lg-rect lg-unit"></i>Ground</span>' +
-          '<span><i class="lg-dot lg-field"></i>Airfield</span>');
+          '<span><i class="lg-dot lg-field"></i>Airfield</span>';
     this.legendItems = {
       ally: this.legendEl.querySelector<HTMLSpanElement>('[data-lg="ally"]')!,
       balloon: this.legendEl.querySelector<HTMLSpanElement>('[data-lg="balloon"]')!,
@@ -183,7 +193,8 @@ export class Minimap {
     const whole = this.zoomIndex === WHOLE_MAP;
     this.drawView(this.ctx, this.canvas.width, view, whole ? 0 : s.x, whole ? 0 : s.z, s, false);
     if (this.fullOpen) {
-      this.drawView(this.fullCtx, this.fullCanvas.width, this.terrain.size * 1.03, 0, 0, s, true);
+      const fullView = this.terrain.shape === 'western-front' ? 12800 : this.terrain.size * 1.03;
+      this.drawView(this.fullCtx, this.fullCanvas.width, fullView, 0, 0, s, true);
     }
   }
 
@@ -561,7 +572,8 @@ export class Minimap {
     const at = (i: number, j: number) => heights[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
 
     const isSomme = this.terrain.shape === 'somme';
-    const shadeGain = isSomme ? 3.2 : 0.9;
+    const isWf = this.terrain.shape === 'western-front';
+    const shadeGain = isSomme || isWf ? 3.2 : 0.9;
 
     for (let j = 0; j < n; j++) {
       const wz = -half + (j + 0.5) * cell;
@@ -578,6 +590,9 @@ export class Minimap {
           rgb = FARMLAND;
         } else if (isSomme && h > 0) {
           rgb = Math.abs(frontLineOffset(wx, wz)) < 380 ? NO_MANS_LAND : h < 62 ? RIVER_MEADOW : FARMLAND;
+        } else if (isWf && h > 0) {
+          const df = Math.abs(wfFrontLineOffset(wx, wz));
+          rgb = df < 480 ? WF_MUD_SCAR : df < 920 ? NO_MANS_LAND : h < 50 ? RIVER_MEADOW : WF_AUTUMN_LAND;
         } else {
           rgb = colourFor(h, slope);
         }
@@ -592,8 +607,8 @@ export class Minimap {
     }
     ctx.putImageData(image, 0, 0);
 
-    // Draw crisp Somme vector features (rivers, Roman road, Spring 1916 front line) onto the base map.
-    if (isSomme) {
+    // Draw crisp Somme / Western Front vector features onto the base map.
+    if (isSomme || isWf) {
       const toPx = (v: number) => ((v + half) / size) * n;
       const strokePoly = (
         poly: readonly [number, number][],
@@ -616,10 +631,30 @@ export class Minimap {
         ctx.restore();
       };
 
-      strokePoly(SOMME_RIVER_PATH, '#3f84a8', 5.5);
-      strokePoly(ANCRE_RIVER_PATH, '#468eb3', 3.2);
-      strokePoly(ALBERT_BAPAUME_ROAD, 'rgba(225, 212, 178, 0.85)', 2.4);
-      strokePoly(SOMME_FRONT_LINE, 'rgba(218, 72, 62, 0.9)', 2.8, [9, 6]);
+      if (isSomme) {
+        strokePoly(SOMME_RIVER_PATH, '#3f84a8', 5.5);
+        strokePoly(ANCRE_RIVER_PATH, '#468eb3', 3.2);
+        strokePoly(ALBERT_BAPAUME_ROAD, 'rgba(225, 212, 178, 0.85)', 2.4);
+        strokePoly(SOMME_FRONT_LINE, 'rgba(218, 72, 62, 0.9)', 2.8, [9, 6]);
+      } else {
+        strokePoly(WF_RIVER_PATH, '#3e7894', 5.2);
+        strokePoly(WF_BROOK_PATH, '#4986a3', 2.8);
+        for (const rail of WF_RAIL_LINES) {
+          strokePoly(rail, 'rgba(65, 58, 52, 0.78)', 2.2);
+          strokePoly(rail, 'rgba(186, 178, 162, 0.72)', 1.2, [5, 5]);
+        }
+        for (const road of WF_EXTRA_ROADS) {
+          strokePoly(road, 'rgba(222, 208, 174, 0.72)', 1.8);
+        }
+        for (const lane of WF_LANES) {
+          strokePoly(
+            lane.waypoints,
+            lane.kind === 'convoy' ? 'rgba(232, 218, 180, 0.92)' : 'rgba(202, 182, 146, 0.88)',
+            lane.kind === 'convoy' ? 2.4 : 2.1,
+          );
+        }
+        strokePoly(WF_FRONT_LINE, 'rgba(218, 72, 62, 0.92)', 2.8, [9, 6]);
+      }
     }
 
     return canvas;
@@ -627,6 +662,8 @@ export class Minimap {
 }
 
 const FARMLAND: [number, number, number] = [104, 140, 66];
+const WF_AUTUMN_LAND: [number, number, number] = [108, 120, 68];
+const WF_MUD_SCAR: [number, number, number] = [102, 88, 70];
 const RIVER_MEADOW: [number, number, number] = [92, 134, 78];
 const NO_MANS_LAND: [number, number, number] = [142, 126, 98];
 
