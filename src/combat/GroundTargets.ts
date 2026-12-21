@@ -237,6 +237,7 @@ export class GroundTargetSystem {
   private assaultTimer = ASSAULT_WAVE_INTERVAL;
   private nextUnitId = 0;
   private unitScale = 1;
+  private aaFireScale = 1;
 
   constructor(private readonly ground: GroundProvider) {
     this.group.name = 'ground-targets';
@@ -322,20 +323,31 @@ export class GroundTargetSystem {
     this.units.length = 0;
     this.frontlineLayout = null;
     this.nextUnitId = 0;
+    this.aaFireScale = 1;
   }
 
   /** Populate tethered enemy balloons and defending AA gun pits at each site. */
-  spawnBalloonSites(sites: readonly BalloonSite[]): void {
+  spawnBalloonSites(sites: readonly BalloonSite[], aaPerSite = 2, aaFireScale = 1): void {
     this.clear();
+    this.aaFireScale = Math.max(0.25, aaFireScale);
+    const offsets: [number, number][] =
+      aaPerSite <= 1
+        ? [[85, 55]]
+        : aaPerSite === 2
+          ? [
+              [85, 55],
+              [-75, -65],
+            ]
+          : [
+              [85, 55],
+              [-75, -65],
+              [0, 95],
+            ];
+    const activeOffsets = offsets.slice(0, Math.max(0, Math.round(aaPerSite)));
     let aaId = 0;
     sites.forEach((site, idx) => {
       this.addBalloon(idx, site, site.team ?? 'enemy');
-      // Spawn 2 sandbagged AA gun pits defending each balloon site.
-      const offsets: [number, number][] = [
-        [85, 55],
-        [-75, -65],
-      ];
-      for (const [ox, oz] of offsets) {
+      for (const [ox, oz] of activeOffsets) {
         const gx = site.x + ox;
         const gz = site.z + oz;
         if (this.ground.heightAt(gx, gz) <= 1) continue;
@@ -1554,7 +1566,7 @@ export class GroundTargetSystem {
 
       g.cooldown -= dt;
       if (g.cooldown <= 0) {
-        const s = g.team === 'enemy' ? Math.max(0.25, aaScale) : 1;
+        const s = g.team === 'enemy' ? Math.max(0.25, aaScale * this.aaFireScale) : 1;
         const scatterScale = 1 / Math.sqrt(s);
         g.cooldown = (2.6 + Math.random() * 1.4) / s;
         if (inFocus(g.position)) {

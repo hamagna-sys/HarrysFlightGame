@@ -340,3 +340,76 @@ describe('Intercept / Defend mission', () => {
     expect(battle.pickTargetFor(sweepers[0])?.spec.planeType).not.toBe('Bomber');
   });
 });
+
+describe('Mission-specific configuration options', () => {
+  it('applies custom Raid bomber wing and interceptor count', () => {
+    const scene = new Scene();
+    const player = new Combatant(se5a, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(0, 540, 2550), 0, se5a.cruiseSpeed, 0.8);
+
+    const cfg: MissionConfig = {
+      ...missionCfg('raid-escort'),
+      raidOptions: { bomberId: 'caproni-ca3', interceptorCount: 7 },
+    };
+    const battle = new Battle(scene, flatGround, player, spadXIII, 5, {}, [], cfg);
+    battle.reset();
+
+    const bombers = battle.allies.filter((u) => u.role === 'bomber');
+    expect(bombers).toHaveLength(3);
+    expect(bombers.every((b) => b.combatant.spec.id === 'caproni-ca3')).toBe(true);
+    expect(battle.enemies.filter((u) => u.role === 'fighter')).toHaveLength(7);
+  });
+
+  it('applies custom Intercept bomber type, bomber count, and escort count', () => {
+    const scene = new Scene();
+    const player = new Combatant(se5a, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(0, 540, 2550), 0, se5a.cruiseSpeed, 0.8);
+
+    const cfg: MissionConfig = {
+      ...missionCfg('intercept-defend'),
+      interceptOptions: { bomberId: 'zeppelin-staaken-rvi', bomberCount: 6, escortCount: 3 },
+    };
+    const battle = new Battle(scene, flatGround, player, spadXIII, 5, {}, [], cfg);
+    battle.reset();
+
+    const bombers = battle.enemies.filter((u) => u.role === 'bomber');
+    expect(battle.enemyBombersTotal).toBe(6);
+    expect(bombers).toHaveLength(6);
+    expect(bombers.every((b) => b.combatant.spec.id === 'zeppelin-staaken-rvi')).toBe(true);
+    expect(battle.enemies.filter((u) => u.role === 'fighter')).toHaveLength(3);
+  });
+
+  it('applies custom Balloon Busting scout count and AA intensity', () => {
+    const scene = new Scene();
+    const player = new Combatant(se5a, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(0, 540, 2550), 0, se5a.cruiseSpeed, 0.8);
+
+    const sites = [
+      { x: -1000, z: 0, agl: 360, name: 'B1' },
+      { x: 0, z: 0, agl: 360, name: 'B2' },
+      { x: 1000, z: 0, agl: 360, name: 'B3' },
+      { x: 2000, z: 0, agl: 360, name: 'B4' },
+      { x: 3000, z: 0, agl: 360, name: 'B5' },
+    ];
+    const battle = new Battle(
+      scene,
+      flatGround,
+      player,
+      spadXIII,
+      2,
+      {},
+      sites,
+      null,
+      undefined,
+      { balloonCount: 5, escortCount: 0, aaIntensity: 'heavy' },
+    );
+    battle.reset();
+
+    expect(battle.groundTargets.balloonsTotal).toBe(5);
+    expect(battle.groundTargets.aaTotal).toBe(15); // 5 sites * 3 heavy AA
+    expect(battle.enemies).toHaveLength(0);
+  });
+});

@@ -39,12 +39,74 @@
         </header>
 
         <aside class="hangar-dock" aria-label="Aircraft and mission selection">
-          <div class="dock-tabs" role="tablist">
-            <button type="button" class="dock-tab active" role="tab" aria-selected="true" data-tab="aircraft">Aircraft</button>
-            <button type="button" class="dock-tab" role="tab" aria-selected="false" data-tab="mission">Mission</button>
+          <div class="dock-tabs dock-stepper" role="tablist" aria-label="Sortie setup steps">
+            <button type="button" class="dock-tab active" role="tab" aria-selected="true" data-tab="mission">
+              <span class="step-num">1</span>
+              <span class="step-title">Mission</span>
+            </button>
+            <span class="step-connector" aria-hidden="true">→</span>
+            <button type="button" class="dock-tab" role="tab" aria-selected="false" data-tab="aircraft">
+              <span class="step-num">2</span>
+              <span class="step-title">Aircraft</span>
+            </button>
           </div>
 
-          <div class="tab-pane active" data-pane="aircraft">
+          <div class="tab-pane active" data-pane="mission">
+            <div class="mission-scroll">
+              <div class="mission-section">
+                <div class="section-head">
+                  <span class="section-label">Map</span>
+                </div>
+                <div class="maps map-list"></div>
+                <p class="map-blurb"></p>
+              </div>
+
+              <div class="mission-section">
+                <div class="section-head">
+                  <span class="section-label">Game mode</span>
+                </div>
+                <div class="maps modes"></div>
+                <p class="mode-blurb"></p>
+              </div>
+
+              <div class="mode-options-mount"></div>
+
+              <div class="mission-section">
+                <div class="section-head">
+                  <span class="section-label">Start position</span>
+                </div>
+                <div class="start-toggle"></div>
+              </div>
+
+              <div class="mission-section lives-section">
+                <div class="section-head">
+                  <span class="section-label">Sortie lives</span>
+                </div>
+                <div class="start-toggle lives-toggle"></div>
+              </div>
+
+              <div class="mission-section difficulty-section">
+                <div class="section-head">
+                  <span class="section-label">Difficulty</span>
+                  <span class="difficulty-custom hidden">Custom</span>
+                </div>
+                <div class="difficulty-toggle" role="group" aria-label="Difficulty preset"></div>
+                <p class="difficulty-blurb"></p>
+                <div class="realism-toggles" role="group" aria-label="Realism toggles"></div>
+              </div>
+            </div>
+
+            <div class="step-footer">
+              <button type="button" class="step-nav-btn next-step-btn">Next: Aircraft &amp; Loadout →</button>
+            </div>
+          </div>
+
+          <div class="tab-pane" data-pane="aircraft">
+            <div class="step-back-row">
+              <button type="button" class="step-back-btn">← Back to Mission</button>
+              <span class="step-mode-badge"></span>
+            </div>
+
             <div class="role-switch">
               <button type="button" class="role-btn role-player active" data-role="player">
                 <span class="role-k">Your Plane</span>
@@ -60,6 +122,8 @@
               <span class="matchup-slot"></span>
               <div class="enemy-count"></div>
             </div>
+
+            <div class="frontline-lead-bar hidden"></div>
 
             <div class="roster-toolbar">
               <div class="plane-search-wrap">
@@ -79,55 +143,6 @@
             <div class="roster-scroll">
               <div class="maps planes active"></div>
               <div class="maps enemies"></div>
-            </div>
-          </div>
-
-          <div class="tab-pane" data-pane="mission">
-            <div class="mission-section">
-              <div class="section-head">
-                <span class="section-label">Map</span>
-              </div>
-              <div class="maps map-list"></div>
-              <p class="map-blurb"></p>
-            </div>
-
-            <div class="mission-section">
-              <div class="section-head">
-                <span class="section-label">Game mode</span>
-              </div>
-              <div class="maps modes"></div>
-              <p class="mode-blurb"></p>
-            </div>
-
-            <div class="mission-section">
-              <div class="section-head">
-                <span class="section-label">Start position</span>
-              </div>
-              <div class="start-toggle"></div>
-            </div>
-
-            <div class="mission-section lives-section">
-              <div class="section-head">
-                <span class="section-label">Sortie lives</span>
-              </div>
-              <div class="start-toggle lives-toggle"></div>
-            </div>
-
-            <div class="mission-section battle-size-section">
-              <div class="section-head">
-                <span class="section-label">Battle size</span>
-              </div>
-              <div class="start-toggle battle-size-toggle"></div>
-            </div>
-
-            <div class="mission-section difficulty-section">
-              <div class="section-head">
-                <span class="section-label">Difficulty</span>
-                <span class="difficulty-custom hidden">Custom</span>
-              </div>
-              <div class="difficulty-toggle" role="group" aria-label="Difficulty preset"></div>
-              <p class="difficulty-blurb"></p>
-              <div class="realism-toggles" role="group" aria-label="Realism toggles"></div>
             </div>
           </div>
         </aside>
@@ -154,10 +169,11 @@
             </div>
             <p class="loadout-blurb"></p>
           </div>
+          <div class="opposition-dossier hidden"></div>
         </aside>
 
         <footer class="launch-dock">
-          <button type="button" class="mission-pill" title="Switch to Mission tab">—</button>
+          <button type="button" class="mission-pill" title="Step 1: Mission setup">—</button>
           <div class="launch-center">
             <button type="button" class="fly-btn">Fly Sortie</button>
             <p class="takeoff">Throttle up with <kbd>Shift</kbd>, keep the circle on the horizon while the tail lifts, then raise it to climb out.</p>

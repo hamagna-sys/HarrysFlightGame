@@ -8,9 +8,31 @@ import {
   saveLoadout,
   type LoadoutSelection,
 } from '../aircraft/loadouts';
-import { allAircraft, isCustomAircraft, type PlaneRole, planeParam, savePlane } from '../aircraft/specs';
+import { allAircraft, findAircraft, isCustomAircraft, type PlaneRole, planeParam, savePlane } from '../aircraft/specs';
 import { estimatePerformance } from '../aircraft/performance';
 import type { AircraftEra, AircraftPlaneType, AircraftSide, AircraftSpec, AircraftTier, NicheGrade } from '../aircraft/types';
+import type { MapDef } from '../world/maps';
+import {
+  findAaIntensity,
+  findFrontlineComposition,
+  findFrontlineEra,
+  frontlineRoleCounts,
+  INTERCEPT_BOMBER_CHOICES,
+  RAID_BOMBER_CHOICES,
+  saveFrontlineOptions,
+  type BattleSizeConfig,
+  type GameModeDef,
+  type MissionConfigBundle,
+  type OppositionStyle,
+} from '../world/modes';
+
+export interface PlanePickerMissionContext {
+  mode: GameModeDef;
+  map: MapDef;
+  battleSize: BattleSizeConfig;
+  missionConfig: MissionConfigBundle;
+  enemyCount: number;
+}
 
 export type PlaneSortMode =
   | 'default'
@@ -455,6 +477,174 @@ export function groupAircraft(
   ];
 }
 
+function reloadWithoutParams(keys: readonly string[]): void {
+  const url = new URL(window.location.href);
+  for (const k of keys) url.searchParams.delete(k);
+  window.location.href = url.toString();
+}
+
+function resolveBomberName(id: string, choices: readonly { id: string; label: string }[]): string {
+  const spec = findAircraft(id);
+  if (spec) return spec.shortName ?? spec.name;
+  return choices.find((c) => c.id === id)?.label ?? id;
+}
+
+function enemyTabLabelFor(style: OppositionStyle): string {
+  switch (style) {
+    case 'patrol-scout': return 'Patrol Scout';
+    case 'raid-escort': return 'Lead Interceptor';
+    case 'intercept-defend': return 'Lead Escort';
+    case 'frontline-roster': return 'Opposition';
+    case 'single-squad': return 'Enemy Fighter';
+    default: return 'Enemy';
+  }
+}
+
+function frontlineGroundCounts(terrain: MapDef['terrain']): {
+  bases: number;
+  balloons: number;
+  artillery: number;
+  depots: number;
+  lanes: number;
+  lanesLabel: string;
+} {
+  if (terrain === 'western-front') {
+    return { bases: 3, balloons: 4, artillery: 6, depots: 4, lanes: 6, lanesLabel: '3 assault · 3 convoy' };
+  }
+  if (terrain === 'island') {
+    return { bases: 1, balloons: 2, artillery: 3, depots: 2, lanes: 3, lanesLabel: '2 assault · 1 convoy' };
+  }
+  return { bases: 3, balloons: 2, artillery: 3, depots: 2, lanes: 4, lanesLabel: '2 assault · 2 convoy' };
+}
+
+function renderOppositionDossier(
+  root: HTMLElement | null,
+  ctx: PlanePickerMissionContext,
+  leadSpec: AircraftSpec | null,
+): void {
+  if (!root) return;
+  const { frontline } = ctx.missionConfig;
+  const comp = findFrontlineComposition(frontline.enemyComposition);
+  const era = findFrontlineEra(frontline.era);
+  const roles = frontlineRoleCounts(ctx.battleSize, comp.id);
+  const ground = frontlineGroundCounts(ctx.map.terrain);
+  const enemyIsCentral = frontline.side === 'allies';
+  const factionHeading = enemyIsCentral ? 'Central Powers Air & Ground' : 'Entente / Allies Air & Ground';
+
+  const heading = document.createElement('h2');
+  heading.className = 'dossier-name oob-title';
+  heading.textContent = factionHeading;
+
+  const badges = document.createElement('div');
+  badges.className = 'oob-badges';
+  const addBadge = (text: string, title?: string, extraClass?: string) => {
+    const span = document.createElement('span');
+    span.className = extraClass ? `stat-chip ${extraClass}` : 'stat-chip';
+    span.textContent = text;
+    if (title) span.title = title;
+    badges.appendChild(span);
+  };
+  addBadge(`${ctx.battleSize.perSide}v${ctx.battleSize.perSide}`, ctx.battleSize.label, 'enemy-role-chip');
+  addBadge(comp.shortLabel, comp.blurb, 'era-chip');
+  addBadge(era.label, era.blurb, 'nation-chip');
+
+  const blurb = document.createElement('p');
+  blurb.className = 'plane-blurb oob-blurb';
+  blurb.textContent = comp.blurb;
+
+  const makeSectionHead = (label: string) => {
+    const h3 = document.createElement('h3');
+    h3.textContent = label;
+    return h3;
+  };
+
+  const makeStat = (label: string, value: string, detail?: string) => {
+    const cell = document.createElement('div');
+    cell.className = 'oob-stat';
+    const k = document.createElement('span');
+    k.className = 'oob-label';
+    k.textContent = label;
+    const v = document.createElement('strong');
+    v.className = 'oob-val';
+    v.textContent = value;
+    cell.append(k, v);
+    if (detail) {
+      const sub = document.createElement('span');
+      sub.className = 'oob-label';
+      sub.textContent = detail;
+      cell.appendChild(sub);
+    }
+    return cell;
+  };
+
+  const airGrid = document.createElement('div');
+  airGrid.className = 'oob-grid oob-grid-3';
+  airGrid.append(
+    makeStat('Scouts', String(roles.fighters)),
+    makeStat('Attackers', String(roles.attackers)),
+    makeStat('Bombers', String(roles.bombers)),
+  );
+
+  const groundGrid = document.createElement('div');
+  groundGrid.className = 'oob-grid';
+  groundGrid.append(
+    makeStat('Rear Bases', String(ground.bases)),
+    makeStat('Obs. Balloons', String(ground.balloons)),
+    makeStat('Artillery', String(ground.artillery)),
+    makeStat('Supply Depots', String(ground.depots)),
+    makeStat('Ground Lanes', String(ground.lanes), ground.lanesLabel),
+    makeStat('Ticket Pool', String(ctx.battleSize.tickets)),
+  );
+
+  const leadCard = document.createElement('div');
+  leadCard.className = 'oob-lead-card';
+  const leadK = document.createElement('span');
+  leadK.className = 'spec-k';
+  leadK.textContent = 'Enemy Flight Lead';
+  leadCard.appendChild(leadK);
+
+  if (leadSpec) {
+    const leadName = document.createElement('strong');
+    leadName.textContent = leadSpec.name;
+    const metaParts: string[] = [];
+    if (leadSpec.year) metaParts.push(String(leadSpec.year));
+    metaParts.push(`Tier ${TIER_ROMAN[tierOf(leadSpec)]}`);
+    const grade = nicheGradeOf(leadSpec);
+    metaParts.push(`${grade}-tier${leadSpec.niche ? ` · ${leadSpec.niche}` : ''}`);
+    const leadMeta = document.createElement('p');
+    leadMeta.textContent = metaParts.join(' · ');
+    const leadNote = document.createElement('p');
+    leadNote.textContent = 'Spawns as opposing flight leader alongside the historical WW1 roster.';
+    const autoBtn = document.createElement('button');
+    autoBtn.type = 'button';
+    autoBtn.className = 'lead-auto-btn';
+    autoBtn.textContent = 'Reset to Auto (Full Roster)';
+    autoBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      saveFrontlineOptions({ flightLeadId: null });
+      reloadWithoutParams(['lead']);
+    });
+    leadCard.append(leadName, leadMeta, leadNote, autoBtn);
+  } else {
+    const leadName = document.createElement('strong');
+    leadName.textContent = 'Auto (Historical Roster Mix)';
+    const leadNote = document.createElement('p');
+    leadNote.textContent = `Spawns the full ${era.label} ${enemyIsCentral ? 'Central Powers' : 'Allied'} pool. Click any aircraft in the list to assign a specific rival Flight Lead.`;
+    leadCard.append(leadName, leadNote);
+  }
+
+  root.replaceChildren(
+    badges,
+    heading,
+    blurb,
+    makeSectionHead('Air Order of Battle'),
+    airGrid,
+    makeSectionHead('Ground Order of Battle'),
+    groundGrid,
+    leadCard,
+  );
+}
+
 /**
  * Hangar aircraft selector (shared single roster toggling Your Plane / Enemy),
  * era filter pills, sort toggles, matchup strip, and right-side dossier briefing.
@@ -466,12 +656,26 @@ export function bindPlanePicker(
   hasEnemies: boolean,
   onRoleChange?: (role: PlaneRole) => void,
   onLoadoutChange?: (baseSpec: AircraftSpec, sel: LoadoutSelection) => void,
+  missionContext?: PlanePickerMissionContext,
 ): PlaneRole {
+  const style: OppositionStyle = !hasEnemies
+    ? 'none'
+    : missionContext?.mode.oppositionStyle ?? 'single-squad';
+  const showEnemies = hasEnemies && style !== 'none';
+  const isFrontline = style === 'frontline-roster' && !!missionContext;
+  const leadSpec = isFrontline && missionContext.missionConfig.frontline.flightLeadId
+    ? findAircraft(missionContext.missionConfig.frontline.flightLeadId) ?? null
+    : null;
+  const balloonEscorts = style === 'patrol-scout'
+    ? (missionContext?.missionConfig.balloon.escortCount ?? missionContext?.enemyCount ?? 2)
+    : null;
+
   const eraTag = player.year ? ` · ${eraOf(player)} ${player.year}` : '';
   const subtitle = overlay.querySelector<HTMLElement>('.subtitle');
   if (subtitle) subtitle.textContent = `Flying the ${player.name}${eraTag}`;
 
   const dossierDock = overlay.querySelector<HTMLElement>('.dossier-dock');
+  const dossierHead = overlay.querySelector<HTMLElement>('.dossier-head');
   const dossierName = overlay.querySelector<HTMLElement>('.dossier-name');
   const blurb = overlay.querySelector<HTMLElement>('.plane-blurb');
   const badgesRoot = overlay.querySelector<HTMLElement>('.dossier-badges');
@@ -481,6 +685,8 @@ export function bindPlanePicker(
   const loadoutBombsRoot = overlay.querySelector<HTMLElement>('.loadout-bombs');
   const loadoutBeltsRoot = overlay.querySelector<HTMLElement>('.loadout-belts');
   const loadoutBlurb = overlay.querySelector<HTMLElement>('.loadout-blurb');
+  const oppositionDossier = overlay.querySelector<HTMLElement>('.opposition-dossier');
+  const frontlineLeadBar = overlay.querySelector<HTMLElement>('.frontline-lead-bar');
 
   let currentLoadout: LoadoutSelection = loadLoadout(player);
   const baseLoadout = defaultLoadout(player);
@@ -556,15 +762,32 @@ export function bindPlanePicker(
     }
   };
 
+  const enemyLabel = enemyTabLabelFor(style);
+
   const renderDossier = (role: PlaneRole) => {
-    const viewingEnemy = hasEnemies && role === 'enemy';
+    const viewingEnemy = showEnemies && role === 'enemy';
+    if (dossierDock) dossierDock.dataset.role = viewingEnemy ? 'enemy' : 'player';
+
+    if (isFrontline && viewingEnemy && missionContext) {
+      dossierHead?.classList.add('hidden');
+      statsRoot?.classList.add('hidden');
+      loadoutSection?.classList.add('hidden');
+      oppositionDossier?.classList.remove('hidden');
+      renderOppositionDossier(oppositionDossier, missionContext, leadSpec);
+      return;
+    }
+
+    oppositionDossier?.classList.add('hidden');
+    dossierHead?.classList.remove('hidden');
+    statsRoot?.classList.remove('hidden');
+
     const playerShown = resolveLoadout(player, currentLoadout);
     const shown = viewingEnemy ? enemy : playerShown;
-    const compare = hasEnemies ? (viewingEnemy ? playerShown : enemy) : null;
-    if (dossierDock) dossierDock.dataset.role = viewingEnemy ? 'enemy' : 'player';
+    const hideCompare = !showEnemies || (style === 'patrol-scout' && balloonEscorts === 0) || isFrontline;
+    const compare = hideCompare ? null : (viewingEnemy ? playerShown : enemy);
     if (dossierName) dossierName.textContent = shown.name;
     if (blurb) blurb.textContent = shown.description;
-    renderDossierBadges(badgesRoot, shown, viewingEnemy);
+    renderDossierBadges(badgesRoot, shown, viewingEnemy ? enemyLabel : false);
     renderStats(statsRoot, shown, compare, viewingEnemy ? 'enemy' : 'player');
     loadoutSection?.classList.toggle('hidden', viewingEnemy);
     if (!viewingEnemy) renderLoadout(player);
@@ -576,25 +799,135 @@ export function bindPlanePicker(
   const matchupStrip = overlay.querySelector<HTMLElement>('.matchup-strip');
   const matchupSlot = overlay.querySelector<HTMLElement>('.matchup-slot');
 
-  roleSwitch?.classList.toggle('hidden', !hasEnemies);
-  matchupStrip?.classList.toggle('hidden', !hasEnemies);
+  roleSwitch?.classList.toggle('hidden', !showEnemies);
+  matchupStrip?.classList.toggle('hidden', !showEnemies);
+  if (!showEnemies) {
+    frontlineLeadBar?.classList.add('hidden');
+    oppositionDossier?.classList.add('hidden');
+  }
   playerRoot?.addEventListener('click', (e) => e.stopPropagation());
   enemyRoot?.addEventListener('click', (e) => e.stopPropagation());
+
+  const playerRoleK = overlay.querySelector<HTMLElement>('.role-btn[data-role="player"] .role-k');
+  if (playerRoleK) playerRoleK.textContent = 'Your Plane';
+  const enemyRoleK = overlay.querySelector<HTMLElement>('.role-btn[data-role="enemy"] .role-k');
+  if (enemyRoleK) enemyRoleK.textContent = enemyLabel;
 
   const playerNameEl = overlay.querySelector<HTMLElement>('[data-role-name="player"]');
   if (playerNameEl) playerNameEl.textContent = player.shortName ?? player.name;
   const enemyNameEl = overlay.querySelector<HTMLElement>('[data-role-name="enemy"]');
-  if (enemyNameEl) enemyNameEl.textContent = enemy.shortName ?? enemy.name;
+  if (enemyNameEl) {
+    if (isFrontline) {
+      enemyNameEl.textContent = leadSpec ? `${leadSpec.shortName ?? leadSpec.name} Lead` : 'Full Roster';
+    } else if (style === 'patrol-scout' && balloonEscorts === 0) {
+      enemyNameEl.textContent = 'No scout escort';
+    } else {
+      enemyNameEl.textContent = enemy.shortName ?? enemy.name;
+    }
+  }
 
-  let activeRole: PlaneRole = hasEnemies ? loadPickerRole() : 'player';
+  let applyQuickFilter: ((opts: { era?: AircraftEra; side?: AircraftSide }) => void) | null = null;
+  const renderFrontlineLeadBar = (role: PlaneRole) => {
+    if (!frontlineLeadBar) return;
+    if (!isFrontline || !missionContext) {
+      frontlineLeadBar.classList.add('hidden');
+      frontlineLeadBar.replaceChildren();
+      return;
+    }
+
+    if (role === 'enemy') {
+      frontlineLeadBar.classList.remove('hidden');
+      const label = document.createElement('span');
+      label.className = 'lead-bar-label';
+      label.textContent = 'Enemy Flight Lead';
+
+      const autoBtn = document.createElement('button');
+      autoBtn.type = 'button';
+      autoBtn.className = leadSpec ? 'lead-auto-btn' : 'lead-auto-btn active';
+      autoBtn.textContent = 'Auto (Full Roster)';
+      autoBtn.setAttribute('aria-pressed', leadSpec ? 'false' : 'true');
+      autoBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!leadSpec) return;
+        saveFrontlineOptions({ flightLeadId: null });
+        reloadWithoutParams(['lead']);
+      });
+
+      const status = document.createElement('span');
+      status.className = 'lead-bar-status';
+      status.textContent = leadSpec
+        ? `Lead: ${leadSpec.name} (click any plane below to change)`
+        : 'Auto — spawns full historical roster';
+
+      const topRow = document.createElement('div');
+      topRow.className = 'lead-bar-row';
+      topRow.append(label, autoBtn);
+      frontlineLeadBar.replaceChildren(topRow, status);
+      return;
+    }
+
+    // Player view: show non-blocking hint if aircraft is non-WW1 or opposite faction.
+    const fl = missionContext.missionConfig.frontline;
+    const expectedSide: AircraftSide = fl.side === 'central' ? 'Central' : 'Allies';
+    const sideLabel = fl.side === 'central' ? 'Central Powers' : 'Allies';
+    const pEra = eraOf(player);
+    const pSide = sideOf(player);
+    const wrongEra = pEra !== 'WW1';
+    const wrongSide = pSide !== undefined && pSide !== expectedSide;
+
+    if (!wrongEra && !wrongSide) {
+      frontlineLeadBar.classList.add('hidden');
+      frontlineLeadBar.replaceChildren();
+      return;
+    }
+
+    frontlineLeadBar.classList.remove('hidden');
+    const hint = document.createElement('div');
+    hint.className = 'frontline-hint';
+
+    const msg = document.createElement('span');
+    msg.className = 'frontline-hint-text';
+    msg.textContent = `Tip: Frontline AI spawns WW1 ${sideLabel} pools`;
+    hint.appendChild(msg);
+
+    const actions = document.createElement('div');
+    actions.className = 'frontline-hint-actions';
+    if (wrongEra) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lead-auto-btn';
+      btn.textContent = 'Filter WW1';
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyQuickFilter?.({ era: 'WW1' });
+      });
+      actions.appendChild(btn);
+    }
+    if (wrongSide) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lead-auto-btn';
+      btn.textContent = `Filter ${expectedSide}`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyQuickFilter?.({ era: wrongEra ? 'WW1' : undefined, side: expectedSide });
+      });
+      actions.appendChild(btn);
+    }
+    hint.appendChild(actions);
+    frontlineLeadBar.replaceChildren(hint);
+  };
+
+  let activeRole: PlaneRole = showEnemies ? loadPickerRole() : 'player';
   const roleBtns = overlay.querySelectorAll<HTMLButtonElement>('.role-btn');
   const applyRole = (role: PlaneRole) => {
-    activeRole = hasEnemies ? role : 'player';
+    activeRole = showEnemies ? role : 'player';
     savePickerRole(activeRole);
     roleBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.role === activeRole));
     playerRoot?.classList.toggle('active', activeRole === 'player');
     enemyRoot?.classList.toggle('active', activeRole === 'enemy');
     renderDossier(activeRole);
+    renderFrontlineLeadBar(activeRole);
     onRoleChange?.(activeRole);
   };
   roleBtns.forEach((btn) => {
@@ -603,40 +936,96 @@ export function bindPlanePicker(
       applyRole(btn.dataset.role === 'enemy' ? 'enemy' : 'player');
     });
   });
-  applyRole(activeRole);
 
-  // Matchup fairness indicator + 1-click "Match Era & Tier" button.
-  if (hasEnemies && matchupSlot) {
+  // Contextual matchup strip / Frontline summary badge.
+  if (showEnemies && matchupSlot) {
     matchupSlot.replaceChildren();
-    const m = matchupSummary(player, enemy);
-    const badge = document.createElement('span');
-    badge.className = `matchup-badge matchup-${m.tone}`;
-    badge.textContent = m.label;
-    matchupSlot.appendChild(badge);
+    const appendMatchupFairness = () => {
+      const m = matchupSummary(player, enemy);
+      const badge = document.createElement('span');
+      badge.className = `matchup-badge matchup-${m.tone}`;
+      badge.textContent = m.label;
+      matchupSlot.appendChild(badge);
 
-    if (m.tone !== 'fair') {
-      const all = allAircraft();
-      const playerEra = eraOf(player);
-      const playerTier = tierOf(player);
-      const sameEraTier = all.filter((a) => eraOf(a) === playerEra && tierOf(a) === playerTier && a.id !== player.id);
-      const sameEra = all.filter((a) => eraOf(a) === playerEra && a.id !== player.id);
-      const sameTier = all.filter((a) => tierOf(a) === playerTier && a.id !== player.id);
-      const pick = sameEraTier[0] ?? sameEra[0] ?? sameTier[0] ?? all.find((a) => tierOf(a) === playerTier);
-      if (pick) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'match-tier-btn';
-        btn.textContent = `Match ${playerEra} · ${TIER_ROMAN[tierOf(pick)]}`;
-        btn.title = `Switch enemy to ${pick.name} (${eraOf(pick)} Tier ${TIER_ROMAN[tierOf(pick)]})`;
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          savePlane('enemy', pick.id);
-          const url = new URL(window.location.href);
-          url.searchParams.delete(planeParam('enemy'));
-          window.location.href = url.toString();
-        });
-        matchupSlot.appendChild(btn);
+      if (m.tone !== 'fair') {
+        const all = allAircraft();
+        const playerEra = eraOf(player);
+        const playerTier = tierOf(player);
+        const sameEraTier = all.filter((a) => eraOf(a) === playerEra && tierOf(a) === playerTier && a.id !== player.id);
+        const sameEra = all.filter((a) => eraOf(a) === playerEra && a.id !== player.id);
+        const sameTier = all.filter((a) => tierOf(a) === playerTier && a.id !== player.id);
+        const pick = sameEraTier[0] ?? sameEra[0] ?? sameTier[0] ?? all.find((a) => tierOf(a) === playerTier);
+        if (pick) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'match-tier-btn';
+          btn.textContent = `Match ${playerEra} · ${TIER_ROMAN[tierOf(pick)]}`;
+          btn.title = `Switch enemy to ${pick.name} (${eraOf(pick)} Tier ${TIER_ROMAN[tierOf(pick)]})`;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            savePlane('enemy', pick.id);
+            reloadWithoutParams([planeParam('enemy')]);
+          });
+          matchupSlot.appendChild(btn);
+        }
       }
+    };
+
+    if (style === 'single-squad') {
+      appendMatchupFairness();
+    } else if (style === 'patrol-scout') {
+      const bOpts = missionContext?.missionConfig.balloon;
+      const bCount = bOpts?.balloonCount ?? missionContext?.mode.balloons ?? 3;
+      const eCount = balloonEscorts ?? 2;
+      const aaLabel = findAaIntensity(bOpts?.aaIntensity).label;
+      if (eCount === 0) {
+        const badge = document.createElement('span');
+        badge.className = 'matchup-badge matchup-context';
+        badge.textContent = 'No scout escort';
+        matchupSlot.appendChild(badge);
+      } else {
+        appendMatchupFairness();
+      }
+      const note = document.createElement('span');
+      note.className = 'matchup-context-note';
+      note.textContent = eCount === 0
+        ? `${bCount} balloon${bCount === 1 ? '' : 's'} · ${aaLabel} AA`
+        : `${eCount} scout${eCount === 1 ? '' : 's'} · ${bCount} balloon${bCount === 1 ? '' : 's'} · ${aaLabel} AA`;
+      matchupSlot.appendChild(note);
+    } else if (style === 'raid-escort' && missionContext) {
+      const { raid } = missionContext.missionConfig;
+      const bomberName = resolveBomberName(raid.bomberId, RAID_BOMBER_CHOICES);
+      const badge = document.createElement('span');
+      badge.className = 'matchup-badge matchup-context';
+      badge.textContent = `${raid.interceptorCount} Interceptors · ${bomberName} wing`;
+      const note = document.createElement('span');
+      note.className = 'matchup-context-note';
+      note.textContent = `Leads ${raid.interceptorCount} enemy interceptors with historical wingmen against your ${bomberName} wing.`;
+      matchupSlot.append(badge, note);
+    } else if (style === 'intercept-defend' && missionContext) {
+      const { intercept } = missionContext.missionConfig;
+      const bomberName = resolveBomberName(intercept.bomberId, INTERCEPT_BOMBER_CHOICES);
+      const badge = document.createElement('span');
+      badge.className = 'matchup-badge matchup-context';
+      badge.textContent = `${intercept.escortCount} Escorts · ${intercept.bomberCount}× ${bomberName}`;
+      const note = document.createElement('span');
+      note.className = 'matchup-context-note';
+      note.textContent = `Leads ${intercept.escortCount} enemy escorts guarding ${intercept.bomberCount}× ${bomberName}.`;
+      matchupSlot.append(badge, note);
+    } else if (style === 'frontline-roster' && missionContext) {
+      const fl = missionContext.missionConfig.frontline;
+      const comp = findFrontlineComposition(fl.enemyComposition);
+      const era = findFrontlineEra(fl.era);
+      const enemySideLabel = fl.side === 'central' ? 'Allies' : 'Central Powers';
+      const badge = document.createElement('span');
+      badge.className = 'matchup-badge matchup-context';
+      badge.textContent = `${missionContext.battleSize.perSide}v${missionContext.battleSize.perSide} · ${comp.shortLabel} · ${era.label}`;
+      const note = document.createElement('span');
+      note.className = 'matchup-context-note';
+      note.textContent = `vs ${enemySideLabel}`;
+      matchupSlot.append(badge, note);
+    } else {
+      appendMatchupFairness();
     }
   }
 
@@ -683,10 +1072,29 @@ export function bindPlanePicker(
     renderAll();
   };
 
+  const onSelectEnemy = isFrontline
+    ? (spec: AircraftSpec) => {
+        saveFrontlineOptions({ flightLeadId: spec.id });
+        savePlane('enemy', spec.id);
+        reloadWithoutParams(['lead', planeParam('enemy')]);
+      }
+    : undefined;
+
   const renderAll = () => {
     const filtered = filterAircraft(all, { era: eraFilter, type: typeFilter, side: sideFilter, query });
-    renderRow(playerRoot, 'player', player, filtered, mode, sortDir, favorites, toggleFavorite, clearAllFilters);
-    renderRow(enemyRoot, 'enemy', enemy, filtered, mode, sortDir, favorites, toggleFavorite, clearAllFilters);
+    renderRow(playerRoot, 'player', player.id, filtered, mode, sortDir, favorites, toggleFavorite, clearAllFilters);
+    renderRow(
+      enemyRoot,
+      'enemy',
+      isFrontline ? (leadSpec?.id ?? null) : enemy.id,
+      filtered,
+      mode,
+      sortDir,
+      favorites,
+      toggleFavorite,
+      clearAllFilters,
+      onSelectEnemy,
+    );
   };
 
   const syncFilterButtons = () => {
@@ -857,8 +1265,22 @@ export function bindPlanePicker(
     sortRoot.appendChild(dirBtn);
   }
 
+  applyQuickFilter = (opts) => {
+    if (opts.era !== undefined) {
+      eraFilter = opts.era;
+      saveFilter(ERA_FILTER_KEY, eraFilter);
+    }
+    if (opts.side !== undefined) {
+      sideFilter = opts.side;
+      saveFilter(SIDE_FILTER_KEY, sideFilter);
+    }
+    syncFilterButtons();
+    renderAll();
+  };
+
   syncFilterButtons();
   renderAll();
+  applyRole(activeRole);
   return activeRole;
 }
 
@@ -935,16 +1357,16 @@ function loadoutSummary(spec: AircraftSpec): string {
   return parts.length > 0 ? parts.join(' · ') : 'Unarmed';
 }
 
-function renderDossierBadges(root: HTMLElement | null, spec: AircraftSpec, isEnemy = false): void {
+function renderDossierBadges(root: HTMLElement | null, spec: AircraftSpec, enemyLabel: string | boolean = false): void {
   if (!root) return;
   const tier = tierOf(spec);
   const grade = nicheGradeOf(spec);
   const badges: HTMLElement[] = [];
 
-  if (isEnemy) {
+  if (enemyLabel) {
     const roleChip = document.createElement('span');
     roleChip.className = 'stat-chip enemy-role-chip';
-    roleChip.textContent = 'Enemy';
+    roleChip.textContent = typeof enemyLabel === 'string' ? enemyLabel : 'Enemy';
     badges.push(roleChip);
   }
 
@@ -1134,13 +1556,14 @@ function renderStats(
 function renderRow(
   root: HTMLElement | null,
   role: PlaneRole,
-  current: AircraftSpec,
+  currentId: string | null,
   list: readonly AircraftSpec[],
   mode: PlaneSortMode,
   sortDir: SortDir,
   favorites: ReadonlySet<string>,
   onToggleFavorite: (id: string) => void,
   onClearFilters: () => void,
+  onSelect?: (spec: AircraftSpec) => void,
 ): void {
   if (!root) return;
   if (list.length === 0) {
@@ -1203,13 +1626,15 @@ function renderRow(
       b.title = `${origin}${eraOf(spec)} · Tier ${tierTag} · ${grade}-tier${spec.niche ? ` ${spec.niche}` : ''} — ${spec.description}`;
       if (isCustomAircraft(spec)) b.classList.add('custom');
       if (isFav) b.classList.add('favorited');
-      b.classList.toggle('selected', spec.id === current.id);
+      b.classList.toggle('selected', currentId !== null && spec.id === currentId);
       b.addEventListener('click', () => {
-        if (spec.id === current.id) return;
+        if (currentId !== null && spec.id === currentId) return;
+        if (onSelect) {
+          onSelect(spec);
+          return;
+        }
         savePlane(role, spec.id);
-        const url = new URL(window.location.href);
-        url.searchParams.delete(planeParam(role));
-        window.location.href = url.toString();
+        reloadWithoutParams([planeParam(role)]);
       });
       return b;
     };

@@ -6,7 +6,7 @@ import { bindMapPicker } from './ui/mapPicker';
 import { bindPlanePicker } from './ui/planePicker';
 import { chooseDifficulty } from './world/difficulty';
 import { chooseMap } from './world/maps';
-import { chooseBattleSize, chooseEnemyCount, chooseLives, chooseMode, chooseStart } from './world/modes';
+import { chooseBattleSize, chooseEnemyCount, chooseLives, chooseMissionConfig, chooseMode, chooseStart } from './world/modes';
 
 async function main() {
   const params = new URLSearchParams(window.location.search);
@@ -29,6 +29,7 @@ async function main() {
   const livesMode = chooseLives(params, mode);
   const battleSize = chooseBattleSize(params);
   const difficulty = chooseDifficulty(params);
+  const missionConfig = chooseMissionConfig(params);
   const enemyCount = chooseEnemyCount(params, mode);
   const aircraft = choosePlane('player', params);
   const playerLoadout = loadLoadout(aircraft);
@@ -40,9 +41,32 @@ async function main() {
     document.getElementById('app')!,
     document.getElementById('hud')!,
     overlay,
-    { autoplay: params.has('autoplay'), map, mode, startMode, livesMode, battleSize, difficulty, enemyCount, aircraft: playerSpec, enemy },
+    {
+      autoplay: params.has('autoplay'),
+      map,
+      mode,
+      startMode,
+      livesMode,
+      battleSize,
+      difficulty,
+      missionConfig,
+      enemyCount,
+      aircraft: playerSpec,
+      enemy,
+    },
   );
-  bindMapPicker(overlay, map, mode, startMode, enemyCount, livesMode, difficulty, (next) => game.setDifficulty(next), battleSize);
+  bindMapPicker(
+    overlay,
+    map,
+    mode,
+    startMode,
+    enemyCount,
+    livesMode,
+    difficulty,
+    (next) => game.setDifficulty(next),
+    battleSize,
+    { missionConfig, enemySpec: enemy },
+  );
   bindPlanePicker(
     overlay,
     aircraft,
@@ -50,6 +74,7 @@ async function main() {
     mode.hasEnemies,
     (role) => game.setShowcaseRole(role),
     (baseSpec, sel) => game.setPlayerLoadout(baseSpec, sel),
+    { mode, map, battleSize, missionConfig, enemyCount },
   );
   game.start();
 

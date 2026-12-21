@@ -8,7 +8,7 @@ import {
   Scene,
   Vector3,
 } from 'three';
-import type { BalloonSite, FrontlineLayout } from '../combat/GroundTargets';
+import type { BalloonSite, BaseSite, FrontlineLayout } from '../combat/GroundTargets';
 import type { GroundProvider } from '../flight/FlightModel';
 import { type Airfield, createAirfield } from './Airfield';
 import { createClouds } from './Clouds';
@@ -23,9 +23,36 @@ import {
   type WesternFrontLandmarks,
 } from './WesternFront';
 import type { MapDef } from './maps';
+import type { FrontlineSide } from './modes';
 import { Terrain } from './Terrain';
 
 export const WATER_LEVEL = 0;
+
+function flipTeam(team: 'player' | 'enemy'): 'player' | 'enemy' {
+  return team === 'player' ? 'enemy' : 'player';
+}
+
+function swapFrontlineSides(layout: FrontlineLayout): FrontlineLayout {
+  return {
+    friendlyBase: layout.enemyBase,
+    enemyBase: layout.friendlyBase,
+    friendlyBases: layout.enemyBases,
+    enemyBases: layout.friendlyBases,
+    balloons: layout.balloons.map((b) => ({ ...b, team: flipTeam(b.team ?? 'enemy') })),
+    artillery: layout.artillery.map((a) => ({ ...a, team: flipTeam(a.team) })),
+    depots: layout.depots.map((d) => ({ ...d, team: flipTeam(d.team) })),
+    aaPits: layout.aaPits.map((p) => ({ ...p, team: flipTeam(p.team) })),
+    lanes: layout.lanes.map((lane) => ({
+      ...lane,
+      waypoints: [...lane.waypoints].reverse(),
+    })),
+  };
+}
+
+export interface WorldOptions {
+  includeGermanBalloons?: boolean;
+  playerSide?: FrontlineSide;
+}
 
 export class World implements GroundProvider {
   readonly terrain: Terrain;
@@ -35,14 +62,19 @@ export class World implements GroundProvider {
   readonly airfields: readonly Airfield[];
   /** Ground height of each airfield, same order as `airfields`. */
   readonly airfieldElevations: readonly number[];
+  readonly playerSide: FrontlineSide;
   private readonly westernFrontLandmarks: WesternFrontLandmarks | null = null;
 
   constructor(
     scene: Scene,
     readonly map: MapDef,
-    options: { includeGermanBalloons?: boolean } = {},
+    options: WorldOptions = {},
   ) {
-    this.airfields = map.airfields;
+    this.playerSide = options.playerSide ?? 'allies';
+    this.airfields =
+      this.playerSide === 'central'
+        ? map.airfields.map((f) => ({ ...f, team: f.team ? flipTeam(f.team) : f.team }))
+        : map.airfields;
     const atmo = map.atmosphere;
     this.sunDirection = atmo
       ? new Vector3(...atmo.sun.direction).normalize()
@@ -163,27 +195,70 @@ export class World implements GroundProvider {
     return this.terrain.heightAt(x, z) < WATER_LEVEL;
   }
 
-  /** Three enemy observation balloon sites for Balloon Busting mode on this map. */
-  balloonSites(): readonly BalloonSite[] {
-    if (this.map.terrain === 'western-front') return WF_GERMAN_BALLOON_SITES;
-    if (this.map.terrain === 'somme') return SOMME_GERMAN_BALLOON_SITES;
-    if (this.map.terrain === 'flat') {
-      return [
+  private ensureDrySite(x: number, z: number, fallbackX: number, fallbackZ: number): [number, number] {
+    if (this.terrain.heightAt(x, z) > 2) return [x, z];
+    for (let step = 1; step <= 8; step++) {
+      const t = step / 8;
+      const nx = x + (fallbackX - x) * t;
+      const nz = z + (fallbackZ - z) * t;
+      if (this.terrain.heightAt(nx, nz) > 2) return [Math.round(nx), Math.round(nz)];
+    }
+    return [fallbackX, fallbackZ];
+  }
+
+  /** Enemy observation balloon sites for Balloon Busting mode on this map (supports 2..5 sites). */
+  balloonSites(count?: number): readonly BalloonSite[] {
+    let base: readonly BalloonSite[];
+    let extras: readonly BalloonSite[];
+    if (this.map.terrain === 'western-front') {
+      base = WF_GERMAN_BALLOON_SITES;
+      extras = [
+        { x: 2450, z: -2950, agl: 405, name: 'Lys East Balloon', team: 'enemy' },
+        { x: 2350, z: 2620, agl: 395, name: 'South Sector East Balloon', team: 'enemy' },
+      ];
+    } else if (this.map.terrain === 'somme') {
+      base = SOMME_GERMAN_BALLOON_SITES;
+      const p0 = base[0];
+      const p1 = base[1];
+      const p2 = base[2];
+      const [nX, nZ] = this.ensureDrySite(p0.x - (p1.x - p0.x), p0.z - (p1.z - p0.z), p0.x, p0.z - 1200);
+      const [sX, sZ] = this.ensureDrySite(p2.x + (p2.x - p1.x), p2.z + (p2.z - p1.z), p2.x, p2.z + 1200);
+      extras = [
+        { x: nX, z: nZ, agl: 400, name: 'Ancre North Balloon', team: 'enemy' },
+        { x: sX, z: sZ, agl: 390, name: 'Fricourt East Balloon', team: 'enemy' },
+      ];
+    } else if (this.map.terrain === 'flat') {
+      base = [
         { x: -1600, z: 400, agl: 360, name: 'West Balloon' },
         { x: 0, z: -200, agl: 400, name: 'Centre Balloon' },
         { x: 1600, z: 400, agl: 380, name: 'East Balloon' },
       ];
+      extras = [
+        { x: -2900, z: 950, agl: 375, name: 'Far West Balloon' },
+        { x: 2900, z: 950, agl: 385, name: 'Far East Balloon' },
+      ];
+    } else {
+      // Island: dry sites spaced across the central valley & ridges.
+      base = [
+        { x: -1600, z: -900, agl: 360, name: 'West Ridge Balloon' },
+        { x: 300, z: -1500, agl: 390, name: 'North Valley Balloon' },
+        { x: 1800, z: -200, agl: 370, name: 'East Ridge Balloon' },
+      ];
+      const [wX, wZ] = this.ensureDrySite(-950, -1750, -1200, -1000);
+      const [eX, eZ] = this.ensureDrySite(1250, -1250, 950, -900);
+      extras = [
+        { x: wX, z: wZ, agl: 375, name: 'NW Bluff Balloon' },
+        { x: eX, z: eZ, agl: 380, name: 'NE Ridge Balloon' },
+      ];
     }
-    // Island: 3 dry sites spaced ~2.2 km apart across the central valley & ridges.
-    return [
-      { x: -1600, z: -900, agl: 360, name: 'West Ridge Balloon' },
-      { x: 300, z: -1500, agl: 390, name: 'North Valley Balloon' },
-      { x: 1800, z: -200, agl: 370, name: 'East Ridge Balloon' },
-    ];
+
+    if (count === undefined || count === base.length) return base;
+    if (count <= 1) return [base[1] ?? base[0]];
+    if (count === 2) return [base[0], base[2]];
+    return [...base, ...extras.slice(0, count - base.length)];
   }
 
-  /** Opposing friendly & enemy base sites for Base Assault / Raid / Intercept modes on this map. */
-  baseSites(): { friendly: { x: number; z: number; name: string }; enemy: { x: number; z: number; name: string } } {
+  private baseSitesAllied(): { friendly: BaseSite; enemy: BaseSite } {
     if (this.map.terrain === 'western-front') {
       return { friendly: WF_ALLIED_BASE, enemy: WF_GERMAN_BASE };
     }
@@ -206,10 +281,23 @@ export class World implements GroundProvider {
     };
   }
 
+  /** Opposing friendly & enemy base sites for Base Assault / Raid / Intercept / Frontline modes on this map. */
+  baseSites(): { friendly: BaseSite; enemy: BaseSite } {
+    const sites = this.baseSitesAllied();
+    return this.playerSide === 'central'
+      ? { friendly: sites.enemy, enemy: sites.friendly }
+      : sites;
+  }
+
   /** Full two-sided WW1 Frontline battlefield layout (bases, balloons, artillery, depots, AA pits, lanes). */
   frontlineLayout(): FrontlineLayout {
+    const raw = this.frontlineLayoutAllied();
+    return this.playerSide === 'central' ? swapFrontlineSides(raw) : raw;
+  }
+
+  private frontlineLayoutAllied(): FrontlineLayout {
     if (this.map.terrain === 'western-front') return WF_FRONTLINE_LAYOUT;
-    const bases = this.baseSites();
+    const bases = this.baseSitesAllied();
 
     if (this.map.terrain === 'somme') {
       // Anchored near the Spring 1916 Somme front line (Ovillers / La Boisselle / Fricourt) and D929 road on dry Picardy ground.

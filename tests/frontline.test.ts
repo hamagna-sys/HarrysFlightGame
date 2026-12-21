@@ -446,4 +446,57 @@ describe('Frontline (WW1) mode', () => {
     expect(onPlayerHit).toHaveBeenCalledTimes(1);
     expect(battle.bullets.bullets).toHaveLength(0);
   });
+
+  it('supports Central Powers side flip, enemy air composition presets, era filtering, and custom Enemy Flight Lead', () => {
+    const wf = MAPS.find((m) => m.id === 'western-front')!;
+    const alliedWorld = new World(new Scene(), wf, { includeGermanBalloons: false, playerSide: 'allies' });
+    const centralWorld = new World(new Scene(), wf, { includeGermanBalloons: false, playerSide: 'central' });
+
+    expect(centralWorld.baseSites().friendly.name).toBe(alliedWorld.baseSites().enemy.name);
+    expect(centralWorld.baseSites().enemy.name).toBe(alliedWorld.baseSites().friendly.name);
+    expect(centralWorld.friendlyAirfieldFor('Fighter')?.team).toBe('player');
+    expect(centralWorld.friendlyAirfieldFor('Fighter')?.x).toBeGreaterThan(0);
+
+    const centralLayout = centralWorld.frontlineLayout();
+    const alliedLayout = alliedWorld.frontlineLayout();
+    expect(centralLayout.lanes[0].waypoints[0]).toEqual(
+      alliedLayout.lanes[0].waypoints[alliedLayout.lanes[0].waypoints.length - 1],
+    );
+    expect(centralLayout.lanes[0].frontCenter).toEqual(alliedLayout.lanes[0].frontCenter);
+
+    // Central side + Bomber Raid composition + 1916-17 Mid-War era + custom Flight Lead (sopwith-snipe).
+    const mission = {
+      ...makeFrontlineMission('medium'),
+      frontline: centralLayout,
+      frontlineOptions: {
+        side: 'central' as const,
+        enemyComposition: 'bomber-raid' as const,
+        era: 'mid-war' as const,
+        flightLeadId: 'sopwith-snipe',
+      },
+    };
+    const player = new Combatant(fokkerDVII, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(2550, 590, 0), -Math.PI / 2, 45, 0.8);
+    const battle = new Battle(new Scene(), flatGround, player, sopwithCamel, 0, {}, [], mission);
+    battle.reset();
+
+    // Bomber Raid medium enemy side: 4 fighters, 2 attackers, 6 bombers.
+    expect(battle.enemies.filter((u) => u.role === 'fighter')).toHaveLength(4);
+    expect(battle.enemies.filter((u) => u.role === 'attacker')).toHaveLength(2);
+    expect(battle.enemies.filter((u) => u.role === 'bomber')).toHaveLength(6);
+
+    // Player's friendly AI flies Central Powers aircraft; opposing side flies Allied aircraft.
+    expect(battle.allies.every((u) => u.combatant.spec.side === 'Central')).toBe(true);
+    expect(battle.enemies.every((u) => u.combatant.spec.side === 'Allies')).toBe(true);
+
+    // Custom Flight Lead spawns as opposing fighter slot 0.
+    const enemyFighters = battle.enemies.filter((u) => u.role === 'fighter');
+    expect(enemyFighters[0].combatant.spec.id).toBe('sopwith-snipe');
+
+    // Remaining opposing fighters obey 1916-17 mid-war cap (year <= 1917).
+    for (const f of enemyFighters.slice(1)) {
+      expect(f.combatant.spec.year ?? 1917).toBeLessThanOrEqual(1917);
+    }
+  });
 });

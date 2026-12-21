@@ -5,7 +5,7 @@ import { loadUnitSystem, saveUnitSystem, UNIT_SETS, type UnitSystem } from '../u
 import { Aircraft } from '../aircraft/Aircraft';
 import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import { resolveLoadout, type LoadoutSelection } from '../aircraft/loadouts';
-import { DEFAULT_AIRCRAFT, DEFAULT_ENEMY } from '../aircraft/specs';
+import { DEFAULT_AIRCRAFT, DEFAULT_ENEMY, findAircraft } from '../aircraft/specs';
 import type { AircraftSpec } from '../aircraft/types';
 import { CameraRig } from '../camera/CameraRig';
 import { Instructor } from '../flight/Instructor';
@@ -21,6 +21,7 @@ import {
   type GameModeDef,
   type LivesMode,
   loadBestTime,
+  type MissionConfigBundle,
   MODES,
   saveBestTime,
   type StartMode,
@@ -65,6 +66,8 @@ export interface GameOptions {
   battleSize?: BattleSizeConfig;
   /** Difficulty preset and realism toggles (defaults to Veteran). */
   difficulty?: DifficultySettings;
+  /** Per-mode mission configuration bundle (side, composition, era, balloon/raid/intercept counts, etc.). */
+  missionConfig?: MissionConfigBundle;
   /** Number of active enemy fighters (for modes with enemies). */
   enemyCount?: number;
   /** The plane you fly, and the one you fight. */
@@ -82,6 +85,7 @@ export class Game {
   private readonly startMode: StartMode;
   private readonly livesMode: LivesMode;
   private readonly battleSize: BattleSizeConfig;
+  private readonly isCentralFrontline: boolean;
   private difficulty: DifficultySettings;
   private readonly player: Aircraft;
   private readonly fighter: Combatant;
@@ -154,9 +158,15 @@ export class Game {
     this.battleSize = options.battleSize ?? findBattleSize(DEFAULT_BATTLE_SIZE)!;
     this.difficulty = options.difficulty ?? DEFAULT_DIFFICULTY;
     const isFrontline = this.mode.missionKind === 'frontline';
-    const enemyCount = options.enemyCount ?? (this.mode.hasEnemies ? this.mode.defaultEnemies : 0);
+    const mc = options.missionConfig;
+    this.isCentralFrontline = isFrontline && mc?.frontline.side === 'central';
+    const baseEnemyCount = options.enemyCount ?? (this.mode.hasEnemies ? this.mode.defaultEnemies : 0);
+    const enemyCount = this.mode.balloons > 0 && mc?.balloon ? mc.balloon.escortCount : baseEnemyCount;
 
-    this.world = new World(this.scene, map, { includeGermanBalloons: this.mode.balloons === 0 && !isFrontline });
+    this.world = new World(this.scene, map, {
+      includeGermanBalloons: this.mode.balloons === 0 && !isFrontline,
+      playerSide: isFrontline ? mc?.frontline.side : undefined,
+    });
     const spec: AircraftSpec = { ...(options.aircraft ?? DEFAULT_AIRCRAFT) };
     const enemySpec = options.enemy ?? DEFAULT_ENEMY;
     this.player = new Aircraft(spec);
@@ -165,7 +175,7 @@ export class Game {
     this.throttle = new ThrottleLever(!!spec.wep, THROTTLE_RATE);
     this.scene.add(this.player.model.root);
     this.fighter = new Combatant(spec, 'player', this.player);
-    const balloonSites = this.mode.balloons > 0 ? this.world.balloonSites() : [];
+    const balloonSites = this.mode.balloons > 0 ? this.world.balloonSites(mc?.balloon.balloonCount) : [];
     const mission = this.mode.missionKind
       ? isFrontline
         ? (() => {
@@ -176,9 +186,12 @@ export class Game {
               enemy: frontline.enemyBase,
               frontline,
               battleSize: this.battleSize,
+              frontlineOptions: mc?.frontline,
             };
           })()
-        : { kind: this.mode.missionKind, ...this.world.baseSites() }
+        : this.mode.missionKind === 'raid-escort'
+          ? { kind: 'raid-escort' as const, ...this.world.baseSites(), raidOptions: mc?.raid }
+          : { kind: 'intercept-defend' as const, ...this.world.baseSites(), interceptOptions: mc?.intercept }
       : null;
     this.battle = new Battle(
       this.scene,
@@ -206,16 +219,26 @@ export class Game {
       balloonSites,
       mission,
       this.difficulty,
+      mc?.balloon,
     );
     this.rig = new CameraRig(this.camera);
     // Frame the chase camera to the aircraft's size (tuned on an ~11 m wingspan).
     const size = Math.max(this.player.model.size.wingspan, this.player.model.size.length);
     this.planeSize = size;
-    if (this.mode.hasEnemies) {
-      const preview = new Aircraft(enemySpec);
+    const previewSpec = (() => {
+      if (!this.mode.hasEnemies) return null;
+      if (isFrontline) {
+        const leadId = mc?.frontline.flightLeadId;
+        return leadId ? (findAircraft(leadId) ?? null) : null;
+      }
+      if (this.mode.balloons > 0 && mc?.balloon.escortCount === 0) return null;
+      return enemySpec;
+    })();
+    if (previewSpec) {
+      const preview = new Aircraft(previewSpec);
       preview.fm.ground = this.world;
-      if (enemySpec.modelId === spec.modelId) {
-        applyLivery(preview.model.root, ENEMY_LIVERIES[enemySpec.modelId] ?? {});
+      if (previewSpec.modelId === spec.modelId) {
+        applyLivery(preview.model.root, ENEMY_LIVERIES[previewSpec.modelId] ?? {});
       }
       preview.model.root.visible = false;
       this.scene.add(preview.model.root);
@@ -434,15 +457,19 @@ export class Game {
     const best = won ? loadBestTime(this.world.map.id, this.mode.id) : null;
     const bestTag = isBest ? 'NEW BEST!' : best ? `Best ${formatTime(best)}` : '';
     const left = Math.round(won ? this.battle.alliedTickets : this.battle.enemyTickets);
+    const friendlyLabel = this.isCentralFrontline ? 'Central' : 'Allied';
+    const enemyLabel = this.isCentralFrontline ? 'Allied' : 'Enemy';
     const parts = [
       `Time ${formatTime(this.sortieTime)}`,
       `Air kills ${this.battle.kills}`,
       `Ground ${this.battle.groundTargetsDestroyed}`,
-      `${won ? 'Allied' : 'Enemy'} tickets ${left}`,
+      `${won ? friendlyLabel : enemyLabel} tickets ${left}`,
       ...(bestTag ? [bestTag] : []),
     ];
     this.missionComplete = {
-      title: won ? 'VICTORY · ENEMY TICKETS DEPLETED' : 'DEFEAT · ALLIED TICKETS DEPLETED',
+      title: won
+        ? `VICTORY · ${enemyLabel.toUpperCase()} TICKETS DEPLETED`
+        : `DEFEAT · ${friendlyLabel.toUpperCase()} TICKETS DEPLETED`,
       detail: parts.join('  ·  '),
     };
     this.message = null;
@@ -450,8 +477,10 @@ export class Game {
 
   private handleBaseDestroyed(team: 'player' | 'enemy'): void {
     if (this.mode.missionKind === 'frontline') {
+      const friendlyBaseLabel = this.isCentralFrontline ? 'CENTRAL BASE' : 'ALLIED BASE';
+      const enemyBaseLabel = this.isCentralFrontline ? 'ALLIED BASE' : 'ENEMY BASE';
       this.message = {
-        text: team === 'enemy' ? 'ENEMY BASE DESTROYED (-100)' : 'ALLIED BASE DESTROYED (-100)',
+        text: team === 'enemy' ? `${enemyBaseLabel} DESTROYED (-150)` : `${friendlyBaseLabel} DESTROYED (-150)`,
         time: 4,
       };
       return;
@@ -537,7 +566,7 @@ export class Game {
       this.throttle.set(AIR_START_THROTTLE);
     } else if (this.mode.balloons > 0) {
       // Air start for Balloon Busting: 2.1 km out on the Allied approach, lined up on the balloon line.
-      const sites = this.world.balloonSites();
+      const sites = this.world.balloonSites(this.options.missionConfig?.balloon.balloonCount);
       const target = sites[Math.floor(sites.length / 2)] ?? sites[0];
       // Approach from the west on Somme / Western Front (Allied side), or from the south on Island/Flat.
       heading = this.world.map.terrain === 'somme' || this.world.map.terrain === 'western-front' ? Math.PI / 2 : 0;
@@ -1026,11 +1055,11 @@ export class Game {
       const aSuffix = aTotal > 1 ? ` · ${aBases}B` : '';
       const eSuffix = eTotal > 1 ? ` · ${eBases}B` : '';
       baseStatus = {
-        friendlyName: 'Allied Tickets',
+        friendlyName: this.isCentralFrontline ? 'Central Tickets' : 'Allied Tickets',
         friendlyPct: Math.max(0, Math.min(100, (this.battle.alliedTickets / maxT) * 100)),
         friendlyText: `${aT} / ${this.battle.maxTickets}${aSuffix}`,
         friendlyBleed: this.battle.alliedGroundBleed,
-        enemyName: 'Enemy Tickets',
+        enemyName: this.isCentralFrontline ? 'Allied Tickets' : 'Enemy Tickets',
         enemyPct: Math.max(0, Math.min(100, (this.battle.enemyTickets / maxT) * 100)),
         enemyText: `${eT} / ${this.battle.maxTickets}${eSuffix}`,
         enemyBleed: this.battle.enemyGroundBleed,

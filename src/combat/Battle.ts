@@ -33,16 +33,24 @@ import { sopwithTriplane } from '../aircraft/specs/sopwithTriplane';
 import { spadXIII } from '../aircraft/specs/spadXIII';
 import { spitfireMkIa } from '../aircraft/specs/spitfireMkIa';
 import { zeppelinStaakenRVI } from '../aircraft/specs/zeppelinStaakenRVI';
+import { findAircraft } from '../aircraft/specs';
 import type { AircraftSpec } from '../aircraft/types';
 import { AMMO_BELTS } from '../aircraft/loadouts';
 import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import type { GroundProvider } from '../flight/FlightModel';
 import { DEFAULT_DIFFICULTY, type DifficultySettings } from '../world/difficulty';
 import {
+  type BalloonOptions,
   type BattleSizeConfig,
   BATTLE_SIZES,
   DEFAULT_BATTLE_SIZE,
+  filterByFrontlineEra,
+  findAaIntensity,
+  type FrontlineOptions,
+  frontlineRoleCounts,
+  type InterceptOptions,
   type MissionKind,
+  type RaidOptions,
 } from '../world/modes';
 import { AttackerPilot } from './AttackerPilot';
 import { BomberPilot } from './BomberPilot';
@@ -142,6 +150,10 @@ export interface MissionConfig {
   enemy: BaseSite;
   frontline?: FrontlineLayout;
   battleSize?: BattleSizeConfig;
+  frontlineOptions?: FrontlineOptions;
+  balloonOptions?: BalloonOptions;
+  raidOptions?: RaidOptions;
+  interceptOptions?: InterceptOptions;
 }
 
 type AiRole = 'fighter' | 'attacker' | 'bomber';
@@ -230,6 +242,7 @@ export class Battle {
     private readonly balloonSites: readonly BalloonSite[] = [],
     private readonly mission: MissionConfig | null = null,
     private difficulty: DifficultySettings = DEFAULT_DIFFICULTY,
+    private readonly balloonOptions?: BalloonOptions,
   ) {
     this.groundTargets = new GroundTargetSystem(ground);
     scene.add(this.bullets.mesh, this.bombs.mesh, this.effects.mesh, this.debris.group, this.groundTargets.group);
@@ -312,9 +325,9 @@ export class Battle {
     return aiAlive + playerBomber;
   }
 
-  /** Total Enemy bombers in the inbound raid (4 in Intercept / Defend). */
+  /** Total Enemy bombers in the inbound raid (2/4/6, default 4 in Intercept / Defend). */
   get enemyBombersTotal(): number {
-    return this.mission?.kind === 'intercept-defend' ? 4 : 0;
+    return this.mission?.kind === 'intercept-defend' ? (this.mission.interceptOptions?.bomberCount ?? 4) : 0;
   }
 
   /** Living Enemy bombers remaining in Intercept / Defend. */
@@ -364,15 +377,17 @@ export class Battle {
       this.groundTargets.spawnMissionBase('enemy', this.mission.enemy, RAID_ENEMY_BASE_HP, 3);
       const ww2Match = (this.player.spec.era ?? 'WW1') === 'WW2' || (this.enemySpec.era ?? 'WW1') === 'WW2';
       const playerIsBomber = this.player.spec.planeType === 'Bomber';
+      const raidBomber = findAircraft(this.mission.raidOptions?.bomberId) ?? handleyPageO400;
+      const interceptorCount = this.mission.raidOptions?.interceptorCount ?? 5;
       this.alliedFighterReserves = 2;
       this.enemyFighterReserves = 3;
 
       // Allied strike flight: 3 heavy bombers total (player leads + 2 AI wingmen if flying a bomber, else 3 AI bombers).
       if (!playerIsBomber) {
-        this.spawnMissionUnit('player', 'bomber', handleyPageO400, 0, false, false, 1, 20, 0, 0);
+        this.spawnMissionUnit('player', 'bomber', raidBomber, 0, false, false, 1, 20, 0, 0);
       }
-      this.spawnMissionUnit('player', 'bomber', handleyPageO400, -140, false, false, -1, -100, 0, -140);
-      this.spawnMissionUnit('player', 'bomber', handleyPageO400, 140, false, false, 1, -100, 0, 140);
+      this.spawnMissionUnit('player', 'bomber', raidBomber, -140, false, false, -1, -100, 0, -140);
+      this.spawnMissionUnit('player', 'bomber', raidBomber, 140, false, false, 1, -100, 0, 140);
 
       // 3 close Allied escorts spread across the strike formation.
       if (ww2Match) {
@@ -385,23 +400,43 @@ export class Battle {
         this.spawnMissionUnit('player', 'fighter', sopwithTriplane, 0, false, true, -1, 140, 2);
       }
 
-      // 5 enemy interceptors (+3 finite reserves): 3 dedicated bomber hunters + 2 fighter sweepers.
-      if (ww2Match) {
-        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -360, false, false, -1, 260, 0, 0, true, 0);
-        this.spawnMissionUnit('enemy', 'fighter', bf109E, -160, false, false, -1, 340, 0, 0, false, 0);
-        this.spawnMissionUnit('enemy', 'fighter', a6m2Zero, 0, false, false, 1, 400, 0, 0, true, 1);
-        this.spawnMissionUnit('enemy', 'fighter', bf109E, 160, false, false, 1, 340, 0, 0, false, 0);
-        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, 360, false, false, 1, 260, 0, 0, true, 2);
+      // Enemy interceptors (3 / 5 / 7, default 5) + 3 finite reserves.
+      if (interceptorCount === 5) {
+        if (ww2Match) {
+          this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -360, false, false, -1, 260, 0, 0, true, 0);
+          this.spawnMissionUnit('enemy', 'fighter', bf109E, -160, false, false, -1, 340, 0, 0, false, 0);
+          this.spawnMissionUnit('enemy', 'fighter', a6m2Zero, 0, false, false, 1, 400, 0, 0, true, 1);
+          this.spawnMissionUnit('enemy', 'fighter', bf109E, 160, false, false, 1, 340, 0, 0, false, 0);
+          this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, 360, false, false, 1, 260, 0, 0, true, 2);
+        } else {
+          this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -360, false, false, -1, 260, 0, 0, true, 0);
+          this.spawnMissionUnit('enemy', 'fighter', fokkerDVII, -160, false, false, -1, 340, 0, 0, false, 0);
+          this.spawnMissionUnit('enemy', 'fighter', albatrosDV, 0, false, false, 1, 400, 0, 0, true, 1);
+          this.spawnMissionUnit('enemy', 'fighter', fokkerDr1, 160, false, false, 1, 340, 0, 0, false, 0);
+          this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, 360, false, false, 1, 260, 0, 0, true, 2);
+        }
       } else {
-        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -360, false, false, -1, 260, 0, 0, true, 0);
-        this.spawnMissionUnit('enemy', 'fighter', fokkerDVII, -160, false, false, -1, 340, 0, 0, false, 0);
-        this.spawnMissionUnit('enemy', 'fighter', albatrosDV, 0, false, false, 1, 400, 0, 0, true, 1);
-        this.spawnMissionUnit('enemy', 'fighter', fokkerDr1, 160, false, false, 1, 340, 0, 0, false, 0);
-        this.spawnMissionUnit('enemy', 'fighter', fokkerDVIII, 360, false, false, 1, 260, 0, 0, true, 2);
+        const wingPool: readonly AircraftSpec[] = ww2Match
+          ? [bf109E, a6m2Zero]
+          : [fokkerDVII, albatrosDV, fokkerDr1, fokkerDVIII];
+        const half = (interceptorCount - 1) / 2;
+        let huntIdx = 0;
+        for (let i = 0; i < interceptorCount; i++) {
+          const isLead = i === 0 || (interceptorCount >= 5 && i === interceptorCount - 1);
+          const spec = isLead ? this.enemySpec : wingPool[(i - 1) % wingPool.length];
+          const lat = (i - half) * (interceptorCount >= 7 ? 150 : 185);
+          const fwd = 400 - Math.abs(i - half) * 60;
+          const isHunter = i % 2 === 0;
+          const slot: -1 | 1 = i <= half ? -1 : 1;
+          this.spawnMissionUnit('enemy', 'fighter', spec, lat, false, false, slot, fwd, 0, 0, isHunter, isHunter ? huntIdx++ : 0);
+        }
       }
     } else if (this.mission?.kind === 'intercept-defend') {
       this.groundTargets.spawnMissionBase('player', this.mission.friendly, DEFEND_ALLIED_BASE_HP, 2);
       const ww2Match = (this.player.spec.era ?? 'WW1') === 'WW2' || (this.enemySpec.era ?? 'WW1') === 'WW2';
+      const interceptBomber = findAircraft(this.mission.interceptOptions?.bomberId) ?? gothaGV;
+      const bomberCount = this.mission.interceptOptions?.bomberCount ?? 4;
+      const escortCount = this.mission.interceptOptions?.escortCount ?? 5;
       this.alliedFighterReserves = 2;
       this.enemyFighterReserves = 0;
 
@@ -416,27 +451,70 @@ export class Battle {
         this.spawnMissionUnit('player', 'fighter', sopwithDolphin, 260, false, false, 1, 220, 0, 0, true, 1);
       }
 
-      // Enemy raid: 4 heavy bombers in diamond box + 5 heavy escort fighters (3 close escorts + 2 forward sweep).
-      this.spawnMissionUnit('enemy', 'bomber', gothaGV, 0, false, false, 1, 120, 0, 0);
-      this.spawnMissionUnit('enemy', 'bomber', gothaGV, -150, false, false, -1, 0, 0, -150);
-      this.spawnMissionUnit('enemy', 'bomber', gothaGV, 150, false, false, 1, 0, 0, 150);
-      this.spawnMissionUnit('enemy', 'bomber', gothaGV, 0, false, false, 1, -140, 0, 0);
+      // Enemy raid: 2 / 4 / 6 heavy bombers in tight formation offsets.
+      const bomberOffsets: readonly [number, number][] =
+        bomberCount === 2
+          ? [
+              [-90, 50],
+              [90, -50],
+            ]
+          : bomberCount === 6
+            ? [
+                [0, 140],
+                [-150, 30],
+                [150, 30],
+                [-280, -110],
+                [0, -110],
+                [280, -110],
+              ]
+            : [
+                [0, 120],
+                [-150, 0],
+                [150, 0],
+                [0, -140],
+              ];
+      bomberOffsets.forEach(([lat, fwd], idx) => {
+        const slot: -1 | 1 = lat < 0 ? -1 : 1;
+        this.spawnMissionUnit('enemy', 'bomber', interceptBomber, lat, false, false, slot, fwd, idx, lat);
+      });
 
-      if (ww2Match) {
-        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -240, false, true, -1, 80, 0);
-        this.spawnMissionUnit('enemy', 'fighter', bf109E, 240, false, true, 1, 80, 1);
-        this.spawnMissionUnit('enemy', 'fighter', a6m2Zero, 0, false, true, -1, -40, 2);
-        this.spawnMissionUnit('enemy', 'fighter', bf109E, -300, false, false, -1, 320);
-        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, 300, false, false, 1, 320);
+      // Enemy escorts (3 / 5 / 7, default 5).
+      if (escortCount === 5) {
+        if (ww2Match) {
+          this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -240, false, true, -1, 80, 0);
+          this.spawnMissionUnit('enemy', 'fighter', bf109E, 240, false, true, 1, 80, 1);
+          this.spawnMissionUnit('enemy', 'fighter', a6m2Zero, 0, false, true, -1, -40, 2);
+          this.spawnMissionUnit('enemy', 'fighter', bf109E, -300, false, false, -1, 320);
+          this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, 300, false, false, 1, 320);
+        } else {
+          this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -240, false, true, -1, 80, 0);
+          this.spawnMissionUnit('enemy', 'fighter', fokkerDVII, 240, false, true, 1, 80, 1);
+          this.spawnMissionUnit('enemy', 'fighter', albatrosDV, 0, false, true, -1, -40, 2);
+          this.spawnMissionUnit('enemy', 'fighter', fokkerDr1, -300, false, false, -1, 320);
+          this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, 300, false, false, 1, 320);
+        }
       } else {
-        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -240, false, true, -1, 80, 0);
-        this.spawnMissionUnit('enemy', 'fighter', fokkerDVII, 240, false, true, 1, 80, 1);
-        this.spawnMissionUnit('enemy', 'fighter', albatrosDV, 0, false, true, -1, -40, 2);
-        this.spawnMissionUnit('enemy', 'fighter', fokkerDr1, -300, false, false, -1, 320);
-        this.spawnMissionUnit('enemy', 'fighter', junkersDI, 300, false, false, 1, 320);
+        const wingPool: readonly AircraftSpec[] = ww2Match
+          ? [bf109E, a6m2Zero]
+          : [fokkerDVII, albatrosDV, fokkerDr1, junkersDI];
+        const closeCount = Math.max(2, Math.round(escortCount * 0.6));
+        const half = (escortCount - 1) / 2;
+        for (let i = 0; i < escortCount; i++) {
+          const isLead = i === 0 || (escortCount >= 5 && i === escortCount - 1);
+          const spec = isLead ? this.enemySpec : wingPool[(i - 1) % wingPool.length];
+          const isClose = i < closeCount;
+          const lat = (i - half) * (escortCount >= 7 ? 155 : 210);
+          const fwd = isClose ? (i % 2 === 0 ? 80 : -40) : 320;
+          const slot: -1 | 1 = i % 2 === 0 ? -1 : 1;
+          this.spawnMissionUnit('enemy', 'fighter', spec, lat, false, isClose, slot, fwd, isClose ? i : 0);
+        }
       }
     } else if (this.mission?.kind === 'frontline' && this.mission.frontline) {
       const size = this.battleSize;
+      const opts = this.mission.frontlineOptions;
+      const side = opts?.side ?? 'allies';
+      const era = opts?.era ?? 'all-ww1';
+      const enemyCounts = frontlineRoleCounts(size, opts?.enemyComposition ?? 'balanced');
       this.maxTickets = size.tickets;
       this.alliedTickets = size.tickets;
       this.enemyTickets = size.tickets;
@@ -452,6 +530,37 @@ export class Battle {
       const alliedAttackers = Math.max(0, size.attackers - (playerType === 'Attack' || playerType === 'Recon' ? 1 : 0));
       const alliedBombers = Math.max(0, size.bombers - (playerType === 'Bomber' ? 1 : 0));
 
+      const alliedFightersPool = filterByFrontlineEra(WW1_ALLIED_FIGHTERS, era);
+      const alliedAttackersPool = filterByFrontlineEra(WW1_ALLIED_ATTACKERS, era);
+      const alliedBombersPool = filterByFrontlineEra(WW1_ALLIED_BOMBERS, era);
+      const centralFightersPool = filterByFrontlineEra(WW1_ENEMY_FIGHTERS, era);
+      const centralAttackersPool = filterByFrontlineEra(WW1_ENEMY_ATTACKERS, era);
+      const centralBombersPool = filterByFrontlineEra(WW1_ENEMY_BOMBERS, era);
+
+      const playerFightersPool = side === 'central' ? centralFightersPool : alliedFightersPool;
+      const playerAttackersPool = side === 'central' ? centralAttackersPool : alliedAttackersPool;
+      const playerBombersPool = side === 'central' ? centralBombersPool : alliedBombersPool;
+      const enemyFightersPool = side === 'central' ? alliedFightersPool : centralFightersPool;
+      const enemyAttackersPool = side === 'central' ? alliedAttackersPool : centralAttackersPool;
+      const enemyBombersPool = side === 'central' ? alliedBombersPool : centralBombersPool;
+
+      // Optional custom enemy Flight Lead overrides slot 0 of its matching role (or fighter slot 0 if that role has 0).
+      const leadSpec = opts?.flightLeadId ? findAircraft(opts.flightLeadId) : undefined;
+      let leadRole: AiRole | null = null;
+      if (leadSpec) {
+        const desired: AiRole =
+          leadSpec.planeType === 'Bomber'
+            ? 'bomber'
+            : leadSpec.planeType === 'Attack' || leadSpec.planeType === 'Recon'
+              ? 'attacker'
+              : 'fighter';
+        if (desired === 'bomber' && enemyCounts.bombers > 0) leadRole = 'bomber';
+        else if (desired === 'attacker' && enemyCounts.attackers > 0) leadRole = 'attacker';
+        else if (enemyCounts.fighters > 0) leadRole = 'fighter';
+        else if (enemyCounts.attackers > 0) leadRole = 'attacker';
+        else if (enemyCounts.bombers > 0) leadRole = 'bomber';
+      }
+
       const spawnSide = (
         team: Team,
         fighterCount: number,
@@ -461,10 +570,15 @@ export class Battle {
         attackerPool: readonly AircraftSpec[],
         bomberPool: readonly AircraftSpec[],
         bomberAgl: number,
+        overrideRole: AiRole | null,
+        overrideSpec: AircraftSpec | undefined,
       ) => {
         // Heavy bombers on opposing right-hand flanking corridors with altitude separation.
         for (let i = 0; i < bomberCount; i++) {
-          const spec = bomberPool[i % bomberPool.length];
+          const spec =
+            i === 0 && overrideRole === 'bomber' && overrideSpec
+              ? overrideSpec
+              : bomberPool[i % bomberPool.length];
           const spread = (i - (bomberCount - 1) / 2) * 145;
           const fwdOff = -Math.abs(i - (bomberCount - 1) / 2) * 90;
           this.spawnMissionUnit(
@@ -486,7 +600,10 @@ export class Battle {
         }
         // Two-seater ground attackers flying lower over the central sector.
         for (let i = 0; i < attackerCount; i++) {
-          const spec = attackerPool[i % attackerPool.length];
+          const spec =
+            i === 0 && overrideRole === 'attacker' && overrideSpec
+              ? overrideSpec
+              : attackerPool[i % attackerPool.length];
           const spread = (i - (attackerCount - 1) / 2) * 230;
           this.spawnMissionUnit(
             team,
@@ -509,7 +626,10 @@ export class Battle {
         const escortCount = Math.max(1, Math.round(fighterCount * 0.25));
         const hunterCount = Math.max(1, Math.round(fighterCount * 0.35));
         for (let i = 0; i < fighterCount; i++) {
-          const spec = fighterPool[i % fighterPool.length];
+          const spec =
+            i === 0 && overrideRole === 'fighter' && overrideSpec
+              ? overrideSpec
+              : fighterPool[i % fighterPool.length];
           const spread = (i - (fighterCount - 1) / 2) * 170;
           const isEscort = i < escortCount;
           const isHunter = !isEscort && i < escortCount + hunterCount;
@@ -539,24 +659,31 @@ export class Battle {
         alliedFighters,
         alliedAttackers,
         alliedBombers,
-        WW1_ALLIED_FIGHTERS,
-        WW1_ALLIED_ATTACKERS,
-        WW1_ALLIED_BOMBERS,
+        playerFightersPool,
+        playerAttackersPool,
+        playerBombersPool,
         FRONTLINE_ALLIED_BOMBER_AGL,
+        null,
+        undefined,
       );
       spawnSide(
         'enemy',
-        size.fighters,
-        size.attackers,
-        size.bombers,
-        WW1_ENEMY_FIGHTERS,
-        WW1_ENEMY_ATTACKERS,
-        WW1_ENEMY_BOMBERS,
+        enemyCounts.fighters,
+        enemyCounts.attackers,
+        enemyCounts.bombers,
+        enemyFightersPool,
+        enemyAttackersPool,
+        enemyBombersPool,
         FRONTLINE_ENEMY_BOMBER_AGL,
+        leadRole,
+        leadSpec,
       );
     } else if (this.balloonSites.length > 0) {
-      this.groundTargets.spawnBalloonSites(this.balloonSites);
-      for (let i = 0; i < this.enemyCount; i++) this.spawnEnemy(i === 0 ? 0.15 : (Math.random() - 0.5) * 2);
+      const balloonOpts = this.balloonOptions ?? this.mission?.balloonOptions;
+      const aa = findAaIntensity(balloonOpts?.aaIntensity);
+      this.groundTargets.spawnBalloonSites(this.balloonSites, aa.aaPerSite, aa.fireScale);
+      const escortCount = balloonOpts?.escortCount ?? this.enemyCount;
+      for (let i = 0; i < escortCount; i++) this.spawnEnemy(i === 0 ? 0.15 : (Math.random() - 0.5) * 2);
     } else {
       this.groundTargets.clear();
       for (let i = 0; i < this.enemyCount; i++) this.spawnEnemy(i === 0 ? 0.15 : (Math.random() - 0.5) * 2);
