@@ -1,7 +1,8 @@
-import { BufferAttribute, Color, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three';
+import { BufferAttribute, Color, Mesh, PlaneGeometry, Vector3 } from 'three';
 import { smoothstep } from '../flight/math';
 import { fbm, valueNoise } from './noise';
 import { frontLineOffset, sommeNaturalHeight } from './Somme';
+import { createTerrainMaterial } from './terrainShader';
 import { westernFrontNaturalHeight, wfFrontLineOffset } from './WesternFront';
 
 /** An area levelled flat, e.g. for an airfield. Heading is clockwise from north (-Z). */
@@ -81,10 +82,7 @@ export class Terrain {
     geometry.computeVertexNormals();
     this.colorize(geometry.attributes.position as BufferAttribute, geometry);
 
-    this.mesh = new Mesh(
-      geometry,
-      new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }),
-    );
+    this.mesh = new Mesh(geometry, createTerrainMaterial(shape, size, flats));
     this.mesh.receiveShadow = true;
   }
 

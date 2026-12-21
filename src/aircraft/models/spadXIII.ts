@@ -24,8 +24,8 @@ const WHITE = 0xf1efe8;
 
 /** Rudder hinge line (the end of the fuselage). */
 const HINGE_Z = 3.7;
-/** Pilot eye position: just behind the upper wing's trailing edge, head level with the wing. */
-const EYE = new Vector3(0, 0.95, 0.92);
+/** Pilot eye position: seated cleanly in the open cockpit behind the upper wing cutout. */
+const EYE = new Vector3(0, 0.74, 0.92);
 
 const UPPER_Y = 0.87;
 const WING_T = 0.07;
@@ -249,7 +249,7 @@ export function createSpadXIII(): Group {
   const hit = (zone: string, w: number, h: number, d: number, x: number, y: number, z: number) =>
     add(root, named(new Mesh(new BoxGeometry(w, h, d), hitMat), `hit_${zone}`), x, y, z);
   hit('engine', 0.95, 0.95, 1.0, 0, 0.03, -1.45);
-  hit('pilot', 0.5, 0.8, 0.6, 0, 0.45, EYE.z + 0.1);
+  hit('pilot', 0.5, 0.76, 0.6, 0, 0.45, EYE.z + 0.12);
   hit('fuel', 0.7, 0.55, 0.6, 0, 0.05, 0.25);
   add(root, stackedWingHit('hit_wing_L', 2, 3.8, 1.5, 1.7, hitMat), -2.3, 0.25, 0.15);
   add(root, stackedWingHit('hit_wing_R', 2, 3.8, 1.5, 1.7, hitMat), 2.3, 0.25, 0.15);
