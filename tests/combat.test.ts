@@ -93,7 +93,8 @@ describe('guns', () => {
       shooter.fm.step(DT, shooter.aircraft.controls);
       target.fm.step(DT, target.aircraft.controls);
       shooter.guns!.update(DT, shooter.fm.forward(new Vector3()).angleTo(aim) < 0.02, shooter, bullets, r);
-      for (const h of bullets.step(DT, [shooter, target], FLAT)) h.target.damage.hit(h.zone, h.bullet.damage, h.target.fm, r);
+      target.damage.update(DT, target.fm);
+      for (const h of bullets.step(DT, [shooter, target], FLAT)) h.target.damage.hit(h.zone, h.damage, h.target.fm, r);
     }
     expect(target.damage.destroyed).toBe(true);
     expect(t).toBeLessThan(10);
@@ -151,7 +152,8 @@ describe('enemy pilot', () => {
       enemy.fm.step(DT, enemy.aircraft.controls);
       if (enemy.firing && firedAt < 0) firedAt = t;
       enemy.guns!.update(DT, enemy.firing, enemy, bullets, r);
-      for (const h of bullets.step(DT, [player, enemy], FLAT)) h.target.damage.hit(h.zone, h.bullet.damage, h.target.fm, r);
+      player.damage.update(DT, player.fm);
+      for (const h of bullets.step(DT, [player, enemy], FLAT)) h.target.damage.hit(h.zone, h.damage, h.target.fm, r);
       minAgl = Math.min(minAgl, enemy.fm.position.y - 5);
       if (player.damage.destroyed || enemy.fm.crashReason) break;
     }

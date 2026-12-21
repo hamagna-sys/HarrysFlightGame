@@ -20,7 +20,8 @@ export const a6m2Zero: AircraftSpec = {
   planeType: 'Fighter',
   engineType: 'Radial',
 
-  toughness: 0.85, // no armour or self-sealing tanks: light, but it burns
+  toughness: 0.85, // light airframe with no armour or self-sealing tanks
+  protection: { crew: 0.95, fuel: 0.85, fireRisk: 1.5 }, // unprotected tanks ignite easily
   historical: {
     topSpeed: [{ altitude: 0, kmh: 435 }, { altitude: 4_550, kmh: 533 }],
     climb: { altitude: 6_000, seconds: 447 },

@@ -24,6 +24,9 @@ export const gothaGV: AircraftSpec = {
   niche: 'Heavy Bomber',
   planeType: 'Bomber',
 
+  toughness: 2.0, // twin-engine heavy airframe with multi-bay braced wings
+  protection: { engine: 1.25, fuel: 1.2 },
+
   mass: 3975,
   wingArea: 89.5,
 

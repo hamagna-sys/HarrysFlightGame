@@ -7,6 +7,8 @@ import type { Combatant } from './Combatant';
 
 /** Maximum range (m) at which AI defensive gunners engage hostile fighters. */
 const AI_GUNNER_RANGE = 450;
+/** Heavy bomber AI gunners only engage opposing heavy bombers at close self-defense range (m). */
+const AI_GUNNER_BOMBER_RANGE = 180;
 /** Extra dispersion (rad) for AI gunners at full range; half that up close. */
 const AI_GUNNER_SPREAD = 0.03;
 /** How fast (rad/s) an AI gunner can swing a hand-held gun on its ring onto a target. */
@@ -195,19 +197,27 @@ export class GunnerBattery {
         continue;
       }
 
-      // AI gunner: find closest living hostile inside this turret's fire arc & range.
+      // AI gunner: find highest-priority living hostile inside this turret's fire arc & range.
+      // Prioritize intercepting fighters over heavy bombers; heavy bombers ignore distant opposing bombers.
       _worldPos.copy(s.localPos).applyQuaternion(fm.orientation).add(fm.position);
+      const ownerIsBomber = owner.spec.planeType === 'Bomber';
       let bestTarget: Combatant | null = null;
       let bestDist = AI_GUNNER_RANGE;
+      let bestScore = Infinity;
       for (const h of hostiles) {
         if (!h.alive || h.team === owner.team) continue;
+        const targetIsBomber = h.spec.planeType === 'Bomber';
+        const maxRange = ownerIsBomber && targetIsBomber ? AI_GUNNER_BOMBER_RANGE : AI_GUNNER_RANGE;
         const d = _worldPos.distanceTo(h.fm.position);
-        if (d > bestDist) continue;
+        if (d > maxRange) continue;
+        const score = targetIsBomber ? d * 2.5 : d;
+        if (score >= bestScore) continue;
         leadDirection(_worldPos, fm.velocity, h.fm.position, h.fm.velocity, this.spec.muzzleVelocity, _aimDir);
         _localDir.copy(_aimDir).applyQuaternion(_qInv);
         if (!isDirectionInGunnerArc(s, _localDir)) continue;
         bestTarget = h;
         bestDist = d;
+        bestScore = score;
       }
 
       s.pause = Math.max(0, s.pause - dt);

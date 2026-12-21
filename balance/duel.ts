@@ -93,7 +93,7 @@ export function duel(specA: AircraftSpec, specB: AircraftSpec, setup: number, se
       c.guns?.update(DT, c.firing && c.alive, c, bullets, random);
     }
     for (const h of bullets.step(DT, both, FLAT)) {
-      h.target.damage.hit(h.zone, h.bullet.damage, h.target.fm, random, h.target.guns, h.engineIndex ?? 0);
+      h.target.damage.hit(h.zone, h.damage, h.target.fm, random, h.target.guns, h.engineIndex ?? 0);
     }
     const lossA = lossOf(a);
     const lossB = lossOf(b);

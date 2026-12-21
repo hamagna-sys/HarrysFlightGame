@@ -20,6 +20,18 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Toughness & damage overhaul: gave heavy bombers realistic structural toughness (Gotha G.V 2.0,
+  Handley Page O/400 2.4) while separating structural toughness from per-system `protection` (pilot
+  armour, engine durability, self-sealing tanks, and `fireRisk` across WW2 fighters and bombers);
+  fuel fires now burn down progressively over several seconds instead of killing instantly and can be
+  blown out by cutting throttle and diving; and bullets entering a hollow `fuselage` box now pierce
+  up to 2.2 m into nested `fuel`, `pilot`, `gunner`, and `engine` boxes (while solid engines still
+  block head-on penetration).
+- Base Assault bomber corridor fix: separated Allied and Enemy heavy bomber routes onto opposing
+  right-hand flanking corridors (`ingress` → `attack` → `egress` → flank `returning`) with 100 m
+  altitude separation so formations no longer pass head-on and shoot each other down mid-map,
+  distributed close escorts across the bomber formation, and updated AI bomber gunners to prioritize
+  fighters and hold fire on distant opposing heavy bombers.
 - WW1 fixed-pitch propeller thrust curve: WW1 aircraft now use a smooth fixed-pitch thrust roll-off
   (`(grip^-4 + tp^-4)^(-1/4)`) instead of the constant-speed `min(grip, P·η/v)` clamp, while WW2+
   aircraft keep constant-speed props. All 18 WW1 specs were refitted with realistic static thrust
@@ -121,6 +133,10 @@
   taildragger ground handling (tail-up run, torque swing, skid braking), landing flare, crash rules.
 
 ## Later / TODO
+- **Rethink Base Assault (and mission types):** revisit Base Assault's overall structure, pacing,
+  and objectives (e.g. symmetric tug-of-war vs. asymmetric raid/intercept roles, era-matched bombers,
+  win/respawn stakes, and how it fits alongside new mission types like Bomber Intercept, Escort Raid,
+  Ground Attack / Convoy Strike, Photo Recon, and Airfield Scramble).
 - **Aircraft variants, engines & equipment:** selectable historical sub-variants, engine fits, and field
   equipment per aircraft on the hangar/start screen — e.g. SPAD XIII (220 hp Hispano-Suiza 8Ba vs 235 hp
   8Be / late high-compression), Fokker D.VII (160–180 hp Mercedes D.IIIa vs 185 hp BMW IIIa D.VII F),

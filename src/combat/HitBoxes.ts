@@ -66,16 +66,20 @@ export function boundingRadius(boxes: HitBox[]): number {
   return r;
 }
 
+export interface SegmentHit {
+  zone: HitZone;
+  engineIndex?: number;
+  gunnerIndex?: number;
+  /** Entry fraction along segment [a, b], 0..1. */
+  t: number;
+}
+
 /**
- * First box a segment passes through, in the aircraft frame.
- * Returns the zone, optional engineIndex / gunnerIndex, and how far along the segment (0..1) it entered, or null.
+ * Every box a segment passes through in the aircraft frame, sorted by entry order (earliest first)
+ * and deduplicated per zone / engine / gunner so multi-box biplane wings are only counted once.
  */
-export function segmentHit(
-  boxes: HitBox[],
-  a: Vector3,
-  b: Vector3,
-): { zone: HitZone; engineIndex?: number; gunnerIndex?: number; t: number } | null {
-  let best: { zone: HitZone; engineIndex?: number; gunnerIndex?: number; t: number } | null = null;
+export function segmentHits(boxes: HitBox[], a: Vector3, b: Vector3): SegmentHit[] {
+  const hits: SegmentHit[] = [];
   const d = [b.x - a.x, b.y - a.y, b.z - a.z];
   const o = [a.x, a.y, a.z];
   for (const { zone, engineIndex, gunnerIndex, box } of boxes) {
@@ -96,7 +100,24 @@ export function segmentHit(
       t1 = Math.min(t1, tb);
       if (t0 > t1) hit = false;
     }
-    if (hit && (!best || t0 < best.t)) best = { zone, engineIndex, gunnerIndex, t: t0 };
+    if (!hit) continue;
+    const existing = hits.find(
+      (h) => h.zone === zone && h.engineIndex === engineIndex && h.gunnerIndex === gunnerIndex,
+    );
+    if (existing) {
+      if (t0 < existing.t) existing.t = t0;
+    } else {
+      hits.push({ zone, engineIndex, gunnerIndex, t: t0 });
+    }
   }
-  return best;
+  hits.sort((u, v) => u.t - v.t);
+  return hits;
+}
+
+/**
+ * First box a segment passes through, in the aircraft frame.
+ * Returns the zone, optional engineIndex / gunnerIndex, and how far along the segment (0..1) it entered, or null.
+ */
+export function segmentHit(boxes: HitBox[], a: Vector3, b: Vector3): SegmentHit | null {
+  return segmentHits(boxes, a, b)[0] ?? null;
 }

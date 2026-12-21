@@ -19,6 +19,7 @@ export const bf109E: AircraftSpec = {
   planeType: 'Fighter',
   engineType: 'Inline',
 
+  protection: { crew: 1.25, fuel: 1.2, fireRisk: 0.55 }, // seat-back armour & protected tank behind pilot
   historical: {
     topSpeed: [{ altitude: 0, kmh: 467 }, { altitude: 4_800, kmh: 560 }],
     climb: { altitude: 6_000, seconds: 400 },

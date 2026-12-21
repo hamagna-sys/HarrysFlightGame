@@ -2,7 +2,7 @@ import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasic
 import type { HitZone } from '../aircraft/model/contract';
 import { GRAVITY, type GroundProvider } from '../flight/FlightModel';
 import type { Combatant } from './Combatant';
-import { segmentHit } from './HitBoxes';
+import { segmentHits } from './HitBoxes';
 
 /** How long a round flies before it's dropped (about 1.2 km). */
 const LIFETIME = 2.2;
@@ -11,6 +11,12 @@ const DRAG = 0.25;
 /** Drawn length of a tracer streak, seconds of flight. */
 const STREAK = 0.022;
 const MAX_BULLETS = 2400;
+/** Max distance (m) a round can travel inside a hollow fuselage to hit a nested vital component. */
+const MAX_FUSELAGE_PENETRATION = 2.2;
+/** Damage split when a round pierces the fuselage skin into a nested fuel/pilot/gunner/engine box. */
+const FUSELAGE_PIERCE_SKIN_SCALE = 0.35;
+const FUSELAGE_PIERCE_INNER_SCALE = 0.75;
+const INTERNAL_ZONES: ReadonlySet<HitZone> = new Set(['fuel', 'pilot', 'gunner', 'engine']);
 
 export interface Bullet {
   position: Vector3;
@@ -28,6 +34,8 @@ export interface BulletHit {
   gunnerIndex?: number;
   point: Vector3;
   bullet: Bullet;
+  /** Effective damage dealt to this zone (may be attenuated when penetrating fuselage skin). */
+  damage: number;
 }
 
 const _a = new Vector3();
@@ -96,9 +104,7 @@ export class BulletSystem {
       b.age += dt;
 
       let gone = b.age > LIFETIME;
-      const hit = gone ? null : this.testTargets(b, targets, dt);
-      if (hit) {
-        hits.push(hit);
+      if (!gone && this.testTargets(b, targets, dt, hits)) {
         gone = true;
       } else if (!gone && ground) {
         const h = ground.heightAt(b.position.x, b.position.z);
@@ -116,7 +122,7 @@ export class BulletSystem {
     return hits;
   }
 
-  private testTargets(b: Bullet, targets: readonly Combatant[], dt: number): BulletHit | null {
+  private testTargets(b: Bullet, targets: readonly Combatant[], dt: number, out: BulletHit[]): boolean {
     const segLen = b.velocity.length() * dt;
     for (const t of targets) {
       if (t === b.owner || t.team === b.owner.team || t.fm.crashReason) continue;
@@ -128,13 +134,55 @@ export class BulletSystem {
       _qInv.copy(fm.orientation).invert();
       _a.copy(b.previous).sub(_targetPrev).applyQuaternion(_qInv);
       _b.copy(b.position).sub(fm.position).applyQuaternion(_qInv);
-      const hit = segmentHit(t.hitBoxes, _a, _b);
-      if (hit) {
-        const point = new Vector3().lerpVectors(b.previous, b.position, hit.t);
-        return { target: t, zone: hit.zone, engineIndex: hit.engineIndex, gunnerIndex: hit.gunnerIndex, point, bullet: b };
+      const rayHits = segmentHits(t.hitBoxes, _a, _b);
+      if (rayHits.length === 0) continue;
+
+      const first = rayHits[0];
+      const localSegLen = _a.distanceTo(_b);
+      // Hollow fuselage skin does not stop rifle rounds from reaching internal fuel, crew, or engine boxes.
+      const inner =
+        first.zone === 'fuselage'
+          ? rayHits.find(
+              (h, idx) =>
+                idx > 0 &&
+                INTERNAL_ZONES.has(h.zone) &&
+                (h.t - first.t) * localSegLen <= MAX_FUSELAGE_PENETRATION,
+            )
+          : undefined;
+
+      if (inner) {
+        out.push({
+          target: t,
+          zone: first.zone,
+          engineIndex: first.engineIndex,
+          gunnerIndex: first.gunnerIndex,
+          point: new Vector3().lerpVectors(b.previous, b.position, first.t),
+          bullet: b,
+          damage: b.damage * FUSELAGE_PIERCE_SKIN_SCALE,
+        });
+        out.push({
+          target: t,
+          zone: inner.zone,
+          engineIndex: inner.engineIndex,
+          gunnerIndex: inner.gunnerIndex,
+          point: new Vector3().lerpVectors(b.previous, b.position, inner.t),
+          bullet: b,
+          damage: b.damage * FUSELAGE_PIERCE_INNER_SCALE,
+        });
+      } else {
+        out.push({
+          target: t,
+          zone: first.zone,
+          engineIndex: first.engineIndex,
+          gunnerIndex: first.gunnerIndex,
+          point: new Vector3().lerpVectors(b.previous, b.position, first.t),
+          bullet: b,
+          damage: b.damage,
+        });
       }
+      return true;
     }
-    return null;
+    return false;
   }
 
   /** Update the tracer instances (call once per frame). */

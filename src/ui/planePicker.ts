@@ -395,8 +395,9 @@ function computeMetrics(spec: AircraftSpec): PlaneMetrics {
   return { hp, engineKind, mass: spec.mass, stallKmh, topKmh, topAltitude, climbMs, turnSeconds, rollDeg, diveKmh };
 }
 
-/** How well the airframe takes hits (spec.toughness: damage taken is divided by it). */
+/** How well the airframe takes hits (spec.toughness: structural damage taken is divided by it). */
 function toughnessWord(t: number): string {
+  if (t >= 1.8) return 'Heavy';
   if (t >= 1.3) return 'Rugged';
   if (t >= 1.1) return 'Sturdy';
   if (t > 0.95) return 'Standard';
@@ -408,6 +409,9 @@ function loadoutSummary(spec: AircraftSpec): string {
   if (spec.guns) parts.push(`${spec.guns.rpm} rpm`);
   if (spec.gunnerGuns) parts.push(spec.guns ? 'Rear Gunner' : 'Observer Gunner');
   if (spec.propeller?.pusher) parts.push('Pusher');
+  if (spec.protection && ((spec.protection.crew ?? 1) >= 1.2 || (spec.protection.fireRisk ?? 1) <= 0.6)) {
+    parts.push('Armoured');
+  }
   if (spec.wep) parts.push('WEP');
   if (spec.airbrake) parts.push('Brakes');
   if (spec.bombs) parts.push(`${spec.bombs.count} bombs`);
@@ -549,11 +553,13 @@ function renderStats(
   }
 
   const tough = spec.toughness ?? 1;
+  const compareTough = compare?.toughness ?? 1;
+  const toughMax = Math.max(tough, cm ? compareTough : 1) > 1.6 ? 2.5 : 1.6;
   rows.push({
     label: 'Toughness',
-    pct: clampPct(tough, 0.7, 1.6),
+    pct: clampPct(tough, 0.7, toughMax),
     value: toughnessWord(tough),
-    comparePct: cm && compare ? clampPct(compare.toughness ?? 1, 0.7, 1.6) : undefined,
+    comparePct: cm && compare ? clampPct(compareTough, 0.7, toughMax) : undefined,
   });
 
   const compareLabel = role === 'enemy' ? 'Your' : 'Enemy';

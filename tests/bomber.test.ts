@@ -221,7 +221,7 @@ describe('Defensive Gunners (AI + Player Seat)', () => {
         camel.fm.position.copy(bomber.fm.position).add(new Vector3(0, (40 * range) / 800, range));
         camel.fm.velocity.copy(bomber.fm.velocity).add(new Vector3(0, 0, -25));
         bomber.gunners!.update(DT, bomber, [camel], bullets, rng);
-        for (const h of bullets.step(DT, [camel], flatGround)) camel.damage.hit(h.zone, h.bullet.damage, camel.fm, rng);
+        for (const h of bullets.step(DT, [camel], flatGround)) camel.damage.hit(h.zone, h.damage, camel.fm, rng);
         camel.damage.update(DT, camel.fm);
       }
       if (camel.alive && Math.min(...ZONES.map((z) => camel.damage.zone(z))) > 0) survived++;

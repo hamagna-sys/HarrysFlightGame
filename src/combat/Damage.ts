@@ -1,4 +1,5 @@
 import { HIT_ZONES, type HitZone } from '../aircraft/model/contract';
+import type { DamageProtection } from '../aircraft/types';
 import type { FlightModel } from '../flight/FlightModel';
 import type { GunBattery } from './Guns';
 
@@ -43,7 +44,9 @@ export interface GunnerDamageState {
  *             earlier stall, more drag. At zero the wing folds.
  *   tail      weaker elevator and rudder; the elevator can jam. At zero: out of control.
  *   fuselage  more drag (slower). At zero it breaks up.
- *   fuel      leaks, and the more it's holed the likelier it catches fire.
+ *   fuel      leaks, and the more it's holed the likelier it catches fire. A fuel fire burns
+ *             through the airframe over several seconds unless the pilot cuts throttle and dives
+ *             fast enough to blow it out.
  *   pilot     wounded: slow, shaky aim. At zero: killed.
  *   gunner    wounded: slow, wild defensive fire. At zero: gunner knocked out (plane flies on).
  */
@@ -54,19 +57,35 @@ export class DamageModel {
   readonly engines: EngineState[] = [];
   /** Per-gunner state (empty for single-seaters, 1+ for two-seaters and bombers). */
   readonly gunners: GunnerDamageState[] = [];
+  /** Resolved per-system protection multipliers (crew, engine, fuel, fireRisk). */
+  readonly protection: Required<DamageProtection>;
   destroyed = false;
   cause: DestroyCause | null = null;
   onFire = false;
+  /** Progress (0..1) toward blowing out a fuel fire by diving with throttle cut. */
+  fireExtinguish = 0;
   elevatorJammed = false;
   /** Seconds since the aircraft was destroyed. */
   destroyedTime = 0;
 
   /**
    * @param engineSides lateral side of each engine (-1 left, 0 centre, 1 right).
-   * @param toughness incoming damage is divided by this (spec.toughness, default 1).
+   * @param toughness structural airframe toughness (wings, tail, fuselage; default 1).
    * @param gunnerCount number of defensive gunner stations (0 for single-seaters).
+   * @param protection optional per-system protection (crew armour, engine, fuel, fireRisk).
    */
-  constructor(engineSides: readonly number[] = [0], readonly toughness = 1, gunnerCount = 0) {
+  constructor(
+    engineSides: readonly number[] = [0],
+    readonly toughness = 1,
+    gunnerCount = 0,
+    protection: DamageProtection = {},
+  ) {
+    this.protection = {
+      crew: protection.crew ?? 1,
+      engine: protection.engine ?? Math.max(0.85, Math.min(1.4, 1 + (toughness - 1) * 0.5)),
+      fuel: protection.fuel ?? 1,
+      fireRisk: protection.fireRisk ?? 1,
+    };
     const sides = engineSides.length > 0 ? engineSides : [0];
     for (const side of sides) this.engines.push({ health: 1, onFire: false, side });
     for (let i = 0; i < gunnerCount; i++) this.gunners.push({ health: 1 });
@@ -83,8 +102,24 @@ export class DamageModel {
     this.destroyed = false;
     this.cause = null;
     this.onFire = false;
+    this.fireExtinguish = 0;
     this.elevatorJammed = false;
     this.destroyedTime = 0;
+  }
+
+  /** Effective damage divisor for a specific hit zone. */
+  zoneToughness(zone: HitZone): number {
+    switch (zone) {
+      case 'pilot':
+      case 'gunner':
+        return this.protection.crew;
+      case 'engine':
+        return this.protection.engine;
+      case 'fuel':
+        return this.protection.fuel;
+      default:
+        return this.toughness;
+    }
   }
 
   zone(z: HitZone): number {
@@ -151,7 +186,7 @@ export class DamageModel {
     guns?: GunBattery | null,
     partIndex = 0,
   ): void {
-    damage /= this.toughness;
+    damage /= this.zoneToughness(zone);
     if (zone === 'engine') {
       const idx = Math.max(0, Math.min(this.engines.length - 1, partIndex));
       const eng = this.engines[idx];
@@ -197,7 +232,10 @@ export class DamageModel {
     if (after < 1e-6) after = 0; // 7 x 1/7 must reach exactly zero
     this.health.set(zone, after);
 
-    if (zone === 'fuel' && after < HURT && rng() < 0.3 * (1 - after)) this.ignite();
+    if (zone === 'fuel' && after < HURT && !this.onFire) {
+      const fireChance = Math.min(0.85, 0.25 * (1 - after) * this.protection.fireRisk);
+      if (rng() < fireChance) this.ignite();
+    }
     if (zone === 'tail' && after < 0.4 && rng() < 0.15) this.elevatorJammed = true;
     this.applyTo(fm);
 
@@ -274,12 +312,56 @@ export class DamageModel {
   update(dt: number, fm?: FlightModel): void {
     if (this.destroyed) this.destroyedTime += dt;
     let burned = false;
+
     for (const eng of this.engines) {
       if (eng.onFire && eng.health > 0) {
         eng.health = Math.max(0, eng.health - dt * 0.06);
         burned = true;
       }
     }
+
+    if (this.onFire && !this.destroyed) {
+      // Cutting throttle and diving fast can blow out a fuel fire before it destroys the airframe.
+      if (fm) {
+        const engineOff = fm.throttle <= 0.15 || fm.powerFactor <= 0;
+        const diveRef = fm.spec.cruiseSpeed * 1.15;
+        if (engineOff && fm.ias >= diveRef) {
+          const speedBonus = Math.min(2.0, fm.ias / diveRef);
+          const extinguishTime = Math.max(1.8, 3.5 * Math.sqrt(this.protection.fireRisk));
+          this.fireExtinguish += (dt * speedBonus) / extinguishTime;
+          if (this.fireExtinguish >= 1) {
+            this.onFire = false;
+            this.fireExtinguish = 0;
+          }
+        } else {
+          this.fireExtinguish = Math.max(0, this.fireExtinguish - dt * 0.25);
+        }
+      }
+
+      if (this.onFire) {
+        const intensity = this.zone('fuel') <= 0 ? 1.35 : 1.0;
+        const structScale = intensity / Math.sqrt(this.toughness);
+        const body = Math.max(0, this.zone('fuselage') - 0.125 * structScale * dt);
+        const fuel = Math.max(0, this.zone('fuel') - 0.08 * dt);
+        const wl = Math.max(0, this.zone('wing_L') - 0.035 * structScale * dt);
+        const wr = Math.max(0, this.zone('wing_R') - 0.035 * structScale * dt);
+        this.health.set('fuselage', body);
+        this.health.set('fuel', fuel);
+        this.health.set('wing_L', wl);
+        this.health.set('wing_R', wr);
+        if (this.engines.length === 1 && this.engines[0].health > 0) {
+          this.engines[0].health = Math.max(0, this.engines[0].health - 0.07 * dt);
+        }
+        burned = true;
+
+        if (body <= 0 || wl <= 0 || wr <= 0) {
+          if (wl <= 0) fm?.failStructure(-1);
+          else if (wr <= 0) fm?.failStructure(1);
+          this.destroy('fire');
+        }
+      }
+    }
+
     if (burned) {
       this.syncAggregateEngine();
       if (fm) this.applyTo(fm);
@@ -294,7 +376,10 @@ export class DamageModel {
   /** Short status lines for the HUD, most serious first. */
   statusLines(guns?: GunBattery | null): string[] {
     const out: string[] = [];
-    if (this.onFire) out.push('ON FIRE');
+    if (this.onFire) {
+      out.push('ON FIRE');
+      if (!this.destroyed) out.push('CUT THROTTLE & DIVE');
+    }
     if (this.engines.length > 1) {
       this.engines.forEach((eng, i) => {
         const tag = eng.side < 0 ? `ENG ${i + 1} (L)` : eng.side > 0 ? `ENG ${i + 1} (R)` : `ENG ${i + 1}`;
@@ -324,7 +409,7 @@ export class DamageModel {
 
   private ignite(): void {
     this.onFire = true;
-    this.destroy('fire');
+    this.fireExtinguish = 0;
   }
 
   private destroy(cause: DestroyCause): void {

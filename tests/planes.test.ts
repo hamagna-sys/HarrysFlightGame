@@ -480,8 +480,13 @@ describe('toughness ratings', () => {
   it('stay in a sensible range for every plane', () => {
     for (const spec of AIRCRAFT) {
       const t = spec.toughness ?? 1;
-      expect(t, spec.id).toBeGreaterThanOrEqual(0.8);
-      expect(t, spec.id).toBeLessThanOrEqual(1.6);
+      if (spec.planeType === 'Bomber') {
+        expect(t, spec.id).toBeGreaterThanOrEqual(1.8);
+        expect(t, spec.id).toBeLessThanOrEqual(3.0);
+      } else {
+        expect(t, spec.id).toBeGreaterThanOrEqual(0.8);
+        expect(t, spec.id).toBeLessThanOrEqual(1.6);
+      }
     }
   });
 

@@ -19,7 +19,8 @@ export const p40Warhawk: AircraftSpec = {
   planeType: 'Fighter',
   engineType: 'Inline',
 
-  toughness: 1.3, // armour plate and self-sealing tanks: famously hard to shoot down
+  toughness: 1.3, // rugged multi-spar airframe: famously hard to shoot down
+  protection: { crew: 1.5, engine: 1.2, fuel: 1.4, fireRisk: 0.35 }, // pilot armour plate + self-sealing tanks
   historical: {
     topSpeed: [{ altitude: 4_572, kmh: 580 }],
     climb: { altitude: 4_572, seconds: 456 },

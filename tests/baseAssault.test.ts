@@ -271,4 +271,99 @@ describe('Base Assault game mode', () => {
     }
     battle.update(1 / 60, 1, true);
   });
+
+  it('flies Allied and Enemy bomber streams along separated corridors so bombers do not shoot each other down', () => {
+    const scene = new Scene();
+    const player = new Combatant(se5a, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(0, 500, 2600), 0, se5a.cruiseSpeed, 0.8);
+
+    const battle = new Battle(
+      scene,
+      flatGround,
+      player,
+      spadXIII,
+      2,
+      {},
+      [],
+      {
+        friendly: { x: 0, z: 3000, name: 'Allied Base' },
+        enemy: { x: 0, z: -3000, name: 'Enemy Base' },
+      },
+    );
+    battle.reset();
+
+    // Remove fighters so this test isolates bomber flight corridors, gunner behaviour, and bombing runs.
+    for (const list of [battle.allies, battle.enemies]) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].role === 'fighter') list.splice(i, 1);
+      }
+    }
+    // Keep player parked out of combat so only the two bomber formations interact.
+    player.fm.reset(new Vector3(4000, 1000, 4000), 0, se5a.cruiseSpeed, 0.8);
+    battle.respawnPlayer();
+
+    const allyBase = battle.groundTargets.baseFor('player')!;
+    const enemyBase = battle.groundTargets.baseFor('enemy')!;
+    const initialAllyHp = allyBase.hp;
+    const initialEnemyHp = enemyBase.hp;
+
+    let minBomberSeparation = Infinity;
+    let bomberVsBomberHits = 0;
+    const dt = 1 / 30;
+
+    // Simulate 160 s (~6 km cruise at 34–38 m/s = full ingress, bombing run, and egress).
+    for (let step = 0; step < 160 * 30; step++) {
+      battle.think(dt);
+      battle.fly(dt);
+      // Track any bullet fired by a bomber that gets close to an opposing bomber.
+      const prevBullets = battle.bullets.bullets.length;
+      battle.fight(dt, false);
+      if (battle.bullets.bullets.length > prevBullets) {
+        for (const b of battle.bullets.bullets) {
+          if (b.owner.spec.planeType === 'Bomber') bomberVsBomberHits++;
+        }
+      }
+      battle.update(dt, 1, true);
+
+      for (const a of battle.allies) {
+        if (!a.combatant.alive) continue;
+        for (const e of battle.enemies) {
+          if (!e.combatant.alive) continue;
+          const d = a.combatant.fm.position.distanceTo(e.combatant.fm.position);
+          if (d < minBomberSeparation) minBomberSeparation = d;
+        }
+      }
+    }
+
+    // Opposing bomber formations must never pass within gunner broadside range of each other.
+    expect(minBomberSeparation).toBeGreaterThan(1000);
+    expect(bomberVsBomberHits).toBe(0);
+    // Both bomber formations must actually reach and bomb the opposing base.
+    expect(enemyBase.hp).toBeLessThan(initialEnemyHp);
+    expect(allyBase.hp).toBeLessThan(initialAllyHp);
+  });
+
+  it('heavy bomber AI gunners ignore distant opposing heavy bombers while still engaging fighters', () => {
+    const alliedBomber = new Combatant(handleyPageO400, 'player');
+    alliedBomber.fm.reset(new Vector3(0, 500, 0), 0, 38, 0.8);
+
+    const enemyBomber = new Combatant(gothaGV, 'enemy');
+    // 320 m behind: inside normal 450 m gunner range, but outside 180 m bomber-vs-bomber range.
+    enemyBomber.fm.reset(new Vector3(0, 530, 320), 0, 34, 0.8);
+
+    const bullets = new Battle(new Scene(), flatGround, alliedBomber, spadXIII, 0).bullets;
+    for (let i = 0; i < 60; i++) {
+      alliedBomber.gunners!.update(1 / 30, alliedBomber, [enemyBomber], bullets, () => 0.5);
+    }
+    expect(bullets.bullets).toHaveLength(0);
+
+    // An enemy fighter at the same 320 m distance IS engaged.
+    const enemyFighter = new Combatant(spadXIII, 'enemy');
+    enemyFighter.fm.reset(new Vector3(0, 530, 320), 0, 45, 0.8);
+    for (let i = 0; i < 60; i++) {
+      alliedBomber.gunners!.update(1 / 30, alliedBomber, [enemyBomber, enemyFighter], bullets, () => 0.5);
+    }
+    expect(bullets.bullets.length).toBeGreaterThan(0);
+  });
 });

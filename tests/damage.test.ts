@@ -174,3 +174,124 @@ describe('visible battle damage & crash debris', () => {
     expect(d2.pieces.length).toBe(0);
   });
 });
+
+describe('toughness, protection, progressive fires, and penetration', () => {
+  it('gives heavy bombers tougher structural airframes without making open-cockpit crew bulletproof', async () => {
+    const [{ gothaGV }, { handleyPageO400 }, { junkersDI }] = await Promise.all([
+      import('../src/aircraft/specs/gothaGV'),
+      import('../src/aircraft/specs/handleyPageO400'),
+      import('../src/aircraft/specs/junkersDI'),
+    ]);
+    const gotha = new Combatant(gothaGV, 'enemy');
+    const o400 = new Combatant(handleyPageO400, 'player');
+    const junkers = new Combatant(junkersDI, 'enemy');
+
+    // Heavy bombers easily survive 9 rifle hits to a wing (which snaps a standard fighter's wing).
+    for (let i = 0; i < 9; i++) {
+      gotha.damage.hit('wing_L', 10, gotha.fm, noLuck);
+      o400.damage.hit('wing_L', 10, o400.fm, noLuck);
+    }
+    expect(gotha.damage.destroyed).toBe(false);
+    expect(o400.damage.destroyed).toBe(false);
+    expect(o400.damage.zone('wing_L')).toBeGreaterThan(gotha.damage.zone('wing_L'));
+
+    // Structural toughness does NOT protect an unarmoured open-cockpit pilot (5 x 10 = 50 HP kills).
+    for (let i = 0; i < 5; i++) {
+      gotha.damage.hit('pilot', 10, gotha.fm, noLuck);
+      junkers.damage.hit('pilot', 10, junkers.fm, noLuck);
+    }
+    expect(gotha.damage.destroyed).toBe(true);
+    expect(gotha.damage.cause).toBe('pilot');
+    expect(junkers.damage.destroyed).toBe(true);
+    expect(junkers.damage.cause).toBe('pilot');
+  });
+
+  it('models pilot armour and self-sealing fuel tanks separately from fragile fire-prone planes', async () => {
+    const [{ p40Warhawk }, { a6m2Zero }] = await Promise.all([
+      import('../src/aircraft/specs/p40Warhawk'),
+      import('../src/aircraft/specs/a6m2Zero'),
+    ]);
+    const p40 = new Combatant(p40Warhawk, 'player');
+    const zero = new Combatant(a6m2Zero, 'enemy');
+
+    // 50 damage kills an unarmoured pilot, but P-40 pilot armour keeps the pilot alive.
+    for (let i = 0; i < 5; i++) {
+      p40.damage.hit('pilot', 10, p40.fm, noLuck);
+      zero.damage.hit('pilot', 10, zero.fm, noLuck);
+    }
+    expect(p40.damage.destroyed).toBe(false);
+    expect(zero.damage.destroyed).toBe(true);
+
+    // Same fuel-tank hit with a moderate RNG roll ignites the Zero but not the self-sealing P-40.
+    const p40b = new Combatant(p40Warhawk, 'player');
+    const zerob = new Combatant(a6m2Zero, 'enemy');
+    for (let i = 0; i < 2; i++) {
+      p40b.damage.hit('fuel', 10, p40b.fm, () => 0.12);
+      zerob.damage.hit('fuel', 10, zerob.fm, () => 0.12);
+    }
+    expect(zerob.damage.onFire).toBe(true);
+    expect(p40b.damage.onFire).toBe(false);
+  });
+
+  it('burns fuel fires progressively instead of instant-killing, and allows blowing them out in an idle dive', () => {
+    // 1. Unchecked fire: alive immediately on ignition, then burns down to destroyed('fire').
+    const burning = camel();
+    burning.damage.hit('fuel', 20, burning.fm, () => 0.01);
+    expect(burning.damage.onFire).toBe(true);
+    expect(burning.damage.destroyed).toBe(false);
+    expect(burning.damage.statusLines()).toContain('ON FIRE');
+    expect(burning.damage.statusLines()).toContain('CUT THROTTLE & DIVE');
+
+    for (let t = 0; t < 12 && !burning.damage.destroyed; t += 1 / 60) {
+      burning.damage.update(1 / 60, burning.fm);
+    }
+    expect(burning.damage.destroyed).toBe(true);
+    expect(burning.damage.cause).toBe('fire');
+
+    // 2. Cutting throttle and diving above 1.15x cruise speed blows the fire out before destruction.
+    const saved = camel();
+    saved.damage.hit('fuel', 20, saved.fm, () => 0.01);
+    expect(saved.damage.onFire).toBe(true);
+    saved.fm.reset(new Vector3(0, 1500, 0), 0, sopwithCamel.cruiseSpeed * 1.45, 0);
+    for (let t = 0; t < 4 && saved.damage.onFire; t += 1 / 60) {
+      saved.damage.update(1 / 60, saved.fm);
+    }
+    expect(saved.damage.onFire).toBe(false);
+    expect(saved.damage.destroyed).toBe(false);
+  });
+
+  it('pierces hollow fuselage skin to hit nested fuel tanks while solid engines block head-on penetration', () => {
+    const target = camel();
+    target.fm.reset(new Vector3(0, 1000, 0), 0, 0, 0);
+    const shooter = new Combatant(sopwithCamel, 'enemy');
+    const bullets = new BulletSystem();
+
+    // Locate the Camel's nested fuel box centre in world coordinates and shoot sideways through the fuselage.
+    const fuelBox = target.hitBoxes.find((b) => b.zone === 'fuel')!.box;
+    const fuelCenter = fuelBox.getCenter(new Vector3());
+    bullets.spawn(
+      new Vector3(fuelCenter.x - 2.0, 1000 + fuelCenter.y, fuelCenter.z),
+      new Vector3(700, 0, 0),
+      shooter,
+      10,
+    );
+    const sideHits = bullets.step(1 / 60, [shooter, target], null);
+    const zones = sideHits.map((h) => h.zone);
+    expect(zones).toEqual(['fuselage', 'fuel']);
+    expect(sideHits[0].damage).toBeCloseTo(3.5, 4);
+    expect(sideHits[1].damage).toBeCloseTo(7.5, 4);
+
+    // Head-on shot straight into the nose engine block stops at the engine without hitting fuel/pilot behind it.
+    const engineBox = target.hitBoxes.find((b) => b.zone === 'engine')!.box;
+    const engineCenter = engineBox.getCenter(new Vector3());
+    bullets.spawn(
+      new Vector3(engineCenter.x, 1000 + engineCenter.y, engineCenter.z - 2.0),
+      new Vector3(0, 0, 700),
+      shooter,
+      10,
+    );
+    const noseHits = bullets.step(1 / 60, [shooter, target], null);
+    expect(noseHits.map((h) => h.zone)).toEqual(['engine']);
+    expect(noseHits[0].damage).toBeCloseTo(10, 4);
+  });
+});

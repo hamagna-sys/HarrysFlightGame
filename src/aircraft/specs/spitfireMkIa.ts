@@ -20,6 +20,7 @@ export const spitfireMkIa: AircraftSpec = {
   planeType: 'Fighter',
   engineType: 'Inline',
 
+  protection: { crew: 1.2, fuel: 1.15, fireRisk: 0.65 }, // cockpit armour & linatex-covered forward tank
   historical: {
     topSpeed: [{ altitude: 0, kmh: 460 }, { altitude: 5_760, kmh: 570 }],
     climb: { altitude: 6_096, seconds: 462 },

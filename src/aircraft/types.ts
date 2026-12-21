@@ -49,10 +49,15 @@ export interface AircraftSpec {
   niche?: string;
 
   /**
-   * How well the airframe takes hits: incoming damage is divided by this (default 1).
-   * Above 1 for armoured or rugged planes, below 1 for fragile ones.
+   * How well the airframe structure (wings, tail, fuselage) takes hits: incoming structural damage
+   * is divided by this (default 1). Above 1 for rugged or heavy airframes, below 1 for fragile ones.
    */
   toughness?: number;
+  /**
+   * Optional per-system protection independent of structural airframe toughness:
+   * pilot/gunner armour, engine durability, fuel tank strength, and fire risk.
+   */
+  protection?: DamageProtection;
 
   // --- Mass & wing ---
   /** Loaded mass in kg. */
@@ -310,4 +315,20 @@ export interface BombSpec {
   blastDamage: number;
   /** Minimum seconds between consecutive bomb releases. */
   releaseCooldown: number;
+}
+
+/**
+ * Per-system damage protection multipliers independent of structural airframe toughness:
+ * lets armoured cockpits, self-sealing fuel tanks, rugged engines, and fire-prone designs
+ * behave distinctly without scaling every zone uniformly.
+ */
+export interface DamageProtection {
+  /** Multiplier on crew HP (pilot & gunners): > 1 for armoured seats/windshields (default 1). */
+  crew?: number;
+  /** Multiplier on engine HP: > 1 for armoured cowlings or rugged engines (defaults to a gentle blend of toughness). */
+  engine?: number;
+  /** Multiplier on fuel tank HP: > 1 for self-sealing or armoured tanks (default 1). */
+  fuel?: number;
+  /** Multiplier on fuel ignition risk per hit and fire-extinguish difficulty: < 1 for self-sealing tanks, > 1 for fire-prone planes (default 1). */
+  fireRisk?: number;
 }
