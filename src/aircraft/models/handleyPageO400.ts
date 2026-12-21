@@ -952,13 +952,13 @@ export function createHandleyPageO400(): THREE.Group {
   const gunner1 = new THREE.Object3D();
   gunner1.name = 'gunner_1';
   gunner1.position.set(0, 1.05, -5.05);
-  gunner1.userData = { label: 'Nose Gunner', facing: 'front', yawHalfArc: 85, pitchMin: -35, pitchMax: 70 };
+  gunner1.userData = { label: 'Nose Gunner', facing: 'front', yawHalfArc: 70, pitchMin: -35, pitchMax: 70 };
   root.add(gunner1);
 
   const gunner2 = new THREE.Object3D();
   gunner2.name = 'gunner_2';
   gunner2.position.set(0, 1.20, 4.20);
-  gunner2.userData = { label: 'Dorsal Gunner', facing: 'rear', yawHalfArc: 115, pitchMin: -25, pitchMax: 80 };
+  gunner2.userData = { label: 'Dorsal Gunner', facing: 'rear', yawHalfArc: 95, pitchMin: -25, pitchMax: 80 };
   root.add(gunner2);
 
   return root;

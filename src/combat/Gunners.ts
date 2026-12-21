@@ -6,23 +6,26 @@ import type { BulletSystem } from './Bullets';
 import type { Combatant } from './Combatant';
 
 /** Maximum range (m) at which AI defensive gunners engage hostile fighters. */
-const AI_GUNNER_RANGE = 450;
+const AI_GUNNER_RANGE = 360;
 /** Heavy bomber AI gunners only engage opposing heavy bombers at close self-defense range (m). */
 const AI_GUNNER_BOMBER_RANGE = 180;
 /** Extra dispersion (rad) for AI gunners at full range; half that up close. */
-const AI_GUNNER_SPREAD = 0.03;
+const AI_GUNNER_SPREAD = 0.055;
+/** Smooth human aim wander half-angle (rad) as the gunner walks tracers around a moving target. */
+const AI_GUNNER_WANDER = 0.042;
 /** How fast (rad/s) an AI gunner can swing a hand-held gun on its ring onto a target. */
-const AI_GUNNER_SLEW = 1.0;
+const AI_GUNNER_SLEW = 0.65;
 /** It only fires once the gun is this close (rad) to where it wants to aim. */
-const AI_GUNNER_ON_TARGET = 0.06;
+const AI_GUNNER_ON_TARGET = 0.09;
 /** How long (s) a gunner takes to read a change in the target's flight path. */
-const AI_GUNNER_READ_TIME = 0.8;
+const AI_GUNNER_READ_TIME = 1.25;
 
 const _qInv = new Quaternion();
 const _localDir = new Vector3();
 const _worldPos = new Vector3();
 const _aimDir = new Vector3();
 const _vel = new Vector3();
+const _estVel = new Vector3();
 const _right = new Vector3();
 const _up = new Vector3();
 const _worldUp = new Vector3(0, 1, 0);
@@ -48,6 +51,13 @@ export interface GunnerStation {
   /** The target it is tracking, and its velocity as the gunner reads it: by eye, so it lags. */
   tracking: Combatant | null;
   readonly seenVel: Vector3;
+  /** Smooth angular aim drift (rad) and imperfect lead multiplier so tracers walk around the target. */
+  wanderYaw: number;
+  wanderPitch: number;
+  wanderGoalYaw: number;
+  wanderGoalPitch: number;
+  wanderTimer: number;
+  leadBias: number;
 }
 
 /**
@@ -66,10 +76,9 @@ export function isDirectionInGunnerArc(station: Pick<GunnerStation, 'facing' | '
 /**
  * Defensive turret gunners for multi-crew aircraft (bombers and two-seaters).
  * Supports AI gunners engaging enemy aircraft in their arc AND a player-controlled gunner seat.
- * AI gunners handle their guns like WW1 gunners on a ring mount: they open up at 450 m, swing
- * the gun onto a target at a limited rate, judge the lead by eye (so a jinking fighter throws
- * them off), fire in bursts and grow less accurate with range. A formation is dangerous to
- * approach from astern, but not a wall of lead.
+ * AI gunners handle their guns like WW1 gunners on a ring mount: they open up at 360 m, swing
+ * the gun onto a target at a hand-held rate, judge lead imperfectly by eye with smooth aim wander
+ * (so slashing passes and jinking throw them off), fire in bursts and grow less accurate with range.
  */
 export class GunnerBattery {
   readonly stations: GunnerStation[];
@@ -100,6 +109,12 @@ export class GunnerBattery {
         pause: 0,
         tracking: null,
         seenVel: new Vector3(),
+        wanderYaw: 0,
+        wanderPitch: 0,
+        wanderGoalYaw: 0,
+        wanderGoalPitch: 0,
+        wanderTimer: 0,
+        leadBias: 1,
       };
     });
     this.aimList = this.stations.map(() => null);
@@ -112,6 +127,11 @@ export class GunnerBattery {
       s.cooldown = 0;
       s.aim = null;
       s.localAim = null;
+      s.tracking = null;
+      s.wanderYaw = 0;
+      s.wanderPitch = 0;
+      s.wanderTimer = 0;
+      s.leadBias = 1;
     }
   }
 
@@ -229,15 +249,46 @@ export class GunnerBattery {
         continue;
       }
 
-      // Judge the lead from how the target has been moving over the last second or so, as a gunner
-      // would by eye: a fighter that jinks throws the aim off.
+      const wound = owner.damage.gunnerWound(s.index);
+      const rangeFrac = bestDist / AI_GUNNER_RANGE;
+      const wanderScale = AI_GUNNER_WANDER * (0.55 + 0.45 * rangeFrac) + wound * 0.035;
+
+      // Judge the lead by eye: start assuming target matches our speed (no instant velocity lock),
+      // gradually read its velocity over AI_GUNNER_READ_TIME, and apply an imperfect lead bias.
       if (s.tracking !== bestTarget) {
         s.tracking = bestTarget;
-        s.seenVel.copy(bestTarget.fm.velocity);
-      } else s.seenVel.lerp(bestTarget.fm.velocity, Math.min(1, dt / AI_GUNNER_READ_TIME));
-      leadDirection(_worldPos, fm.velocity, bestTarget.fm.position, s.seenVel, this.spec.muzzleVelocity, _aimDir);
+        s.seenVel.copy(fm.velocity);
+        s.leadBias = 0.78 + rng() * 0.44;
+        s.wanderYaw = (rng() * 2 - 1) * wanderScale;
+        s.wanderPitch = (rng() * 2 - 1) * wanderScale * 0.7;
+        s.wanderGoalYaw = (rng() * 2 - 1) * wanderScale;
+        s.wanderGoalPitch = (rng() * 2 - 1) * wanderScale * 0.7;
+        s.wanderTimer = 0.9 + rng() * 0.8;
+      } else {
+        s.seenVel.lerp(bestTarget.fm.velocity, Math.min(1, dt / AI_GUNNER_READ_TIME));
+        s.wanderTimer -= dt;
+        if (s.wanderTimer <= 0) {
+          s.wanderTimer = 0.9 + rng() * 0.8;
+          s.leadBias = 0.78 + rng() * 0.44;
+          s.wanderGoalYaw = (rng() * 2 - 1) * wanderScale;
+          s.wanderGoalPitch = (rng() * 2 - 1) * wanderScale * 0.7;
+        }
+        const drift = Math.min(1, dt * 1.4);
+        s.wanderYaw += (s.wanderGoalYaw - s.wanderYaw) * drift;
+        s.wanderPitch += (s.wanderGoalPitch - s.wanderPitch) * drift;
+      }
+
+      // Apply lead bias to relative velocity so high crossing speeds are naturally misjudged slightly.
+      _estVel.copy(s.seenVel).sub(fm.velocity).multiplyScalar(s.leadBias).add(fm.velocity);
+      leadDirection(_worldPos, fm.velocity, bestTarget.fm.position, _estVel, this.spec.muzzleVelocity, _aimDir);
+
+      // Offset ideal lead by the gunner's smooth wander so tracers walk around the target instead of laser-locking center mass.
+      const ref = Math.abs(_aimDir.y) > 0.95 ? _fallbackUp : _worldUp;
+      _right.crossVectors(_aimDir, ref).normalize();
+      _up.crossVectors(_right, _aimDir).normalize();
+      _aimDir.addScaledVector(_right, s.wanderYaw).addScaledVector(_up, s.wanderPitch).normalize();
+
       // Swing the gun onto the target at a hand-held gun's pace (slower when wounded).
-      const wound = owner.damage.gunnerWound(s.index);
       const slew = AI_GUNNER_SLEW * (1 - 0.55 * wound);
       if (!s.aim) s.aim = new Vector3(0, 0, s.facing === 'front' ? -1 : 1).applyQuaternion(fm.orientation);
       const gap = s.aim.angleTo(_aimDir);
@@ -248,12 +299,12 @@ export class GunnerBattery {
         s.cooldown = Math.max(0, s.cooldown);
         continue;
       }
-      // Fire in bursts, with pauses to re-aim and (on a drum-fed gun) change drums.
-      if (s.burst <= 0) s.burst = 1.2 + rng() * 1.6;
+      // Fire in shorter bursts, with pauses to re-aim and (on a drum-fed gun) change drums.
+      if (s.burst <= 0) s.burst = 0.75 + rng() * 0.85;
       s.burst -= dt;
-      if (s.burst <= 0) s.pause = 0.8 + rng() * 1.2;
+      if (s.burst <= 0) s.pause = 1.1 + rng() * 1.1;
       // Worse at long range and when wounded: a ring-mounted gun with iron sights, firing from a moving aircraft.
-      const spread = this.spec.dispersion + AI_GUNNER_SPREAD * (0.5 + 0.5 * (bestDist / AI_GUNNER_RANGE)) + wound * 0.03;
+      const spread = this.spec.dispersion + AI_GUNNER_SPREAD * (0.5 + 0.5 * rangeFrac) + wound * 0.04;
       while (s.cooldown <= 0 && this.ammo > 0) {
         this.fireRound(s, s.aim, owner, bullets, rng, spread, -s.cooldown);
         s.cooldown += this.interval;

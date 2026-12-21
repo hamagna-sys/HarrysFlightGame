@@ -229,6 +229,50 @@ describe('Defensive Gunners (AI + Player Seat)', () => {
     expect(survived).toBeGreaterThanOrEqual(8);
   });
 
+  it('a fighter making a slashing pass across a 3-bomber formation takes far fewer hits and survives', () => {
+    const DT = 1 / 60;
+    let survived = 0;
+    let totalHits = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      let r = seed * 13;
+      const rng = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+      const offsets = [
+        [0, 0, 0],
+        [-140, 0, 120],
+        [140, 0, 120],
+      ];
+      const bombers = offsets.map(([ox, oy, oz]) => {
+        const b = new Combatant(gothaGV, 'enemy');
+        b.fm.ground = flatGround;
+        b.fm.reset(new Vector3(ox, 1500 + oy, oz), 0, gothaGV.cruiseSpeed, 0.9);
+        return b;
+      });
+      const camel = new Combatant(sopwithCamel, 'player');
+      camel.fm.ground = flatGround;
+      const bullets = new BulletSystem();
+      // High-angle slashing pass across the formation at 55 m/s from 320 m out on the beam.
+      const passPos = new Vector3(-320, 1560, 80);
+      const passVel = new Vector3(52, -4, -18);
+      for (let t = 0; t < 12 && camel.alive; t += DT) {
+        for (const b of bombers) {
+          b.fm.step(DT, b.aircraft.controls);
+          b.gunners!.update(DT, b, [camel], bullets, rng);
+        }
+        passPos.addScaledVector(passVel, DT);
+        camel.fm.position.copy(passPos);
+        camel.fm.velocity.copy(passVel);
+        for (const h of bullets.step(DT, [camel], flatGround)) {
+          totalHits++;
+          camel.damage.hit(h.zone, h.damage, camel.fm, rng);
+        }
+        camel.damage.update(DT, camel.fm);
+      }
+      if (camel.alive && !camel.damage.onFire) survived++;
+    }
+    expect(survived).toBeGreaterThanOrEqual(8);
+    expect(totalHits / 10).toBeLessThan(8);
+  });
+
   it('player gunner seat fires along aim when inside arc and blocks outside arc', () => {
     const bomber = new Combatant(handleyPageO400, 'player');
     bomber.fm.reset(new Vector3(0, 1000, 0), 0, 38, 0.8);

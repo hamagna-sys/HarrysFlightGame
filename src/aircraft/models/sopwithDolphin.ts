@@ -26,14 +26,14 @@ const WHITE = 0xf1efe8;
 
 /** Rudder hinge line (the end of the fuselage). */
 const HINGE_Z = 4.05;
-/** Pilot eye position: sits HIGH so the pilot's head pokes right through the open top wing! */
-const EYE = new Vector3(0, 1.02, 0.25);
+/** Pilot eye position: sits cleanly above the open top-wing frame (UPPER_Y = 0.86) while torso stays seated in the cockpit. */
+const EYE = new Vector3(0, 0.93, 0.22);
 
 const UPPER_Y = 0.86;
 const LOWER_Y = -0.44;
 const WING_T = 0.068;
 const UNDER_Y = -WING_T / 2 - 0.008;
-const NOSE_Y = 0.04;
+const NOSE_Y = 0.06;
 
 export function createSopwithDolphin(): Group {
   const root = new Group();
@@ -48,25 +48,26 @@ export function createSopwithDolphin(): Group {
   const steel = mat(STEEL, { metalness: 0.45, roughness: 0.48 });
   const leather = mat(0x3b2416, { roughness: 0.9 });
 
-  // --- Fuselage: deep forward box for the V8 & high cockpit, tapering cleanly aft ---
+  // --- Fuselage: deep high-decked forward box (characteristic of the Dolphin) tapering cleanly aft ---
   const fuselage: LoftStation[] = [
-    station(-2.05, 0.37, -0.35, 0.43),
-    station(-1.15, 0.44, -0.45, 0.48),
-    station(0.65, 0.43, -0.45, 0.48),
-    station(2.15, 0.30, -0.32, 0.36),
+    station(-2.05, 0.37, -0.35, 0.48),
+    station(-1.15, 0.44, -0.45, 0.56),
+    station(0.65, 0.43, -0.45, 0.56),
+    station(2.15, 0.30, -0.32, 0.39),
     station(HINGE_Z, 0.04, -0.06, 0.18),
   ];
   const fuselageGeo = loft(fuselage, (segment, edge) => (segment === 0 ? METAL : undersideEdge(edge) ? LINEN : PC10));
   exterior.add(new Mesh(fuselageGeo, mat(0xffffff, { vertexColors: true })));
 
   // Cockpit opening, leather rim, and small windscreen ahead of the open top-wing frame.
-  const top = fuselageTop(EYE.z + 0.04);
+  const cockpitZ = EYE.z + 0.12;
+  const top = fuselageTop(cockpitZ);
   const hole = new Mesh(new CircleGeometry(0.32, 14), mat(0x151310));
   hole.rotation.x = -Math.PI / 2;
-  add(exterior, hole, 0, top + 0.004, EYE.z + 0.06);
+  add(exterior, hole, 0, top + 0.004, cockpitZ);
   const rim = new Mesh(new RingGeometry(0.32, 0.37, 14), leather);
   rim.rotation.x = -Math.PI / 2;
-  add(exterior, rim, 0, top + 0.008, EYE.z + 0.06);
+  add(exterior, rim, 0, top + 0.008, cockpitZ);
 
   const screen = new Mesh(new BoxGeometry(0.34, 0.14, 0.01), mat(0xbfd6de, { transparent: true, opacity: 0.35, metalness: 0.4, roughness: 0.1 }));
   screen.rotation.x = -0.35;
@@ -74,18 +75,18 @@ export function createSopwithDolphin(): Group {
 
   // --- Twin synchronised .303 Vickers machine guns on the upper nose decking ---
   for (const [i, x] of [[1, -0.13], [2, 0.13]] as const) {
-    add(exterior, new Mesh(new CylinderGeometry(0.038, 0.038, 0.96, 7).rotateX(Math.PI / 2), steel), x, 0.54, -1.25);
-    add(exterior, new Mesh(new BoxGeometry(0.10, 0.12, 0.28), steel), x, 0.55, -0.62);
+    add(exterior, new Mesh(new CylinderGeometry(0.038, 0.038, 0.96, 7).rotateX(Math.PI / 2), steel), x, 0.61, -1.25);
+    add(exterior, new Mesh(new BoxGeometry(0.10, 0.12, 0.28), steel), x, 0.62, -0.62);
     const muzzle = named(new Object3D(), `muzzle_mg_${i}`);
-    muzzle.position.set(x, 0.54, -1.76);
+    muzzle.position.set(x, 0.61, -1.76);
     exterior.add(muzzle);
   }
 
   // --- Boxy Hispano-Suiza nose radiator and two-blade propeller ---
-  add(exterior, new Mesh(new BoxGeometry(0.72, 0.74, 0.10), metal), 0, NOSE_Y, -2.08);
+  add(exterior, new Mesh(new BoxGeometry(0.72, 0.78, 0.10), metal), 0, NOSE_Y, -2.08);
   const slat = mat(0x232323, { metalness: 0.3 });
   for (let i = -3; i <= 3; i++) {
-    add(exterior, new Mesh(new BoxGeometry(0.62, 0.035, 0.02), slat), 0, NOSE_Y + i * 0.092, -2.135);
+    add(exterior, new Mesh(new BoxGeometry(0.62, 0.035, 0.02), slat), 0, NOSE_Y + i * 0.095, -2.135);
   }
   const propeller = named(new Group(), 'propeller');
   propeller.position.set(0, NOSE_Y + 0.02, -2.22);
@@ -159,8 +160,8 @@ export function createSopwithDolphin(): Group {
   const uy = UPPER_Y - WING_T / 2;
   for (const s of [-1, 1]) {
     // Cabane struts supporting the open centre frame.
-    exterior.add(bar(new Vector3(s * 0.40, 0.47, -0.55), new Vector3(s * 0.46, uy, -0.18), 0.024, steel));
-    exterior.add(bar(new Vector3(s * 0.40, 0.47, 0.65), new Vector3(s * 0.46, uy, 0.92), 0.024, steel));
+    exterior.add(bar(new Vector3(s * 0.40, 0.55, -0.55), new Vector3(s * 0.46, uy, -0.18), 0.024, steel));
+    exterior.add(bar(new Vector3(s * 0.40, 0.55, 0.65), new Vector3(s * 0.46, uy, 0.92), 0.024, steel));
     // Two-bay interplane struts at x = ±2.05 and x = ±3.75 (slanted aft from lower to upper!).
     for (const bx of [2.05, 3.75]) {
       const sx = s * bx;
@@ -225,7 +226,7 @@ export function createSopwithDolphin(): Group {
   // --- Pilot, cockpit, eye ---
   exterior.add(buildPilot(EYE, 0x4b3a28));
   cockpit.position.z = EYE.z - 0.5;
-  buildCockpit(cockpit, wood, steel, 0.42);
+  buildCockpit(cockpit, wood, steel, 0.42, 0.40);
   const eye = named(new Object3D(), 'eye');
   eye.position.copy(EYE);
 
@@ -234,12 +235,12 @@ export function createSopwithDolphin(): Group {
   const hit = (zone: string, w: number, h: number, d: number, x: number, y: number, z: number) =>
     add(root, named(new Mesh(new BoxGeometry(w, h, d), hitMat), `hit_${zone}`), x, y, z);
   hit('engine', 0.9, 0.95, 1.1, 0, 0.04, -1.5);
-  hit('pilot', 0.5, 0.85, 0.6, 0, 0.58, EYE.z + 0.06);
+  hit('pilot', 0.5, 0.85, 0.6, 0, 0.72, cockpitZ);
   hit('fuel', 0.7, 0.55, 0.6, 0, 0.05, 0.65);
   add(root, stackedWingHit('hit_wing_L', 2, 4.5, 1.5, 1.8, hitMat), -2.7, 0.22, 0.22);
   add(root, stackedWingHit('hit_wing_R', 2, 4.5, 1.5, 1.8, hitMat), 2.7, 0.22, 0.22);
   hit('tail', 3.0, 1.2, 1.2, 0, 0.40, 4.08);
-  hit('fuselage', 0.88, 0.92, 4.7, 0, 0.02, 1.4);
+  hit('fuselage', 0.88, 0.98, 4.7, 0, 0.05, 1.4);
 
   root.add(exterior, cockpit, eye);
   return root;
@@ -247,9 +248,9 @@ export function createSopwithDolphin(): Group {
 
 /** Height of the fuselage top at z, following the loft stations above. */
 function fuselageTop(z: number): number {
-  if (z < 0.65) return 0.48;
-  if (z < 2.15) return 0.48 - (0.12 * (z - 0.65)) / 1.5;
-  return 0.36 - (0.18 * (z - 2.15)) / (HINGE_Z - 2.15);
+  if (z < 0.65) return 0.56;
+  if (z < 2.15) return 0.56 - (0.17 * (z - 0.65)) / 1.5;
+  return 0.39 - (0.21 * (z - 2.15)) / (HINGE_Z - 2.15);
 }
 
 /** British RFC roundel: blue outside, white, red centre. Faces +Z. */
