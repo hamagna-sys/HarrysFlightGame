@@ -58,6 +58,8 @@ export interface GroundLaneSpec {
   waypoints: readonly [number, number][];
   /** Assault lanes spawn tanks/armored cars/infantry; convoy lanes spawn supply trucks to depots. */
   kind: 'assault' | 'convoy';
+  /** Optional No Man's Land crossing point so assault columns spawn in the opposing front/support trenches. */
+  frontCenter?: readonly [number, number];
 }
 
 export interface FrontlineLayout {
@@ -789,21 +791,78 @@ export class GroundTargetSystem {
             { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
           ];
 
-    const start = ordered[0];
-    const next = ordered[1];
-    const dirX = next[0] - start[0];
-    const dirZ = next[1] - start[1];
-    const segLen = Math.max(1, Math.hypot(dirX, dirZ));
-    const ux = dirX / segLen;
-    const uz = dirZ / segLen;
-    const heading = Math.atan2(ux, uz);
-    const startOffset = initial ? 420 : 0;
+    // Measure total polyline arc-length so assault columns can spawn directly in the opposing trenches.
+    const segLens: number[] = [];
+    let totalLen = 0;
+    for (let i = 0; i < ordered.length - 1; i++) {
+      const l = Math.hypot(ordered[i + 1][0] - ordered[i][0], ordered[i + 1][1] - ordered[i][1]);
+      segLens.push(l);
+      totalLen += l;
+    }
+
+    const sampleAt = (dist: number): { x: number; z: number; heading: number; waypointIndex: number } => {
+      const clamped = Math.max(0, Math.min(totalLen, dist));
+      let acc = 0;
+      for (let i = 0; i < segLens.length; i++) {
+        const len = segLens[i];
+        if (clamped <= acc + len || i === segLens.length - 1) {
+          const t = len > 0 ? Math.max(0, Math.min(1, (clamped - acc) / len)) : 0;
+          const ax = ordered[i][0];
+          const az = ordered[i][1];
+          const dx = ordered[i + 1][0] - ax;
+          const dz = ordered[i + 1][1] - az;
+          return {
+            x: ax + dx * t,
+            z: az + dz * t,
+            heading: Math.atan2(dx, dz),
+            waypointIndex: i + 1,
+          };
+        }
+        acc += len;
+      }
+      const last = ordered[ordered.length - 1];
+      return { x: last[0], z: last[1], heading: 0, waypointIndex: ordered.length - 1 };
+    };
+
+    const distToPoint = (pt: readonly [number, number]): number => {
+      let bestDistSq = Infinity;
+      let bestArc = totalLen * 0.5;
+      let acc = 0;
+      for (let i = 0; i < segLens.length; i++) {
+        const ax = ordered[i][0];
+        const az = ordered[i][1];
+        const dx = ordered[i + 1][0] - ax;
+        const dz = ordered[i + 1][1] - az;
+        const l2 = dx * dx + dz * dz;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((pt[0] - ax) * dx + (pt[1] - az) * dz) / l2)) : 0;
+        const px = ax + dx * t;
+        const pz = az + dz * t;
+        const dSq = (pt[0] - px) * (pt[0] - px) + (pt[1] - pz) * (pt[1] - pz);
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestArc = acc + t * segLens[i];
+        }
+        acc += segLens[i];
+      }
+      return bestArc;
+    };
+
+    // Assault waves spawn in the opposing front/support trenches near No Man's Land;
+    // convoy trucks keep spawning from the rear HQ bases so they run the full supply roads.
+    const spacing = 62;
+    let leadDist: number;
+    if (lane.kind === 'assault' && totalLen > 900) {
+      const centerDist = lane.frontCenter ? distToPoint(lane.frontCenter) : totalLen * 0.5;
+      const setback = initial ? 245 : 460;
+      leadDist = Math.max((specs.length - 1) * spacing, Math.min(totalLen - 80, centerDist - setback));
+    } else {
+      const startOffset = initial ? 420 : 0;
+      leadDist = Math.min(startOffset + (specs.length - 1) * spacing, Math.max(0, totalLen - 40));
+    }
 
     specs.forEach((s, idx) => {
-      const distAhead = startOffset + (specs.length - 1 - idx) * 62;
-      const clampedAhead = Math.min(distAhead, Math.max(0, segLen - 40));
-      const x = start[0] + ux * clampedAhead;
-      const z = start[1] + uz * clampedAhead;
+      const dist = Math.max(0, leadDist - idx * spacing);
+      const { x, z, heading, waypointIndex } = sampleAt(dist);
       const gy = Math.max(1, this.ground.heightAt(x, z));
 
       const root = new Group();
@@ -822,7 +881,7 @@ export class GroundTargetSystem {
         root,
         body,
         waypoints: ordered,
-        waypointIndex: 1,
+        waypointIndex,
         speed: s.speed,
         hp: s.hp,
         maxHp: s.hp,

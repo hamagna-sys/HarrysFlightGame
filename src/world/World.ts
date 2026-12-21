@@ -247,6 +247,7 @@ export class World implements GroundProvider {
             id: 'somme-assault-north',
             name: 'Ovillers Sector',
             kind: 'assault',
+            frontCenter: [-316, -903],
             waypoints: [
               [-2500, -1100],
               [-1400, -1100],
@@ -259,6 +260,7 @@ export class World implements GroundProvider {
             id: 'somme-assault-south',
             name: 'Fricourt Sector',
             kind: 'assault',
+            frontCenter: [370, 779],
             waypoints: [
               [-2400, 1100],
               [-1100, 950],

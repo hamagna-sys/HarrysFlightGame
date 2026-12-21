@@ -181,8 +181,15 @@ describe('Frontline (WW1) mode', () => {
     expect(hit?.team).toBe('enemy');
     expect(hit?.destroyed).toBe(true);
 
-    // Advancing assault units move forward until opposing tanks meet and skirmish.
+    // Assault columns spawn directly in the opposing trenches near No Man's Land, while supply convoys start near HQ.
     const allyTank = gt.units.find((u) => u.team === 'player' && u.kind === 'tank')!;
+    const enemyTank = gt.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
+    const allyTruck = gt.units.find((u) => u.team === 'player' && u.kind === 'truck')!;
+    expect(allyTank.position.x).toBeCloseTo(-245, 0);
+    expect(enemyTank.position.x).toBeCloseTo(245, 0);
+    expect(allyTruck.position.x).toBeLessThan(-1800);
+
+    // Advancing assault units move forward out of the trenches and meet in No Man's Land within seconds.
     const startX = allyTank.position.x;
     const dummy = new Combatant(sopwithCamel, 'player');
     dummy.fm.ground = flatGround;
@@ -190,13 +197,10 @@ describe('Frontline (WW1) mode', () => {
     gt.step(5, dummy, effects);
     expect(allyTank.position.x).toBeGreaterThan(startX + 10);
 
-    // Move enemy tank within engagement range and confirm skirmishing halts & damages both.
-    const enemyTank = gt.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
-    enemyTank.position.copy(allyTank.position).add(new Vector3(180, 0, 0));
-    const beforeHp = enemyTank.hp;
-    gt.step(1, dummy, effects);
+    // Continuing for ~6 more seconds brings both columns into engagement range naturally.
+    for (let i = 0; i < 6; i++) gt.step(1, dummy, effects);
     expect(allyTank.engaged).toBe(true);
-    expect(enemyTank.hp).toBeLessThan(beforeHp);
+    expect(enemyTank.hp).toBeLessThan(enemyTank.maxHp);
 
     // Ticket depletion triggers onTicketsDepleted once and ground-control bleed engages at >= 60% loss.
     const scene = new Scene();

@@ -187,6 +187,7 @@ export const WF_LANES: readonly GroundLaneSpec[] = [
     id: 'wf-assault-north',
     name: 'Ridge Road',
     kind: 'assault',
+    frontCenter: [-230, -1060],
     waypoints: [
       [-2650, -1020],
       [-1650, -1080],
@@ -201,6 +202,7 @@ export const WF_LANES: readonly GroundLaneSpec[] = [
     id: 'wf-assault-center',
     name: 'Abbey Causeway',
     kind: 'assault',
+    frontCenter: [143, 130],
     waypoints: [
       [-2650, 140],
       [-1650, 110],
