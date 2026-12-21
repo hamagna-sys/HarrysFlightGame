@@ -20,6 +20,8 @@ export const spadXIII: AircraftSpec = {
   name: 'SPAD XIII',
   shortName: 'SPAD XIII',
   description: 'French biplane fighter with a 220 hp Hispano-Suiza V8. Fast and tough: dive, shoot, climb away.',
+  country: 'France',
+  side: 'Allies',
   year: 1917,
   era: 'WW1',
   tier: 3,

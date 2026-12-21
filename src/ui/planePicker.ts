@@ -1,21 +1,35 @@
 import { allAircraft, isCustomAircraft, type PlaneRole, planeParam, savePlane } from '../aircraft/specs';
 import { estimatePerformance } from '../aircraft/performance';
-import type { AircraftEra, AircraftPlaneType, AircraftSpec, AircraftTier, NicheGrade } from '../aircraft/types';
+import type { AircraftEra, AircraftPlaneType, AircraftSide, AircraftSpec, AircraftTier, NicheGrade } from '../aircraft/types';
 
-export type PlaneSortMode = 'default' | 'tier' | 'era' | 'type';
+export type PlaneSortMode = 'default' | 'tier' | 'era' | 'type' | 'country' | 'side';
+
+export interface PlaneFilters {
+  era?: AircraftEra | 'all';
+  type?: AircraftPlaneType | 'all';
+  side?: AircraftSide | 'all';
+  query?: string;
+}
 
 const SORT_KEY = 'hfg.planeSort';
 const ERA_FILTER_KEY = 'hfg.planeEra';
+const TYPE_FILTER_KEY = 'hfg.planeType';
+const SIDE_FILTER_KEY = 'hfg.planeSide';
+const FAV_KEY = 'hfg.favorites';
 const ROLE_KEY = 'hfg.pickerRole';
 const ERA_ORDER: AircraftEra[] = ['WW1', 'Interwar', 'WW2', 'Cold War', 'Modern'];
 const TYPE_ORDER: AircraftPlaneType[] = ['Fighter', 'Attack', 'Bomber', 'Recon', 'Seaplane'];
+const COUNTRY_ORDER = ['Britain', 'France', 'Germany', 'Italy', 'Austria-Hungary', 'Russia', 'USA', 'Japan'];
+const SIDE_ORDER: AircraftSide[] = ['Allies', 'Central', 'Axis'];
 const GRADE_ORDER: NicheGrade[] = ['S', 'A', 'B', 'C'];
 export const TIER_ROMAN: Record<AircraftTier, string> = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
 
+const VALID_SORTS = new Set<PlaneSortMode>(['default', 'era', 'tier', 'type', 'country', 'side']);
+
 function loadSortMode(): PlaneSortMode {
   try {
-    const v = localStorage.getItem(SORT_KEY);
-    if (v === 'tier' || v === 'era' || v === 'type' || v === 'default') return v;
+    const v = localStorage.getItem(SORT_KEY) as PlaneSortMode | null;
+    if (v && VALID_SORTS.has(v)) return v;
   } catch {
     // Storage unavailable.
   }
@@ -30,19 +44,39 @@ function saveSortMode(mode: PlaneSortMode): void {
   }
 }
 
-function loadEraFilter(): AircraftEra | 'all' {
+function loadEnumFilter<T extends string>(key: string, allowed: readonly T[]): T | 'all' {
   try {
-    const v = localStorage.getItem(ERA_FILTER_KEY);
-    if (v === 'all' || (v && ERA_ORDER.includes(v as AircraftEra))) return v as AircraftEra | 'all';
+    const v = localStorage.getItem(key);
+    if (v === 'all' || (v && allowed.includes(v as T))) return v as T | 'all';
   } catch {
     // Storage unavailable.
   }
   return 'all';
 }
 
-function saveEraFilter(era: AircraftEra | 'all'): void {
+function saveFilter(key: string, value: string): void {
   try {
-    localStorage.setItem(ERA_FILTER_KEY, era);
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable.
+  }
+}
+
+function loadFavorites(): Set<string> {
+  try {
+    const raw = localStorage.getItem(FAV_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return new Set(parsed.filter((x): x is string => typeof x === 'string'));
+  } catch {
+    // Storage unavailable or corrupt.
+  }
+  return new Set();
+}
+
+function saveFavorites(favs: Set<string>): void {
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify([...favs]));
   } catch {
     // Storage unavailable.
   }
@@ -74,10 +108,50 @@ export function eraOf(spec: AircraftSpec): AircraftEra {
   return 'Modern';
 }
 
+export function countryOf(spec: AircraftSpec): string {
+  return spec.country?.trim() || 'Other';
+}
+
+export function sideOf(spec: AircraftSpec): AircraftSide | undefined {
+  if (spec.side) return spec.side;
+  const country = spec.country?.trim();
+  if (!country) return undefined;
+  const era = eraOf(spec);
+  if (era === 'WW1') return country === 'Germany' || country === 'Austria-Hungary' ? 'Central' : 'Allies';
+  if (era === 'WW2') return country === 'Germany' || country === 'Japan' || country === 'Italy' ? 'Axis' : 'Allies';
+  return undefined;
+}
+
 /** Filter a list of aircraft by historical era, or return all when `era` is `'all'`. */
 export function filterAircraftByEra(list: readonly AircraftSpec[], era: AircraftEra | 'all'): AircraftSpec[] {
   if (era === 'all') return [...list];
   return list.filter((spec) => eraOf(spec) === era);
+}
+
+/** Filter aircraft by era, role/type, faction/side, and free-text search query. */
+export function filterAircraft(list: readonly AircraftSpec[], filters: PlaneFilters): AircraftSpec[] {
+  const q = (filters.query ?? '').trim().toLowerCase();
+  const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+  return list.filter((spec) => {
+    if (filters.era && filters.era !== 'all' && eraOf(spec) !== filters.era) return false;
+    if (filters.type && filters.type !== 'all' && typeOf(spec) !== filters.type) return false;
+    if (filters.side && filters.side !== 'all' && sideOf(spec) !== filters.side) return false;
+    if (terms.length > 0) {
+      const hay = [
+        spec.name,
+        spec.shortName ?? '',
+        countryOf(spec),
+        sideOf(spec) ?? '',
+        eraOf(spec),
+        typeOf(spec),
+        spec.niche ?? '',
+        spec.year ? String(spec.year) : '',
+        spec.description,
+      ].join(' ').toLowerCase();
+      if (!terms.every((t) => hay.includes(t))) return false;
+    }
+    return true;
+  });
 }
 
 function typeOf(spec: AircraftSpec): AircraftPlaneType {
@@ -118,71 +192,137 @@ export function matchupSummary(player: AircraftSpec, enemy: AircraftSpec): { lab
   return { label: `Advantage (-${adv} tier${adv > 1 ? 's' : ''})`, tone: 'easy' };
 }
 
-/** Group and sort aircraft according to the chosen sort mode. */
-export function groupAircraft(list: readonly AircraftSpec[], mode: PlaneSortMode): { heading?: string; planes: AircraftSpec[] }[] {
-  if (mode === 'default') return [{ planes: [...list] }];
-
-  if (mode === 'tier') {
-    const sorted = [...list].sort((a, b) => {
-      const ta = tierOf(a);
-      const tb = tierOf(b);
-      if (ta !== tb) return ta - tb;
-      const ga = GRADE_ORDER.indexOf(nicheGradeOf(a));
-      const gb = GRADE_ORDER.indexOf(nicheGradeOf(b));
-      if (ga !== gb) return ga - gb;
-      return (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name);
-    });
-    const groups = new Map<string, AircraftSpec[]>();
-    for (const spec of sorted) {
-      const key = `Tier ${TIER_ROMAN[tierOf(spec)]}`;
-      const bucket = groups.get(key) ?? [];
-      bucket.push(spec);
-      groups.set(key, bucket);
-    }
-    return [...groups.entries()].map(([heading, planes]) => ({ heading, planes }));
-  }
-
-  if (mode === 'era') {
-    const eras = new Set(list.map(eraOf));
-    const singleEra = eras.size === 1;
-    const sorted = [...list].sort((a, b) => {
-      const ea = ERA_ORDER.indexOf(eraOf(a));
-      const eb = ERA_ORDER.indexOf(eraOf(b));
-      if (ea !== eb) return ea - eb;
-      const ya = a.year ?? 9999;
-      const yb = b.year ?? 9999;
-      if (ya !== yb) return ya - yb;
-      return (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name);
-    });
-    const groups = new Map<string, AircraftSpec[]>();
-    for (const spec of sorted) {
-      const e = eraOf(spec);
-      const key = singleEra && spec.year ? `${e} · ${spec.year}` : e;
-      const bucket = groups.get(key) ?? [];
-      bucket.push(spec);
-      groups.set(key, bucket);
-    }
-    return [...groups.entries()].map(([heading, planes]) => ({ heading, planes }));
-  }
-
-  // mode === 'type'
-  const sorted = [...list].sort((a, b) => {
-    const ta = TYPE_ORDER.indexOf(typeOf(a));
-    const tb = TYPE_ORDER.indexOf(typeOf(b));
-    if (ta !== tb) return ta - tb;
-    const ya = a.year ?? 9999;
-    const yb = b.year ?? 9999;
-    if (ya !== yb) return ya - yb;
-    return (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name);
-  });
+function groupByKey(
+  list: readonly AircraftSpec[],
+  keyFn: (spec: AircraftSpec) => string,
+  cmp: (a: AircraftSpec, b: AircraftSpec) => number,
+): { heading: string; planes: AircraftSpec[] }[] {
+  const sorted = [...list].sort(cmp);
   const groups = new Map<string, AircraftSpec[]>();
   for (const spec of sorted) {
-    const key = typeOf(spec);
+    const key = keyFn(spec);
     const bucket = groups.get(key) ?? [];
     bucket.push(spec);
     groups.set(key, bucket);
   }
   return [...groups.entries()].map(([heading, planes]) => ({ heading, planes }));
+}
+
+function byYearThenName(a: AircraftSpec, b: AircraftSpec): number {
+  const ya = a.year ?? 9999;
+  const yb = b.year ?? 9999;
+  if (ya !== yb) return ya - yb;
+  return (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name);
+}
+
+/** Group and sort aircraft according to the chosen sort mode, pinning any starred favorites at the top. */
+export function groupAircraft(
+  list: readonly AircraftSpec[],
+  mode: PlaneSortMode,
+  favorites?: ReadonlySet<string>,
+): { heading?: string; planes: AircraftSpec[]; isFavorites?: boolean }[] {
+  const favPlanes = favorites && favorites.size > 0 ? list.filter((s) => favorites.has(s.id)) : [];
+  const rest = favPlanes.length > 0 ? list.filter((s) => !favorites!.has(s.id)) : [...list];
+  const prefix: { heading?: string; planes: AircraftSpec[]; isFavorites?: boolean }[] =
+    favPlanes.length > 0
+      ? [{ heading: '★ Favorites', planes: [...favPlanes].sort((a, b) => (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name)), isFavorites: true }]
+      : [];
+
+  if (rest.length === 0) return prefix;
+
+  if (mode === 'default') {
+    return prefix.length > 0
+      ? [...prefix, { heading: 'All Aircraft', planes: rest }]
+      : [{ planes: rest }];
+  }
+
+  if (mode === 'tier') {
+    return [
+      ...prefix,
+      ...groupByKey(
+        rest,
+        (s) => `Tier ${TIER_ROMAN[tierOf(s)]}`,
+        (a, b) => {
+          const d = tierOf(a) - tierOf(b);
+          if (d !== 0) return d;
+          const g = GRADE_ORDER.indexOf(nicheGradeOf(a)) - GRADE_ORDER.indexOf(nicheGradeOf(b));
+          return g !== 0 ? g : (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name);
+        },
+      ),
+    ];
+  }
+
+  if (mode === 'era') {
+    const eras = new Set(rest.map(eraOf));
+    const singleEra = eras.size === 1;
+    return [
+      ...prefix,
+      ...groupByKey(
+        rest,
+        (s) => {
+          const e = eraOf(s);
+          return singleEra && s.year ? `${e} · ${s.year}` : e;
+        },
+        (a, b) => {
+          const d = ERA_ORDER.indexOf(eraOf(a)) - ERA_ORDER.indexOf(eraOf(b));
+          return d !== 0 ? d : byYearThenName(a, b);
+        },
+      ),
+    ];
+  }
+
+  if (mode === 'country') {
+    return [
+      ...prefix,
+      ...groupByKey(
+        rest,
+        countryOf,
+        (a, b) => {
+          const ca = countryOf(a);
+          const cb = countryOf(b);
+          const ia = COUNTRY_ORDER.indexOf(ca);
+          const ib = COUNTRY_ORDER.indexOf(cb);
+          if (ia !== ib) return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+          if (ia === -1 && ca !== cb) return ca.localeCompare(cb);
+          return byYearThenName(a, b);
+        },
+      ),
+    ];
+  }
+
+  if (mode === 'side') {
+    return [
+      ...prefix,
+      ...groupByKey(
+        rest,
+        (s) => sideOf(s) ?? 'Other',
+        (a, b) => {
+          const sa = sideOf(a);
+          const sb = sideOf(b);
+          const ia = sa ? SIDE_ORDER.indexOf(sa) : 999;
+          const ib = sb ? SIDE_ORDER.indexOf(sb) : 999;
+          if (ia !== ib) return ia - ib;
+          const ca = countryOf(a);
+          const cb = countryOf(b);
+          if (ca !== cb) return ca.localeCompare(cb);
+          return byYearThenName(a, b);
+        },
+      ),
+    ];
+  }
+
+  // mode === 'type'
+  return [
+    ...prefix,
+    ...groupByKey(
+      rest,
+      typeOf,
+      (a, b) => {
+        const d = TYPE_ORDER.indexOf(typeOf(a)) - TYPE_ORDER.indexOf(typeOf(b));
+        return d !== 0 ? d : byYearThenName(a, b);
+      },
+    ),
+  ];
 }
 
 /**
@@ -287,45 +427,162 @@ export function bindPlanePicker(
     }
   }
 
-  // Era filter pills + Sort toggles
+  // Filters (Era, Faction/Side, Role/Type, Search) + Sort toggles + Favorites
   const all = allAircraft();
   const presentEras = ERA_ORDER.filter((e) => all.some((a) => eraOf(a) === e));
-  let eraFilter: AircraftEra | 'all' = loadEraFilter();
+  const presentTypes = TYPE_ORDER.filter((t) => all.some((a) => typeOf(a) === t));
+  let eraFilter: AircraftEra | 'all' = loadEnumFilter(ERA_FILTER_KEY, ERA_ORDER);
   if (eraFilter !== 'all' && !presentEras.includes(eraFilter)) eraFilter = 'all';
+  let typeFilter: AircraftPlaneType | 'all' = loadEnumFilter(TYPE_FILTER_KEY, TYPE_ORDER);
+  if (typeFilter !== 'all' && !presentTypes.includes(typeFilter)) typeFilter = 'all';
+  let sideFilter: AircraftSide | 'all' = loadEnumFilter(SIDE_FILTER_KEY, SIDE_ORDER);
+  let query = '';
   let mode = loadSortMode();
+  const favorites = loadFavorites();
+
+  const searchInput = overlay.querySelector<HTMLInputElement>('.plane-search');
+  const searchClear = overlay.querySelector<HTMLButtonElement>('.plane-search-clear');
+  const eraRoot = overlay.querySelector<HTMLElement>('.era-filter');
+  const sideRoot = overlay.querySelector<HTMLElement>('.side-filter');
+  const roleRoot = overlay.querySelector<HTMLElement>('.role-filter');
+  const sortRoot = overlay.querySelector<HTMLElement>('.plane-sort');
+
+  const clearAllFilters = () => {
+    eraFilter = 'all';
+    typeFilter = 'all';
+    sideFilter = 'all';
+    query = '';
+    saveFilter(ERA_FILTER_KEY, 'all');
+    saveFilter(TYPE_FILTER_KEY, 'all');
+    saveFilter(SIDE_FILTER_KEY, 'all');
+    if (searchInput) searchInput.value = '';
+    searchClear?.classList.add('hidden');
+    syncFilterButtons();
+    renderAll();
+  };
+
+  const toggleFavorite = (id: string) => {
+    if (favorites.has(id)) favorites.delete(id);
+    else favorites.add(id);
+    saveFavorites(favorites);
+    renderAll();
+  };
 
   const renderAll = () => {
-    const filtered = filterAircraftByEra(all, eraFilter);
-    const list = filtered.length > 0 ? filtered : all;
-    renderRow(playerRoot, 'player', player, list, mode);
-    renderRow(enemyRoot, 'enemy', enemy, list, mode);
+    const filtered = filterAircraft(all, { era: eraFilter, type: typeFilter, side: sideFilter, query });
+    renderRow(playerRoot, 'player', player, filtered, mode, favorites, toggleFavorite, clearAllFilters);
+    renderRow(enemyRoot, 'enemy', enemy, filtered, mode, favorites, toggleFavorite, clearAllFilters);
   };
-  renderAll();
 
-  const eraRoot = overlay.querySelector<HTMLElement>('.era-filter');
+  const syncFilterButtons = () => {
+    // Re-render side filter so it only shows factions present in the selected era (e.g. Allies/Central for WW1).
+    if (sideRoot) {
+      const inEra = filterAircraftByEra(all, eraFilter);
+      const presentSides = SIDE_ORDER.filter((s) => inEra.some((a) => sideOf(a) === s));
+      if (sideFilter !== 'all' && !presentSides.includes(sideFilter)) {
+        sideFilter = 'all';
+        saveFilter(SIDE_FILTER_KEY, 'all');
+      }
+      sideRoot.replaceChildren();
+      const sideChoices: (AircraftSide | 'all')[] = ['all', ...presentSides];
+      for (const s of sideChoices) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = s === 'all' ? 'All Sides' : s;
+        b.classList.toggle('active', s === sideFilter);
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (sideFilter === s) return;
+          sideFilter = s;
+          saveFilter(SIDE_FILTER_KEY, sideFilter);
+          syncFilterButtons();
+          renderAll();
+        });
+        sideRoot.appendChild(b);
+      }
+    }
+
+    eraRoot?.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+      btn.classList.toggle('active', (btn.dataset.val ?? 'all') === eraFilter);
+    });
+    roleRoot?.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+      btn.classList.toggle('active', (btn.dataset.val ?? 'all') === typeFilter);
+    });
+    sortRoot?.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+      btn.classList.toggle('active', (btn.dataset.val ?? 'default') === mode);
+    });
+  };
+
+  if (searchInput) {
+    searchInput.addEventListener('click', (e) => e.stopPropagation());
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && searchInput.value) {
+        e.stopPropagation();
+        searchInput.value = '';
+        query = '';
+        searchClear?.classList.add('hidden');
+        renderAll();
+      }
+    });
+    searchInput.addEventListener('input', () => {
+      query = searchInput.value;
+      searchClear?.classList.toggle('hidden', query.length === 0);
+      renderAll();
+    });
+  }
+  if (searchClear) {
+    searchClear.addEventListener('click', (e) => {
+      e.stopPropagation();
+      query = '';
+      if (searchInput) {
+        searchInput.value = '';
+        searchInput.focus();
+      }
+      searchClear.classList.add('hidden');
+      renderAll();
+    });
+  }
+
   if (eraRoot) {
     eraRoot.replaceChildren();
     const choices: (AircraftEra | 'all')[] = ['all', ...presentEras];
-    const btns: HTMLButtonElement[] = [];
     for (const c of choices) {
       const b = document.createElement('button');
       b.type = 'button';
+      b.dataset.val = c;
       b.textContent = c === 'all' ? 'All' : c;
-      b.classList.toggle('active', c === eraFilter);
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         if (eraFilter === c) return;
         eraFilter = c;
-        saveEraFilter(eraFilter);
-        btns.forEach((btn, idx) => btn.classList.toggle('active', choices[idx] === eraFilter));
+        saveFilter(ERA_FILTER_KEY, eraFilter);
+        syncFilterButtons();
         renderAll();
       });
-      btns.push(b);
       eraRoot.appendChild(b);
     }
   }
 
-  const sortRoot = overlay.querySelector<HTMLElement>('.plane-sort');
+  if (roleRoot) {
+    roleRoot.replaceChildren();
+    const choices: (AircraftPlaneType | 'all')[] = ['all', ...presentTypes];
+    for (const c of choices) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.val = c;
+      b.textContent = c === 'all' ? 'All Roles' : c;
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeFilter === c) return;
+        typeFilter = c;
+        saveFilter(TYPE_FILTER_KEY, typeFilter);
+        syncFilterButtons();
+        renderAll();
+      });
+      roleRoot.appendChild(b);
+    }
+  }
+
   if (sortRoot) {
     sortRoot.replaceChildren();
     const options: [PlaneSortMode, string][] = [
@@ -333,25 +590,28 @@ export function bindPlanePicker(
       ['era', 'Era'],
       ['tier', 'Tier'],
       ['type', 'Type'],
+      ['country', 'Nation'],
+      ['side', 'Side'],
     ];
-    const buttons: HTMLButtonElement[] = [];
     for (const [m, text] of options) {
       const b = document.createElement('button');
       b.type = 'button';
+      b.dataset.val = m;
       b.textContent = text;
-      b.classList.toggle('active', m === mode);
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         if (mode === m) return;
         mode = m;
         saveSortMode(mode);
-        buttons.forEach((btn, idx) => btn.classList.toggle('active', options[idx][0] === mode));
+        syncFilterButtons();
         renderAll();
       });
-      buttons.push(b);
       sortRoot.appendChild(b);
     }
   }
+
+  syncFilterButtons();
+  renderAll();
   return activeRole;
 }
 
@@ -429,6 +689,14 @@ function renderDossierBadges(root: HTMLElement | null, spec: AircraftSpec, isEne
     roleChip.className = 'stat-chip enemy-role-chip';
     roleChip.textContent = 'Enemy';
     badges.push(roleChip);
+  }
+
+  if (spec.country) {
+    const nationChip = document.createElement('span');
+    nationChip.className = 'stat-chip nation-chip';
+    const side = sideOf(spec);
+    nationChip.textContent = side ? `${spec.country} · ${side}` : spec.country;
+    badges.push(nationChip);
   }
 
   const eraChip = document.createElement('span');
@@ -612,28 +880,69 @@ function renderRow(
   current: AircraftSpec,
   list: readonly AircraftSpec[],
   mode: PlaneSortMode,
+  favorites: ReadonlySet<string>,
+  onToggleFavorite: (id: string) => void,
+  onClearFilters: () => void,
 ): void {
   if (!root) return;
-  const groups = groupAircraft(list, mode);
-  root.classList.toggle('grouped', mode !== 'default');
+  if (list.length === 0) {
+    root.classList.add('grouped');
+    const empty = document.createElement('div');
+    empty.className = 'roster-empty';
+    const msg = document.createElement('p');
+    msg.textContent = 'No aircraft match your filters.';
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'roster-clear-btn';
+    reset.textContent = 'Clear filters';
+    reset.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onClearFilters();
+    });
+    empty.append(msg, reset);
+    root.replaceChildren(empty);
+    return;
+  }
+
+  const groups = groupAircraft(list, mode, favorites);
+  const showGrouped = mode !== 'default' || groups.some((g) => g.heading);
+  root.classList.toggle('grouped', showGrouped);
   const nodes: HTMLElement[] = [];
 
   for (const g of groups) {
     const makeBtn = (spec: AircraftSpec) => {
       const b = document.createElement('button');
       b.type = 'button';
+      const isFav = favorites.has(spec.id);
       const tierTag = TIER_ROMAN[tierOf(spec)];
       const grade = nicheGradeOf(spec);
+
+      const star = document.createElement('span');
+      star.className = isFav ? 'fav-star active' : 'fav-star';
+      star.textContent = isFav ? '★' : '☆';
+      star.title = isFav ? 'Remove from favorites' : 'Pin to favorites';
+      star.setAttribute('role', 'button');
+      star.setAttribute('aria-label', isFav ? `Unfavorite ${spec.name}` : `Favorite ${spec.name}`);
+      star.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        onToggleFavorite(spec.id);
+      });
+
       const nameSpan = document.createElement('span');
       nameSpan.className = 'btn-name';
       nameSpan.textContent = spec.shortName ?? spec.name;
+
       const tierSpan = document.createElement('span');
       tierSpan.className = 'btn-tier';
       tierSpan.title = `Tier ${tierTag} · ${grade}-tier`;
       tierSpan.textContent = tierTag;
-      b.append(nameSpan, tierSpan);
-      b.title = `${eraOf(spec)} · Tier ${tierTag} · ${grade}-tier${spec.niche ? ` ${spec.niche}` : ''} — ${spec.description}`;
+
+      b.append(star, nameSpan, tierSpan);
+      const origin = spec.country ? `${spec.country} · ` : '';
+      b.title = `${origin}${eraOf(spec)} · Tier ${tierTag} · ${grade}-tier${spec.niche ? ` ${spec.niche}` : ''} — ${spec.description}`;
       if (isCustomAircraft(spec)) b.classList.add('custom');
+      if (isFav) b.classList.add('favorited');
       b.classList.toggle('selected', spec.id === current.id);
       b.addEventListener('click', () => {
         if (spec.id === current.id) return;
@@ -649,7 +958,7 @@ function renderRow(
       for (const spec of g.planes) nodes.push(makeBtn(spec));
     } else {
       const wrap = document.createElement('div');
-      wrap.className = 'plane-group';
+      wrap.className = g.isFavorites ? 'plane-group plane-group-favs' : 'plane-group';
       const head = document.createElement('span');
       head.className = 'plane-group-label';
       head.textContent = g.heading;

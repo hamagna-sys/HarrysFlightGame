@@ -1233,22 +1233,77 @@ input {
 /* Roster Filter + Sort Toolbar */
 .roster-toolbar {
   display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.plane-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.plane-search {
+  width: 100%;
+  padding: 5px 26px 5px 9px;
+  font-family: var(--font-sans);
+  font-size: 11.8px;
+  color: var(--ink);
+  background: rgba(12, 16, 14, 0.72);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  outline: none;
+  transition: border-color 0.12s, background 0.12s;
+}
+.plane-search::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.78;
+}
+.plane-search:focus {
+  border-color: var(--brass);
+  background: rgba(12, 16, 14, 0.88);
+}
+.plane-search::-webkit-search-cancel-button {
+  display: none;
+}
+.plane-search-clear {
+  position: absolute;
+  right: 5px;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 18px;
+  color: var(--ink-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.plane-search-clear:hover {
+  color: var(--ink);
+}
+.plane-search-clear.hidden {
+  display: none;
+}
+.filter-row {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 4px 6px;
 }
 .era-filter,
+.side-filter,
+.role-filter,
 .plane-sort {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 3px;
 }
 .era-filter button,
+.side-filter button,
+.role-filter button,
 .plane-sort button {
-  padding: 2px 7px;
-  font-size: 10.5px;
+  padding: 2px 6.5px;
+  font-size: 10.2px;
   font-weight: 600;
   border-radius: 4px;
   border: 1px solid var(--border-subtle);
@@ -1258,11 +1313,15 @@ input {
   transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
 .era-filter button:hover,
+.side-filter button:hover,
+.role-filter button:hover,
 .plane-sort button:hover {
   color: var(--ink);
   background: var(--bg-surface-hover);
 }
-.era-filter button.active {
+.era-filter button.active,
+.side-filter button.active,
+.role-filter button.active {
   background: var(--brass);
   border-color: var(--brass);
   color: #14120c;
@@ -1359,9 +1418,62 @@ input {
   min-width: 0;
 }
 .maps button .btn-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.fav-star {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 1;
+  color: rgba(242, 237, 226, 0.28);
+  cursor: pointer;
+  padding-right: 1px;
+  transition: color 0.12s, transform 0.12s;
+}
+.fav-star:hover {
+  color: var(--brass);
+  transform: scale(1.15);
+}
+.fav-star.active {
+  color: var(--brass);
+}
+.maps button.selected .fav-star {
+  color: rgba(20, 18, 12, 0.4);
+}
+.maps button.selected .fav-star.active {
+  color: #6b4700;
+}
+.plane-group-favs .plane-group-label {
+  color: var(--hud);
+}
+.roster-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 10px;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.roster-empty p {
+  margin: 0;
+}
+.roster-clear-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #14120c;
+  background: var(--brass);
+  border: 1px solid var(--brass);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.roster-clear-btn:hover {
+  filter: brightness(1.08);
 }
 .maps button:hover {
   background: var(--bg-surface-hover);

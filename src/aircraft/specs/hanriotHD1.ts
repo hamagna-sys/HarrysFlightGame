@@ -18,6 +18,8 @@ export const hanriotHD1: AircraftSpec = {
   name: 'Hanriot HD.1',
   shortName: 'Hanriot HD.1',
   description: 'French-designed 1917 rotary fighter beloved by Belgian and Italian aces. Exceptionally clean, agile and sweet-handling with forgiving controls and a tight turn.',
+  country: 'France',
+  side: 'Allies',
   year: 1917,
   era: 'WW1',
   tier: 2,

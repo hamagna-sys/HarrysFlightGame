@@ -21,6 +21,8 @@ export const sopwithSalamander: AircraftSpec = {
   shortName: 'Salamander',
   description:
     'Armoured 1918 Sopwith trench-fighter powered by a 230 hp Bentley BR2 rotary. Wraps pilot and fuel in 295 kg of steel plate, hauling 2,000 rounds of .303 and four Cooper bombs.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1918,
   era: 'WW1',
   tier: 3,

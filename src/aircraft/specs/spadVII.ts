@@ -19,6 +19,8 @@ export const spadVII: AircraftSpec = {
   name: 'SPAD VII',
   shortName: 'SPAD VII',
   description: 'French 1916 inline fighter with a 180 hp Hispano-Suiza V8. Lighter and cleaner than the SPAD XIII: fast, strong in a dive, and deadly in boom-and-zoom.',
+  country: 'France',
+  side: 'Allies',
   year: 1916,
   era: 'WW1',
   tier: 2,

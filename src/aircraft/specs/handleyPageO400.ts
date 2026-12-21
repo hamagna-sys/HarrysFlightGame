@@ -18,6 +18,8 @@ export const handleyPageO400: AircraftSpec = {
   name: 'Handley Page O/400',
   shortName: 'Handley Page O/400',
   description: 'British 1918 twin-engine heavy night bomber with two 360 hp Rolls-Royce Eagle V12s. Massive 30.5 m wingspan, rock-steady and slow to roll.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1918,
   era: 'WW1',
   tier: 4,

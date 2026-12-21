@@ -18,6 +18,8 @@ export const rolandCII: AircraftSpec = {
   name: 'LFG Roland C.II "Walfisch"',
   shortName: 'Roland C.II',
   description: 'German 1916 streamlined "Whale" reconnaissance biplane with a 160 hp Mercedes inline. Its deep wrapped-plywood monocoque hull eliminates cabane struts for blistering 1916 speed, paired with a forward Spandau, raised rear Parabellum, and light bombs.',
+  country: 'Germany',
+  side: 'Central',
   year: 1916,
   era: 'WW1',
   tier: 2,

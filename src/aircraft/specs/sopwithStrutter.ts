@@ -19,6 +19,8 @@ export const sopwithStrutter: AircraftSpec = {
   name: 'Sopwith 1½ Strutter',
   shortName: '1½ Strutter',
   description: 'British 1916 two-seat recon and light bomber with a 130 hp Clerget rotary. Britain\'s first synchronised-gun aircraft, named for its signature W-shaped centre-section struts.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1916,
   era: 'WW1',
   tier: 2,

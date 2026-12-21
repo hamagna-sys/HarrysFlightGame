@@ -18,6 +18,8 @@ export const aviatikDI: AircraftSpec = {
   shortName: 'Aviatik D.I',
   description:
     'Compact Austro-Hungarian "Berg" fighter with a 200 hp Austro-Daimler inline engine and autumn-camo wings. Crisp roll rate and lively energy-fighting agility.',
+  country: 'Austria-Hungary',
+  side: 'Central',
   year: 1917,
   era: 'WW1',
   tier: 3,

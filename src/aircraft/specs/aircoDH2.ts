@@ -21,6 +21,8 @@ export const aircoDH2: AircraftSpec = {
   name: 'Airco DH.2',
   shortName: 'DH.2',
   description: 'British 1916 single-seat pusher scout with a 100 hp Gnome rotary behind the pilot. Clear forward view, unsynchronised nose Lewis gun, and nimble low-speed tail authority.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1916,
   era: 'WW1',
   tier: 1,

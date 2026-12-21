@@ -22,6 +22,8 @@ export const moraneSaulnierN: AircraftSpec = {
   shortName: 'Morane N',
   description:
     'French 1915 "Bullet" mid-wing monoplane with an 80 hp Le Rhône rotary, giant spinner, and an unsynchronised Hotchkiss MG firing through steel propeller deflector wedges.',
+  country: 'France',
+  side: 'Allies',
   year: 1915,
   era: 'WW1',
   tier: 1,

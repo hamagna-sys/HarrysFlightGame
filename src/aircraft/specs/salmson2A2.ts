@@ -19,6 +19,8 @@ export const salmson2A2: AircraftSpec = {
   name: 'Salmson 2A2',
   shortName: 'Salmson 2A2',
   description: 'French 1917 armed reconnaissance biplane with a 260 hp Salmson 9Z water-cooled radial. Fast and steady at altitude, pairing a forward Vickers and light bombs with a twin-Lewis rear turret.',
+  country: 'France',
+  side: 'Allies',
   year: 1917,
   era: 'WW1',
   tier: 3,

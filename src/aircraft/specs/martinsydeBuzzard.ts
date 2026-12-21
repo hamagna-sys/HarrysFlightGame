@@ -20,6 +20,8 @@ export const martinsydeBuzzard: AircraftSpec = {
   shortName: 'Buzzard',
   description:
     'Late-war British 300 hp Hispano-Suiza V8 interceptor — the fastest British fighter of WW1. Blistering speed, strong climb, and rock-solid high-speed diving.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1918,
   era: 'WW1',
   tier: 4,

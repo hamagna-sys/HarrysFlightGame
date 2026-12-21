@@ -18,6 +18,8 @@ export const halberstadtCLII: AircraftSpec = {
   name: 'Halberstadt CL.II',
   shortName: 'Halb. CL.II',
   description: 'German 1917 two-seat escort and ground-attack biplane with a 160 hp Mercedes inline. Agile for a two-seater, with a forward Spandau, raised rear Parabellum turret, and light bombs.',
+  country: 'Germany',
+  side: 'Central',
   year: 1917,
   era: 'WW1',
   tier: 2,

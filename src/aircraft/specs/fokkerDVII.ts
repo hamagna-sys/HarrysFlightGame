@@ -22,6 +22,8 @@ export const fokkerDVII: AircraftSpec = {
   name: 'Fokker D.VII',
   shortName: 'Fokker D.VII',
   description: 'German biplane fighter with a 185 hp BMW engine. Steady, easy to fly and turns well both ways; it hangs on its propeller where others drop a wing.',
+  country: 'Germany',
+  side: 'Central',
   year: 1918,
   era: 'WW1',
   tier: 4,

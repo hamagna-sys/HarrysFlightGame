@@ -19,6 +19,8 @@ export const junkersDI: AircraftSpec = {
   name: 'Junkers D.I',
   shortName: 'Junkers D.I',
   description: 'German 1918 all-metal low-wing monoplane with a 185 hp BMW inline. Clean, blisteringly fast and super strong in a dive.',
+  country: 'Germany',
+  side: 'Central',
   year: 1918,
   era: 'WW1',
   tier: 4,

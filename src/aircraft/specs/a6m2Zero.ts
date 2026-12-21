@@ -12,6 +12,8 @@ export const a6m2Zero: AircraftSpec = {
   name: 'A6M2 Zero',
   shortName: 'A6M2 Zero',
   description: 'Imperial Japanese carrier fighter with a Sakae radial. Unmatched turn rate, crisp climb, and twin 20 mm cannons, but no armour — avoid high-speed dives and enemy guns.',
+  country: 'Japan',
+  side: 'Axis',
   year: 1940,
   era: 'WW2',
   tier: 2,

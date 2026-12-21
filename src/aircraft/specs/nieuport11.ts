@@ -19,6 +19,8 @@ export const nieuport11: AircraftSpec = {
   name: 'Nieuport 11 "Bébé"',
   shortName: 'Nieuport 11',
   description: 'Tiny 1916 French sesquiplane scout with an 80 hp Le Rhône rotary and an over-wing Lewis gun. Featherweight, nimble, and built to out-turn the Fokker Scourge.',
+  country: 'France',
+  side: 'Allies',
   year: 1916,
   era: 'WW1',
   tier: 1,

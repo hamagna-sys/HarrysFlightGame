@@ -20,6 +20,8 @@ export const moraneSaulnierAI: AircraftSpec = {
   shortName: 'Morane AI',
   description:
     'French 1917 swept-wing parasol monoplane fighter with a 160 hp Gnome Monosoupape rotary and twin Vickers. Blistering 221 km/h speed, crisp roll, and strong climb.',
+  country: 'France',
+  side: 'Allies',
   year: 1917,
   era: 'WW1',
   tier: 3,

@@ -20,6 +20,8 @@ export const caproniCa3: AircraftSpec = {
   shortName: 'Caproni Ca.3',
   description:
     'Italian 1916 three-engine twin-boom heavy bomber with two tractor and one central pusher Isotta-Fraschini inline engines. Wide three-bay wings, triple rudders, and steady heavy-bomber handling.',
+  country: 'Italy',
+  side: 'Allies',
   year: 1916,
   era: 'WW1',
   tier: 3,

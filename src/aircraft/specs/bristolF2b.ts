@@ -19,6 +19,8 @@ export const bristolF2b: AircraftSpec = {
   name: 'Bristol F.2b Fighter',
   shortName: 'Bristol F.2b',
   description: 'British 1917 two-seat fighter ("Brisfit") with a 275 hp Rolls-Royce Falcon V12. Fights like a scout up front with a Vickers while its rear gunner covers the tail with twin Lewis guns.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1917,
   era: 'WW1',
   tier: 3,

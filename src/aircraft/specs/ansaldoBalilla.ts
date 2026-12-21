@@ -20,6 +20,8 @@ export const ansaldoBalilla: AircraftSpec = {
   shortName: 'Balilla',
   description:
     'Compact 1918 Italian speed interceptor powered by a 220 hp SPA 6A inline-6. Sleek varnished-plywood triangular fuselage, brisk top speed, and strong diving structure.',
+  country: 'Italy',
+  side: 'Allies',
   year: 1918,
   era: 'WW1',
   tier: 4,

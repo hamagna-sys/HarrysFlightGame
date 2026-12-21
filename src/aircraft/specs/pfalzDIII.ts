@@ -19,6 +19,8 @@ export const pfalzDIII: AircraftSpec = {
   shortName: 'Pfalz D.III',
   description:
     'Sleek Silbergrau German fighter with a laminated Wickelrumpf fuselage and rigid two-spar lower wing. Modest climb, but built like a tank for fearless high-speed dives.',
+  country: 'Germany',
+  side: 'Central',
   year: 1917,
   era: 'WW1',
   tier: 2,

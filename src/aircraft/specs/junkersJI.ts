@@ -21,6 +21,8 @@ export const junkersJI: AircraftSpec = {
   shortName: 'Junkers J.I',
   description:
     'Iconic 1917 German all-metal armoured ground-attack sesquiplane ("Möbelwagen") with a 200 hp Benz Bz.IV inline. Heavy and slow to climb, but its 5 mm steel bathtub and corrugated cantilever wings shrug off punishing fire.',
+  country: 'Germany',
+  side: 'Central',
   year: 1917,
   era: 'WW1',
   tier: 3,

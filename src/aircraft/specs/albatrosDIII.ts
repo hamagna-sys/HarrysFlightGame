@@ -19,6 +19,8 @@ export const albatrosDIII: AircraftSpec = {
   shortName: 'Albatros D.III',
   description:
     'The "Bloody April" 1917 German sesquiplane fighter with a 160 hp Mercedes inline-6 and twin Spandaus. Agile, well-armed all-rounder — just mind the lower wing in steep dives.',
+  country: 'Germany',
+  side: 'Central',
   year: 1917,
   era: 'WW1',
   tier: 2,

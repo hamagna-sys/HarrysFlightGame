@@ -21,6 +21,8 @@ export const aircoDH5: AircraftSpec = {
   shortName: 'DH.5',
   description:
     'British 1917 backward-staggered biplane fighter with a 110 hp Le Rhône rotary. Superb forward cockpit view, agile low-level handling, a single Vickers gun, and light Cooper bombs for trench-strafing.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1917,
   era: 'WW1',
   tier: 2,

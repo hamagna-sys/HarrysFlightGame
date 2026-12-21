@@ -18,6 +18,8 @@ export const fokkerEIII: AircraftSpec = {
   name: 'Fokker E.III Eindecker',
   shortName: 'Eindecker',
   description: 'German 1915 monoplane with a 100 hp rotary and one synchronised gun. Slow and historic: gentle stall, wide turning, fragile in a dive.',
+  country: 'Germany',
+  side: 'Central',
   year: 1915,
   era: 'WW1',
   tier: 1,

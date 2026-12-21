@@ -19,6 +19,8 @@ export const sopwithPup: AircraftSpec = {
   name: 'Sopwith Pup',
   shortName: 'Pup',
   description: 'British 1916 biplane fighter with an 80 hp Le Rhône rotary and one Vickers gun. Featherweight, forgiving, and a sublime turn fighter.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1916,
   era: 'WW1',
   tier: 1,

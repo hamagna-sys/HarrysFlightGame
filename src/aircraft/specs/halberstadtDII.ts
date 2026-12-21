@@ -19,6 +19,8 @@ export const halberstadtDII: AircraftSpec = {
   shortName: 'Halb. D.II',
   description:
     'Early 1916 German two-bay biplane fighter with a 120 hp Mercedes inline and finless comma tail. Replaced the Eindecker: sturdy in a dive, gentle stall, and nimble in a turn.',
+  country: 'Germany',
+  side: 'Central',
   year: 1916,
   era: 'WW1',
   tier: 1,

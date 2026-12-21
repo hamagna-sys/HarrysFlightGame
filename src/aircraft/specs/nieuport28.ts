@@ -19,6 +19,8 @@ export const nieuport28: AircraftSpec = {
   name: 'Nieuport 28',
   shortName: 'Nieuport 28',
   description: 'Sleek 1918 French rotary fighter flown by the AEF 94th Aero Squadron. Powered by a 160 hp Gnome Monosoupape with twin port-side Vickers: fast, crisp, and agile, but watch steep dives.',
+  country: 'France',
+  side: 'Allies',
   year: 1918,
   era: 'WW1',
   tier: 3,

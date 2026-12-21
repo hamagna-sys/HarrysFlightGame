@@ -20,6 +20,8 @@ export const fokkerDr1: AircraftSpec = {
   name: 'Fokker Dr.I',
   shortName: 'Fokker Dr.I',
   description: 'German triplane with a 110 hp rotary. Slow, but climbs and turns like nothing else.',
+  country: 'Germany',
+  side: 'Central',
   year: 1917,
   era: 'WW1',
   tier: 3,

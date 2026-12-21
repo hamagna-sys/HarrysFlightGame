@@ -19,6 +19,8 @@ export const rafRE8: AircraftSpec = {
   name: 'Royal Aircraft Factory RE.8',
   shortName: 'RE.8',
   description: 'British 1917 artillery-reconnaissance two-seater ("Harry Tate") with a 140 hp RAF 4a air-cooled V12, unequal-span wings, and towering "cow-horn" over-wing exhaust stacks.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1917,
   era: 'WW1',
   tier: 2,

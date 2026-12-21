@@ -20,6 +20,8 @@ export const sikorskyS16: AircraftSpec = {
   shortName: 'Sikorsky S-16',
   description:
     'Imperial Russian 1916 escort biplane by Igor Sikorsky with a 100 hp Gnome Monosoupape rotary and one synchronised 7.7 mm MG. Slow, but feather-gentle at the stall and a tight, nimble turner.',
+  country: 'Russia',
+  side: 'Allies',
   year: 1916,
   era: 'WW1',
   tier: 1,

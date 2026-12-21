@@ -22,6 +22,8 @@ export const siemensSchuckertDIII: AircraftSpec = {
   shortName: 'SSW D.III',
   description:
     'Stubby 1918 German interceptor with a counter-rotating 160 hp bi-rotary and huge 4-blade propeller. Fastest climber of WW1, nimble with 4 ailerons and minimal rotary torque.',
+  country: 'Germany',
+  side: 'Central',
   year: 1918,
   era: 'WW1',
   tier: 4,

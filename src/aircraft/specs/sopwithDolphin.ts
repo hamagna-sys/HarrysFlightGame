@@ -18,6 +18,8 @@ export const sopwithDolphin: AircraftSpec = {
   name: 'Sopwith Dolphin',
   shortName: 'Dolphin',
   description: 'British 1918 biplane with a 200 hp Hispano-Suiza V8 and backward-staggered wings. Fast, nimble and a strong climber with an open top-wing view.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1918,
   era: 'WW1',
   tier: 4,

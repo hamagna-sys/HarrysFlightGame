@@ -62,8 +62,18 @@
             </div>
 
             <div class="roster-toolbar">
-              <div class="era-filter"></div>
-              <div class="plane-sort"></div>
+              <div class="plane-search-wrap">
+                <input type="search" class="plane-search" placeholder="Search name, nation, niche…" aria-label="Search aircraft" autocomplete="off" spellcheck="false" />
+                <button type="button" class="plane-search-clear hidden" aria-label="Clear search" title="Clear search">✕</button>
+              </div>
+              <div class="filter-row">
+                <div class="era-filter"></div>
+                <div class="side-filter"></div>
+              </div>
+              <div class="filter-row">
+                <div class="role-filter"></div>
+              </div>
+              <div class="plane-sort" aria-label="Group aircraft by"></div>
             </div>
 
             <div class="roster-scroll">

@@ -20,6 +20,8 @@ export const ansaldoSVA: AircraftSpec = {
   shortName: 'Ansaldo SVA',
   description:
     'One of the fastest aircraft of WW1 — famous for the 1918 raid over Vienna. Wire-free rigid Warren-truss biplane wings, 200 hp SPA 6A inline-6, 230 km/h speed, and 2×25 kg bombs.',
+  country: 'Italy',
+  side: 'Allies',
   year: 1918,
   era: 'WW1',
   tier: 4,

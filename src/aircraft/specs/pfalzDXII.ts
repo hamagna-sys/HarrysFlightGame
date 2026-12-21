@@ -21,6 +21,8 @@ export const pfalzDXII: AircraftSpec = {
   shortName: 'Pfalz D.XII',
   description:
     'Late-war German two-bay biplane with a 180 hp Mercedes D.IIIaü and wrapped plywood fuselage. Built like a tank for steep high-speed dives.',
+  country: 'Germany',
+  side: 'Central',
   year: 1918,
   era: 'WW1',
   tier: 4,

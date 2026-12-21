@@ -19,6 +19,8 @@ export const phonixDI: AircraftSpec = {
   shortName: 'Phönix D.I',
   description:
     'Rugged Austro-Hungarian fighter with a 200 hp Hiero inline engine, deep varnished plywood fuselage, and swept-back wings. Sturdy in a dive with steady, forgiving handling.',
+  country: 'Austria-Hungary',
+  side: 'Central',
   year: 1917,
   era: 'WW1',
   tier: 3,

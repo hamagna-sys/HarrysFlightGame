@@ -21,6 +21,8 @@ export const bristolM1C: AircraftSpec = {
   shortName: 'Bristol M.1C',
   description:
     'Rare, ultra-sleek British 1917 wire-braced monoplane fighter with a 110 hp Le Rhône rotary and huge spinner. Blistering 209 km/h speed and crisp climb on low power.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1917,
   era: 'WW1',
   tier: 3,

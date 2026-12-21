@@ -22,6 +22,8 @@ export const sopwithCamel: AircraftSpec = {
   name: 'Sopwith Camel F.1',
   shortName: 'Camel',
   description: 'British WWI biplane fighter with a 130 hp Clerget rotary engine. Agile, tricky, deadly.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1917,
   era: 'WW1',
   tier: 3,

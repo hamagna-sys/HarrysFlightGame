@@ -20,6 +20,8 @@ export const rolandDVI: AircraftSpec = {
   shortName: 'Roland D.VI',
   description:
     'Late-war German clinker-built boat-hull fighter with a 200 hp Benz Bz.IIIa. Light, nimble, and fast-climbing with superb pilot visibility.',
+  country: 'Germany',
+  side: 'Central',
   year: 1918,
   era: 'WW1',
   tier: 4,

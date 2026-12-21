@@ -7,6 +7,7 @@
  */
 export type AircraftEra = 'WW1' | 'Interwar' | 'WW2' | 'Cold War' | 'Modern';
 export type AircraftPlaneType = 'Fighter' | 'Attack' | 'Bomber' | 'Recon' | 'Seaplane';
+export type AircraftSide = 'Allies' | 'Central' | 'Axis';
 export type AircraftTier = 1 | 2 | 3 | 4;
 
 /**
@@ -31,6 +32,10 @@ export interface AircraftSpec {
   /** Short name for buttons, e.g. "Camel". Defaults to name. */
   shortName?: string;
   description: string;
+  /** Country of origin (e.g. "Britain", "Germany", "France"). */
+  country?: string;
+  /** Historical faction ("Allies", "Central" in WW1, "Axis" in WW2). */
+  side?: AircraftSide;
   /** Service entry year (e.g. 1917), used for Era / Year sorting on the start screen. */
   year?: number;
   /** Historical era; inferred from `year` if omitted. */

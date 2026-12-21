@@ -19,6 +19,8 @@ export const zeppelinStaakenRVI: AircraftSpec = {
   shortName: 'Staaken R.VI',
   description:
     'German 1917 four-engine Riesenflugzeug giant bomber with two tandem push-pull wing nacelles (1,040 hp). Colossal 42.2 m wingspan, glazed flight deck, three defensive turrets, and a massive 1,800 kg bomb load.',
+  country: 'Germany',
+  side: 'Central',
   year: 1917,
   era: 'WW1',
   tier: 4,

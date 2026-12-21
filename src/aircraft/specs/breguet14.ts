@@ -19,6 +19,8 @@ export const breguet14: AircraftSpec = {
   name: 'Breguet 14',
   shortName: 'Breguet 14',
   description: 'French 1917 light day bomber with a 300 hp Renault V12 and rugged duralumin frame. Carries eight 25 kg bombs on under-wing Michelin racks with a forward Vickers and twin-Lewis rear turret.',
+  country: 'France',
+  side: 'Allies',
   year: 1917,
   era: 'WW1',
   tier: 3,

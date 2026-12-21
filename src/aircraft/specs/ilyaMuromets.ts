@@ -20,6 +20,8 @@ export const ilyaMuromets: AircraftSpec = {
   shortName: 'Ilya Muromets',
   description:
     'Imperial Russian 1914 four-engine heavy bomber with four 150 hp inline-6 tractor engines abreast on the lower wing. Huge 29.8 m unequal-span biplane wings, glazed salon nose, triple rudders, and dorsal + tail stinger gunners.',
+  country: 'Russia',
+  side: 'Allies',
   year: 1914,
   era: 'WW1',
   tier: 3,

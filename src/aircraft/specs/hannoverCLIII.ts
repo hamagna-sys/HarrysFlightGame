@@ -17,6 +17,8 @@ export const hannoverCLIII: AircraftSpec = {
   name: 'Hannover CL.III',
   shortName: 'Hannover CL.III',
   description: 'German 1918 two-seat escort and ground-attack biplane with a 180 hp Argus As.III inline and signature biplane tail. Nimble as a fighter, with a clear rear firing arc for its Parabellum gunner and light bombs.',
+  country: 'Germany',
+  side: 'Central',
   year: 1918,
   era: 'WW1',
   tier: 3,

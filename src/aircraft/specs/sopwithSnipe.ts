@@ -21,6 +21,8 @@ export const sopwithSnipe: AircraftSpec = {
   name: 'Sopwith Snipe',
   shortName: 'Snipe',
   description: 'Late-war British dogfighter with a 230 hp Bentley BR2 rotary and twin Vickers guns. Climbs hard, turns fast, and cures the Camel’s vicious spin.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1918,
   era: 'WW1',
   tier: 4,

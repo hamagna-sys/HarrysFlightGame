@@ -17,6 +17,8 @@ export const gothaGV: AircraftSpec = {
   name: 'Gotha G.V',
   shortName: 'Gotha G.V',
   description: 'German 1917 twin-engine heavy bomber with two 260 hp Mercedes pusher engines. Huge swept wings, steady and deliberate on the controls.',
+  country: 'Germany',
+  side: 'Central',
   year: 1917,
   era: 'WW1',
   tier: 3,

@@ -21,6 +21,8 @@ export const hansaBrandenburgDI: AircraftSpec = {
   shortName: 'Brandenburg D.I',
   description:
     'Austro-Hungarian 1916 "Star-Strutter" fighter with a 160 hp Austro-Daimler inline-6 and an over-wing coffin-pod Schwarzlose MG. Wire-free rigid star truss, fast and sturdy in dives.',
+  country: 'Austria-Hungary',
+  side: 'Central',
   year: 1916,
   era: 'WW1',
   tier: 2,

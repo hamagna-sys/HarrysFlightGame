@@ -20,6 +20,8 @@ export const rafFE2b: AircraftSpec = {
   name: 'Royal Aircraft Factory FE.2b',
   shortName: 'FE.2b',
   description: 'British 1916 two-seat pusher fighter/recon biplane with a 160 hp Beardmore inline engine. No fixed pilot guns — armed with a nose observer turret, rear over-wing gun, and light bombs.',
+  country: 'Britain',
+  side: 'Allies',
   year: 1916,
   era: 'WW1',
   tier: 1,
