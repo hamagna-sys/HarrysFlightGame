@@ -276,4 +276,67 @@ describe('Intercept / Defend mission', () => {
     }
     expect(bullets.bullets.length).toBeGreaterThan(0);
   });
+
+  it('splits Raid / Escort enemy interceptors into 3 bomber hunters and 2 fighter sweepers, and peels hunters when threatened', () => {
+    const scene = new Scene();
+    const player = new Combatant(se5a, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(0, 540, 2550), 0, se5a.cruiseSpeed, 0.8);
+
+    const battle = new Battle(scene, flatGround, player, spadXIII, 5, {}, [], missionCfg('raid-escort'));
+    battle.reset();
+
+    const hunters = battle.enemies.filter((u) => u.bomberHunter);
+    const sweepers = battle.enemies.filter((u) => !u.bomberHunter);
+    expect(hunters).toHaveLength(3);
+    expect(sweepers).toHaveLength(2);
+
+    // Park player fighter well ahead of the 3 Allied bombers (much closer to the enemy interceptors, but outside 480 m).
+    const enemyPos = hunters[0].combatant.fm.position;
+    player.fm.reset(new Vector3(enemyPos.x, enemyPos.y, enemyPos.z + 900), 0, se5a.cruiseSpeed, 0.8);
+
+    // All 3 bomber hunters still commit to the 3 Allied bombers (spread via huntIndex).
+    const hunterTargets = hunters.map((h) => battle.pickTargetFor(h));
+    expect(hunterTargets.every((t) => t && t.spec.planeType === 'Bomber')).toBe(true);
+    expect(new Set(hunterTargets).size).toBe(3);
+
+    // Sweepers still go after fighters/player instead of bombers.
+    for (const s of sweepers) {
+      const target = battle.pickTargetFor(s);
+      expect(target?.spec.planeType).not.toBe('Bomber');
+    }
+
+    // Move player within 320 m behind hunter[0], nose pointed straight at it -> hunter breaks off to defend itself!
+    const h0 = hunters[0];
+    const h0Pos = h0.combatant.fm.position;
+    player.fm.reset(new Vector3(h0Pos.x, h0Pos.y, h0Pos.z + 320), 0, se5a.cruiseSpeed, 0.8);
+    expect(battle.pickTargetFor(h0)).toBe(player);
+  });
+
+  it('splits Intercept / Defend Allied AI interceptors into 2 bomber hunters and 1 fighter sweeper', () => {
+    const scene = new Scene();
+    const player = new Combatant(se5a, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(0, 540, 2550), 0, se5a.cruiseSpeed, 0.8);
+
+    const battle = new Battle(scene, flatGround, player, spadXIII, 5, {}, [], missionCfg('intercept-defend'));
+    battle.reset();
+
+    const hunters = battle.allies.filter((u) => u.bomberHunter);
+    const sweepers = battle.allies.filter((u) => !u.bomberHunter);
+    expect(hunters).toHaveLength(2);
+    expect(sweepers).toHaveLength(1);
+
+    // Place forward enemy sweepers closer to the Allied interceptors (outside 480 m) than the enemy bombers.
+    const aPos = hunters[0].combatant.fm.position;
+    for (const e of battle.enemies) {
+      if (e.role !== 'bomber') {
+        e.combatant.fm.reset(new Vector3(aPos.x, aPos.y, aPos.z - 900), Math.PI, spadXIII.cruiseSpeed, 0.8);
+      }
+    }
+
+    // Allied bomber hunters still prioritize the inbound enemy bombers; the Allied sweeper targets an enemy fighter.
+    for (const h of hunters) expect(battle.pickTargetFor(h)?.spec.planeType).toBe('Bomber');
+    expect(battle.pickTargetFor(sweepers[0])?.spec.planeType).not.toBe('Bomber');
+  });
 });

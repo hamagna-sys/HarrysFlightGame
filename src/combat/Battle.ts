@@ -34,6 +34,8 @@ const WRECK_TIME = 5;
 const MISSION_FIGHTER_RESPAWN_TIME = 18;
 /** Distance (m) within which an escort fighter breaks formation to intercept threats to its bomber. */
 const ESCORT_ENGAGE_RANGE = 1150;
+/** Distance (m) within which a Bomber Hunter breaks off its bomber run to fend off an attacking fighter. */
+const HUNTER_DEFEND_RANGE = 480;
 /** Cruise altitudes (m AGL) for heavy bomber raids. */
 const RAID_BOMBER_AGL = 460;
 const INTERCEPT_BOMBER_AGL = 490;
@@ -55,6 +57,8 @@ interface AiUnit {
   escort?: boolean;
   escortSlot?: -1 | 1;
   escortIndex?: number;
+  bomberHunter?: boolean;
+  huntIndex?: number;
   formationLateral?: number;
   fighterPilot?: EnemyPilot;
   bomberPilot?: BomberPilot;
@@ -206,19 +210,19 @@ export class Battle {
         this.spawnMissionUnit('player', 'fighter', sopwithTriplane, 0, false, true, -1, 140, 2);
       }
 
-      // 5 enemy interceptors scrambling forward from the defended enemy base (+3 finite reserves).
+      // 5 enemy interceptors (+3 finite reserves): 3 dedicated bomber hunters + 2 fighter sweepers.
       if (ww2Match) {
-        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -360, false, false, -1, 260);
-        this.spawnMissionUnit('enemy', 'fighter', bf109E, -160, false, false, -1, 340);
-        this.spawnMissionUnit('enemy', 'fighter', a6m2Zero, 0, false, false, 1, 400);
-        this.spawnMissionUnit('enemy', 'fighter', bf109E, 160, false, false, 1, 340);
-        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, 360, false, false, 1, 260);
+        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -360, false, false, -1, 260, 0, 0, true, 0);
+        this.spawnMissionUnit('enemy', 'fighter', bf109E, -160, false, false, -1, 340, 0, 0, false, 0);
+        this.spawnMissionUnit('enemy', 'fighter', a6m2Zero, 0, false, false, 1, 400, 0, 0, true, 1);
+        this.spawnMissionUnit('enemy', 'fighter', bf109E, 160, false, false, 1, 340, 0, 0, false, 0);
+        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, 360, false, false, 1, 260, 0, 0, true, 2);
       } else {
-        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -360, false, false, -1, 260);
-        this.spawnMissionUnit('enemy', 'fighter', fokkerDVII, -160, false, false, -1, 340);
-        this.spawnMissionUnit('enemy', 'fighter', albatrosDV, 0, false, false, 1, 400);
-        this.spawnMissionUnit('enemy', 'fighter', fokkerDr1, 160, false, false, 1, 340);
-        this.spawnMissionUnit('enemy', 'fighter', fokkerDVIII, 360, false, false, 1, 260);
+        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -360, false, false, -1, 260, 0, 0, true, 0);
+        this.spawnMissionUnit('enemy', 'fighter', fokkerDVII, -160, false, false, -1, 340, 0, 0, false, 0);
+        this.spawnMissionUnit('enemy', 'fighter', albatrosDV, 0, false, false, 1, 400, 0, 0, true, 1);
+        this.spawnMissionUnit('enemy', 'fighter', fokkerDr1, 160, false, false, 1, 340, 0, 0, false, 0);
+        this.spawnMissionUnit('enemy', 'fighter', fokkerDVIII, 360, false, false, 1, 260, 0, 0, true, 2);
       }
     } else if (this.mission?.kind === 'intercept-defend') {
       this.groundTargets.spawnMissionBase('player', this.mission.friendly, DEFEND_ALLIED_BASE_HP, 2);
@@ -226,15 +230,15 @@ export class Battle {
       this.alliedFighterReserves = 2;
       this.enemyFighterReserves = 0;
 
-      // Allied defense: player + 3 friendly interceptors climbing out to meet the inbound raid.
+      // Allied defense: player + 3 friendly interceptors (2 bomber hunters + 1 escort sweeper).
       if (ww2Match) {
-        this.spawnMissionUnit('player', 'fighter', spitfireMkIa, -260, false, false, -1, 220);
-        this.spawnMissionUnit('player', 'fighter', p40Warhawk, 0, false, false, 1, 300);
-        this.spawnMissionUnit('player', 'fighter', spitfireMkIa, 260, false, false, 1, 220);
+        this.spawnMissionUnit('player', 'fighter', spitfireMkIa, -260, false, false, -1, 220, 0, 0, true, 0);
+        this.spawnMissionUnit('player', 'fighter', p40Warhawk, 0, false, false, 1, 300, 0, 0, false, 0);
+        this.spawnMissionUnit('player', 'fighter', spitfireMkIa, 260, false, false, 1, 220, 0, 0, true, 1);
       } else {
-        this.spawnMissionUnit('player', 'fighter', se5a, -260, false, false, -1, 220);
-        this.spawnMissionUnit('player', 'fighter', spadXIII, 0, false, false, 1, 300);
-        this.spawnMissionUnit('player', 'fighter', sopwithDolphin, 260, false, false, 1, 220);
+        this.spawnMissionUnit('player', 'fighter', se5a, -260, false, false, -1, 220, 0, 0, true, 0);
+        this.spawnMissionUnit('player', 'fighter', spadXIII, 0, false, false, 1, 300, 0, 0, false, 0);
+        this.spawnMissionUnit('player', 'fighter', sopwithDolphin, 260, false, false, 1, 220, 0, 0, true, 1);
       }
 
       // Enemy raid: 4 heavy bombers in diamond box + 5 heavy escort fighters (3 close escorts + 2 forward sweep).
@@ -316,6 +320,8 @@ export class Battle {
     forwardOffset = 0,
     escortIndex = 0,
     formationLateral = 0,
+    bomberHunter = false,
+    huntIndex = 0,
   ): Combatant {
     const m = this.mission!;
     const homeSite = team === 'player' ? m.friendly : m.enemy;
@@ -369,6 +375,8 @@ export class Battle {
       escort,
       escortSlot,
       escortIndex,
+      bomberHunter,
+      huntIndex,
       formationLateral,
       fighterPilot: role === 'fighter' ? new EnemyPilot(c, 0.5) : undefined,
       bomberPilot,
@@ -382,14 +390,59 @@ export class Battle {
     return c;
   }
 
-  /** Pick the highest-priority living hostile for an AI fighter (prefers hostile bombers or nearest threat). */
-  private pickTargetFor(self: Combatant): Combatant | null {
+  /**
+   * Pick the highest-priority living hostile for an AI fighter based on its mission role:
+   * - Bomber Hunters stay locked on hostile bombers (spread across the formation) unless a hostile
+   *   fighter closes inside HUNTER_DEFEND_RANGE pointing at them (peeling them off the bombers).
+   * - Fighter Sweepers prioritize opposing fighters and escorts, mopping up bombers only if clear.
+   */
+  pickTargetFor(unit: AiUnit): Combatant | null {
+    const self = unit.combatant;
+    if (unit.bomberHunter) {
+      // Self-defense: if a hostile fighter closes in pointing at us, break off to fight them.
+      let attacker: Combatant | null = null;
+      let attackerDist = HUNTER_DEFEND_RANGE;
+      for (const c of this.all) {
+        if (c.team === self.team || !c.alive || c.spec.planeType === 'Bomber') continue;
+        const d = c.fm.position.distanceTo(self.fm.position);
+        if (d >= attackerDist) continue;
+        _drift.subVectors(self.fm.position, c.fm.position).divideScalar(Math.max(1e-4, d));
+        c.fm.forward(_fwd);
+        if (_fwd.dot(_drift) > 0.72) {
+          attackerDist = d;
+          attacker = c;
+        }
+      }
+      if (attacker) return attacker;
+
+      // Primary job: hunt hostile bombers, spread evenly across the formation via huntIndex.
+      const hostileBombers = this.all.filter(
+        (c) => c.team !== self.team && c.alive && c.spec.planeType === 'Bomber',
+      );
+      if (hostileBombers.length > 0) {
+        const assignedIdx = (unit.huntIndex ?? 0) % hostileBombers.length;
+        let bestBomber: Combatant | null = null;
+        let bestScore = Infinity;
+        for (let i = 0; i < hostileBombers.length; i++) {
+          const b = hostileBombers[i];
+          const d = b.fm.position.distanceTo(self.fm.position);
+          const score = d * (i === assignedIdx ? 0.65 : 1.0);
+          if (score < bestScore) {
+            bestScore = score;
+            bestBomber = b;
+          }
+        }
+        return bestBomber;
+      }
+    }
+
+    // Fighter sweepers (or hunters once all hostile bombers are down): prefer hostile fighters.
     let best: Combatant | null = null;
     let bestScore = Infinity;
     for (const c of this.all) {
       if (c.team === self.team || !c.alive) continue;
       const d = c.fm.position.distanceTo(self.fm.position);
-      const score = c.spec.planeType === 'Bomber' ? d * 0.72 : d;
+      const score = c.spec.planeType === 'Bomber' ? d * 1.8 : d;
       if (score < bestScore) {
         bestScore = score;
         best = c;
@@ -440,9 +493,9 @@ export class Battle {
               const threat = protectee ? this.pickThreatNear(protectee) : null;
               if (threat) u.fighterPilot.update(dt, threat, this.ground);
               else if (protectee) u.fighterPilot.escort(dt, protectee, this.ground, u.escortSlot ?? 1);
-              else u.fighterPilot.update(dt, this.pickTargetFor(u.combatant), this.ground);
+              else u.fighterPilot.update(dt, this.pickTargetFor(u), this.ground);
             } else {
-              u.fighterPilot.update(dt, this.mission ? this.pickTargetFor(u.combatant) : this.player, this.ground);
+              u.fighterPilot.update(dt, this.mission ? this.pickTargetFor(u) : this.player, this.ground);
             }
           }
         }
@@ -625,6 +678,8 @@ export class Battle {
                       0,
                       u.escortIndex ?? 0,
                       u.formationLateral ?? 0,
+                      !!u.bomberHunter,
+                      u.huntIndex ?? 0,
                     );
                   }
                 }
