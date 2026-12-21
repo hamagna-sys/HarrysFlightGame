@@ -1,27 +1,61 @@
 import type { AircraftModelFactory } from '../model/contract';
 import { createA6M2Zero } from './a6m2Zero';
 import { createAircoDH2 } from './aircoDH2';
+import { createAircoDH5 } from './aircoDH5';
+import { createAlbatrosDIII } from './albatrosDIII';
 import { createAlbatrosDV } from './albatrosDV';
+import { createAnsaldoBalilla } from './ansaldoBalilla';
+import { createAnsaldoSVA } from './ansaldoSVA';
+import { createAviatikDI } from './aviatikDI';
 import { createBf109E } from './bf109E';
+import { createBreguet14 } from './breguet14';
 import { createBristolF2b } from './bristolF2b';
+import { createBristolM1C } from './bristolM1C';
+import { createCaproniCa3 } from './caproniCa3';
 import { createFokkerDr1 } from './fokkerDr1';
 import { createFokkerDVII } from './fokkerDVII';
 import { createFokkerDVIII } from './fokkerDVIII';
 import { createFokkerEIII } from './fokkerEIII';
 import { createGothaGV } from './gothaGV';
 import { createHalberstadtCLII } from './halberstadtCLII';
+import { createHalberstadtDII } from './halberstadtDII';
 import { createHandleyPageO400 } from './handleyPageO400';
+import { createHannoverCLIII } from './hannoverCLIII';
+import { createHanriotHD1 } from './hanriotHD1';
+import { createHansaBrandenburgDI } from './hansaBrandenburgDI';
+import { createIlyaMuromets } from './ilyaMuromets';
 import { createJunkersDI } from './junkersDI';
+import { createJunkersJI } from './junkersJI';
+import { createMartinsydeBuzzard } from './martinsydeBuzzard';
+import { createMoraneSaulnierAI } from './moraneSaulnierAI';
+import { createMoraneSaulnierN } from './moraneSaulnierN';
+import { createNieuport11 } from './nieuport11';
 import { createNieuport17 } from './nieuport17';
+import { createNieuport28 } from './nieuport28';
 import { createP40Warhawk } from './p40Warhawk';
+import { createPfalzDIII } from './pfalzDIII';
+import { createPfalzDXII } from './pfalzDXII';
+import { createPhonixDI } from './phonixDI';
 import { createPlaceholderFighter } from './placeholderFighter';
 import { createRAFFE2b } from './rafFE2b';
+import { createRAFRE8 } from './rafRE8';
+import { createRolandCII } from './rolandCII';
+import { createRolandDVI } from './rolandDVI';
+import { createSalmson2A2 } from './salmson2A2';
 import { createSE5a } from './se5a';
+import { createSiemensSchuckertDIII } from './siemensSchuckertDIII';
+import { createSikorskyS16 } from './sikorskyS16';
 import { createSopwithCamel } from './sopwithCamel';
 import { createSopwithDolphin } from './sopwithDolphin';
+import { createSopwithPup } from './sopwithPup';
+import { createSopwithSalamander } from './sopwithSalamander';
+import { createSopwithSnipe } from './sopwithSnipe';
+import { createSopwithStrutter } from './sopwithStrutter';
 import { createSopwithTriplane } from './sopwithTriplane';
+import { createSpadVII } from './spadVII';
 import { createSpadXIII } from './spadXIII';
 import { createSpitfireMkIa } from './spitfireMkIa';
+import { createZeppelinStaakenRVI } from './zeppelinStaakenRVI';
 
 /**
  * Every aircraft model, by id. An AircraftSpec points at one of these with `modelId`.
@@ -42,12 +76,46 @@ export const MODELS: Record<string, AircraftModelFactory> = {
   'fokker-dviii': () => createFokkerDVIII(),
   'junkers-di': () => createJunkersDI(),
   'sopwith-dolphin': () => createSopwithDolphin(),
+  'sopwith-pup': () => createSopwithPup(),
+  'sopwith-snipe': () => createSopwithSnipe(),
+  'airco-dh5': () => createAircoDH5(),
+  'bristol-m1c': () => createBristolM1C(),
+  'martinsyde-buzzard': () => createMartinsydeBuzzard(),
+  'sopwith-salamander': () => createSopwithSalamander(),
+  'albatros-diii': () => createAlbatrosDIII(),
+  'pfalz-diii': () => createPfalzDIII(),
+  'pfalz-dxii': () => createPfalzDXII(),
+  'roland-dvi': () => createRolandDVI(),
+  'siemens-schuckert-diii': () => createSiemensSchuckertDIII(),
+  'halberstadt-dii': () => createHalberstadtDII(),
+  'nieuport-11': () => createNieuport11(),
+  'nieuport-28': () => createNieuport28(),
+  'spad-vii': () => createSpadVII(),
+  'hanriot-hd1': () => createHanriotHD1(),
+  'morane-saulnier-n': () => createMoraneSaulnierN(),
+  'morane-saulnier-ai': () => createMoraneSaulnierAI(),
+  'ansaldo-balilla': () => createAnsaldoBalilla(),
+  'ansaldo-sva': () => createAnsaldoSVA(),
+  'phonix-di': () => createPhonixDI(),
+  'aviatik-di': () => createAviatikDI(),
+  'hansa-brandenburg-di': () => createHansaBrandenburgDI(),
+  'sikorsky-s16': () => createSikorskyS16(),
   'airco-dh2': () => createAircoDH2(),
   'raf-fe2b': () => createRAFFE2b(),
   'bristol-f2b': () => createBristolF2b(),
   'halberstadt-clii': () => createHalberstadtCLII(),
+  'sopwith-strutter': () => createSopwithStrutter(),
+  'raf-re8': () => createRAFRE8(),
+  'hannover-cliii': () => createHannoverCLIII(),
+  'roland-cii': () => createRolandCII(),
+  'junkers-ji': () => createJunkersJI(),
+  'salmson-2a2': () => createSalmson2A2(),
+  'breguet-14': () => createBreguet14(),
   'gotha-gv': () => createGothaGV(),
   'handley-page-o400': () => createHandleyPageO400(),
+  'zeppelin-staaken-rvi': () => createZeppelinStaakenRVI(),
+  'caproni-ca3': () => createCaproniCa3(),
+  'ilya-muromets': () => createIlyaMuromets(),
   'a6m2-zero': () => createA6M2Zero(),
   'spitfire-mk1a': () => createSpitfireMkIa(),
   'bf109-e': () => createBf109E(),

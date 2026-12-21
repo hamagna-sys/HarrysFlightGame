@@ -227,7 +227,7 @@ describe('maps', () => {
 
   it('every WW1 aircraft with landing gear accelerates and lifts off inside the 900 m grass strip', () => {
     const ww1 = AIRCRAFT.filter((s) => (s.era ?? 'WW1') === 'WW1' && s.gear);
-    expect(ww1.length).toBe(18);
+    expect(ww1.length).toBe(52);
     const dt = 1 / 60;
     for (const spec of ww1) {
       const fm = new FlightModel(spec);

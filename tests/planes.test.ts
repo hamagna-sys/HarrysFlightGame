@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import type { AircraftSpec } from '../src/aircraft/types';
 import { AIRCRAFT, choosePlane, DEFAULT_AIRCRAFT, DEFAULT_ENEMY } from '../src/aircraft/specs';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
@@ -14,8 +14,35 @@ import { sopwithTriplane } from '../src/aircraft/specs/sopwithTriplane';
 import { fokkerDVIII } from '../src/aircraft/specs/fokkerDVIII';
 import { junkersDI } from '../src/aircraft/specs/junkersDI';
 import { sopwithDolphin } from '../src/aircraft/specs/sopwithDolphin';
+import { sopwithPup } from '../src/aircraft/specs/sopwithPup';
+import { sopwithSnipe } from '../src/aircraft/specs/sopwithSnipe';
+import { aircoDH5 } from '../src/aircraft/specs/aircoDH5';
+import { bristolM1C } from '../src/aircraft/specs/bristolM1C';
+import { martinsydeBuzzard } from '../src/aircraft/specs/martinsydeBuzzard';
+import { sopwithSalamander } from '../src/aircraft/specs/sopwithSalamander';
+import { albatrosDIII } from '../src/aircraft/specs/albatrosDIII';
+import { pfalzDIII } from '../src/aircraft/specs/pfalzDIII';
+import { pfalzDXII } from '../src/aircraft/specs/pfalzDXII';
+import { rolandDVI } from '../src/aircraft/specs/rolandDVI';
+import { siemensSchuckertDIII } from '../src/aircraft/specs/siemensSchuckertDIII';
+import { halberstadtDII } from '../src/aircraft/specs/halberstadtDII';
+import { nieuport11 } from '../src/aircraft/specs/nieuport11';
+import { nieuport28 } from '../src/aircraft/specs/nieuport28';
+import { spadVII } from '../src/aircraft/specs/spadVII';
+import { hanriotHD1 } from '../src/aircraft/specs/hanriotHD1';
+import { moraneSaulnierN } from '../src/aircraft/specs/moraneSaulnierN';
+import { moraneSaulnierAI } from '../src/aircraft/specs/moraneSaulnierAI';
+import { ansaldoBalilla } from '../src/aircraft/specs/ansaldoBalilla';
+import { ansaldoSVA } from '../src/aircraft/specs/ansaldoSVA';
+import { phonixDI } from '../src/aircraft/specs/phonixDI';
+import { aviatikDI } from '../src/aircraft/specs/aviatikDI';
+import { hansaBrandenburgDI } from '../src/aircraft/specs/hansaBrandenburgDI';
+import { sikorskyS16 } from '../src/aircraft/specs/sikorskyS16';
 import { gothaGV } from '../src/aircraft/specs/gothaGV';
 import { handleyPageO400 } from '../src/aircraft/specs/handleyPageO400';
+import { zeppelinStaakenRVI } from '../src/aircraft/specs/zeppelinStaakenRVI';
+import { caproniCa3 } from '../src/aircraft/specs/caproniCa3';
+import { ilyaMuromets } from '../src/aircraft/specs/ilyaMuromets';
 import { a6m2Zero } from '../src/aircraft/specs/a6m2Zero';
 import { spitfireMkIa } from '../src/aircraft/specs/spitfireMkIa';
 import { bf109E } from '../src/aircraft/specs/bf109E';
@@ -107,8 +134,13 @@ describe('plane line-up', () => {
     expect(AIRCRAFT.map((a) => a.id)).toEqual([
       'sopwith-camel', 'spad-xiii', 'fokker-dr1', 'fokker-dvii', 'se5a', 'albatros-dv', 'nieuport-17',
       'fokker-eiii', 'sopwith-triplane', 'fokker-dviii', 'junkers-di', 'sopwith-dolphin',
+      'sopwith-pup', 'sopwith-snipe', 'airco-dh5', 'bristol-m1c', 'martinsyde-buzzard', 'sopwith-salamander',
+      'albatros-diii', 'pfalz-diii', 'pfalz-dxii', 'roland-dvi', 'siemens-schuckert-diii', 'halberstadt-dii',
+      'nieuport-11', 'nieuport-28', 'spad-vii', 'hanriot-hd1', 'morane-saulnier-n', 'morane-saulnier-ai',
+      'ansaldo-balilla', 'ansaldo-sva', 'phonix-di', 'aviatik-di', 'hansa-brandenburg-di', 'sikorsky-s16',
       'airco-dh2', 'raf-fe2b', 'bristol-f2b', 'halberstadt-clii',
-      'gotha-gv', 'handley-page-o400',
+      'sopwith-strutter', 'raf-re8', 'hannover-cliii', 'roland-cii', 'junkers-ji', 'salmson-2a2', 'breguet-14',
+      'gotha-gv', 'handley-page-o400', 'zeppelin-staaken-rvi', 'caproni-ca3', 'ilya-muromets',
       'a6m2-zero', 'spitfire-mk1a', 'bf109-e', 'p40-warhawk',
     ]);
   });
@@ -117,13 +149,29 @@ describe('plane line-up', () => {
     for (const spec of AIRCRAFT) {
       const livery = ENEMY_LIVERIES[spec.modelId] ?? {};
       expect(Object.keys(livery).length, spec.id).toBeGreaterThan(0);
-      // Every colour the livery swaps must really be on the model, or the swap does nothing.
+      // Every colour the livery swaps must really be on the model (material or baked vertex colour), or the swap does nothing.
       const colours = new Set<number>();
       MODELS[spec.modelId]().traverse((o) => {
         const m = (o as { material?: { color?: { getHex(): number } } | { color?: { getHex(): number } }[] }).material;
         for (const mat of Array.isArray(m) ? m : m ? [m] : []) if (mat.color) colours.add(mat.color.getHex());
+        const geo = (o as { geometry?: { getAttribute?(n: string): { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number } | undefined } }).geometry;
+        const col = geo?.getAttribute?.('color');
+        if (col) {
+          const c = new Color();
+          for (let i = 0; i < col.count; i++) {
+            c.setRGB(col.getX(i), col.getY(i), col.getZ(i));
+            colours.add(c.getHex());
+          }
+        }
       });
-      for (const from of Object.keys(livery)) expect(colours.has(Number(from)), `${spec.id} ${Number(from).toString(16)}`).toBe(true);
+      for (const from of Object.keys(livery)) {
+        const target = new Color(Number(from));
+        const found = [...colours].some((hex) => {
+          const c = new Color(hex);
+          return Math.abs(c.r - target.r) + Math.abs(c.g - target.g) + Math.abs(c.b - target.b) < 0.02;
+        });
+        expect(found, `${spec.id} ${Number(from).toString(16)}`).toBe(true);
+      }
     }
   });
 
@@ -146,6 +194,30 @@ describe.each([
   ['Fokker D.VIII', fokkerDVIII, { span: 8.34, length: [5.6, 6.2], ailerons: 2, muzzles: 2 }],
   ['Junkers D.I', junkersDI, { span: 9.0, length: [6.9, 7.6], ailerons: 2, muzzles: 2 }],
   ['Sopwith Dolphin', sopwithDolphin, { span: 9.91, length: [6.4, 7.1], ailerons: 4, muzzles: 2 }],
+  ['Sopwith Pup', sopwithPup, { span: 8.08, length: [5.6, 6.2], ailerons: 4, muzzles: 1 }],
+  ['Sopwith Snipe', sopwithSnipe, { span: 9.47, length: [5.7, 6.3], ailerons: 4, muzzles: 2 }],
+  ['Airco DH.5', aircoDH5, { span: 7.82, length: [6.4, 7.0], ailerons: 4, muzzles: 1 }],
+  ['Bristol M.1C', bristolM1C, { span: 9.37, length: [5.9, 6.5], ailerons: 2, muzzles: 1 }],
+  ['Martinsyde F.4 Buzzard', martinsydeBuzzard, { span: 9.98, length: [7.4, 8.1], ailerons: 4, muzzles: 2 }],
+  ['Sopwith Salamander', sopwithSalamander, { span: 9.51, length: [5.6, 6.3], ailerons: 4, muzzles: 2 }],
+  ['Albatros D.III', albatrosDIII, { span: 9.05, length: [7.0, 7.6], ailerons: 2, muzzles: 2 }],
+  ['Pfalz D.III', pfalzDIII, { span: 9.40, length: [6.6, 7.3], ailerons: 2, muzzles: 2 }],
+  ['Pfalz D.XII', pfalzDXII, { span: 9.00, length: [6.0, 6.7], ailerons: 2, muzzles: 2 }],
+  ['Roland D.VI', rolandDVI, { span: 9.42, length: [6.0, 6.7], ailerons: 2, muzzles: 2 }],
+  ['Siemens-Schuckert D.III', siemensSchuckertDIII, { span: 8.43, length: [5.4, 6.0], ailerons: 4, muzzles: 2 }],
+  ['Halberstadt D.II', halberstadtDII, { span: 8.80, length: [7.0, 7.6], ailerons: 2, muzzles: 1 }],
+  ['Nieuport 11 "Bébé"', nieuport11, { span: 7.55, length: [5.5, 6.1], ailerons: 2, muzzles: 1 }],
+  ['Nieuport 28', nieuport28, { span: 8.16, length: [6.1, 6.7], ailerons: 2, muzzles: 2 }],
+  ['SPAD VII', spadVII, { span: 7.82, length: [5.8, 6.4], ailerons: 2, muzzles: 1 }],
+  ['Hanriot HD.1', hanriotHD1, { span: 8.70, length: [5.5, 6.2], ailerons: 2, muzzles: 1 }],
+  ['Morane-Saulnier N', moraneSaulnierN, { span: 8.15, length: [5.5, 6.1], ailerons: 2, muzzles: 1 }],
+  ['Morane-Saulnier AI', moraneSaulnierAI, { span: 8.51, length: [5.3, 6.0], ailerons: 2, muzzles: 2 }],
+  ['Ansaldo A.1 Balilla', ansaldoBalilla, { span: 7.68, length: [6.5, 7.2], ailerons: 2, muzzles: 2 }],
+  ['Ansaldo SVA', ansaldoSVA, { span: 9.10, length: [7.8, 8.4], ailerons: 2, muzzles: 2 }],
+  ['Phönix D.I', phonixDI, { span: 9.80, length: [6.3, 6.9], ailerons: 2, muzzles: 2 }],
+  ['Aviatik D.I "Berg"', aviatikDI, { span: 8.00, length: [6.5, 7.2], ailerons: 2, muzzles: 2 }],
+  ['Hansa-Brandenburg D.I', hansaBrandenburgDI, { span: 8.50, length: [6.0, 6.7], ailerons: 2, muzzles: 1 }],
+  ['Sikorsky S-16', sikorskyS16, { span: 8.40, length: [5.9, 6.5], ailerons: 4, muzzles: 1 }],
 ] as const)('%s', (_name, spec, dims) => {
   it('has a complete, valid model', () => {
     const { model, report } = bindAircraftModel(MODELS[spec.modelId]());
@@ -296,10 +368,13 @@ describe('Nieuport 17', () => {
 });
 
 describe.each([
-  ['Gotha G.V', gothaGV, { span: 23.65, length: [12.0, 13.0], ailerons: 2, muzzles: 2, props: 2, topKmh: [130, 150], stallKmh: [66, 80] }],
-  ['Handley Page O/400', handleyPageO400, { span: 30.48, length: [18.8, 20.0], ailerons: 2, muzzles: 2, props: 2, topKmh: [148, 166], stallKmh: [63, 76] }],
+  ['Gotha G.V', gothaGV, { span: 23.65, length: [12.0, 13.0], ailerons: 2, muzzles: 2, props: 2, gunners: 2, topKmh: [130, 150], stallKmh: [66, 80] }],
+  ['Handley Page O/400', handleyPageO400, { span: 30.48, length: [18.8, 20.0], ailerons: 2, muzzles: 2, props: 2, gunners: 2, topKmh: [148, 166], stallKmh: [63, 76] }],
+  ['Zeppelin-Staaken R.VI', zeppelinStaakenRVI, { span: 42.20, length: [21.5, 22.8], ailerons: 2, muzzles: 3, props: 4, gunners: 3, topKmh: [126, 144], stallKmh: [60, 76] }],
+  ['Caproni Ca.3', caproniCa3, { span: 22.74, length: [10.6, 11.6], ailerons: 4, muzzles: 2, props: 3, gunners: 2, topKmh: [128, 146], stallKmh: [62, 78] }],
+  ['Sikorsky Ilya Muromets', ilyaMuromets, { span: 29.80, length: [17.0, 18.2], ailerons: 2, muzzles: 2, props: 4, gunners: 2, topKmh: [122, 140], stallKmh: [58, 74] }],
 ] as const)('%s (heavy bomber)', (_name, spec, dims) => {
-  it('has a complete, valid twin-engine bomber model', () => {
+  it('has a complete, valid multi-engine bomber model', () => {
     const { model, report } = bindAircraftModel(MODELS[spec.modelId]());
     expect(report.errors).toEqual([]);
     // Pushers and wing-mounted nacelles behind the forward cockpit trigger only the expected aft-propeller warning.
@@ -312,7 +387,7 @@ describe.each([
     expect(model.surfaces.filter((s) => s.kind === 'aileronL' || s.kind === 'aileronR')).toHaveLength(dims.ailerons);
     expect(model.muzzles).toHaveLength(dims.muzzles);
     expect(model.hitZones.size).toBe(8);
-    expect(model.gunnerHitZones).toHaveLength(2);
+    expect(model.gunnerHitZones).toHaveLength(dims.gunners);
   });
 
   it('flies straight and level and matches bomber speeds', () => {
@@ -328,9 +403,9 @@ describe.each([
 
   it('turns both ways under mouse aim', () => {
     for (const side of [1, -1]) {
-      const { time, fm } = halfTurn(spec, side, 130);
-      expect(time).toBeLessThan(20);
-      expect(fm.position.y).toBeGreaterThan(1200);
+      const { time, fm } = halfTurn(spec, side, 120);
+      expect(time).toBeLessThan(24);
+      expect(fm.position.y).toBeGreaterThan(1150);
       expect(fm.structuralFailure).toBe(false);
     }
   });

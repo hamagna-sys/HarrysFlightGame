@@ -4,11 +4,18 @@ import { bindAircraftModel } from '../src/aircraft/model/bindModel';
 import { ModelAnimator } from '../src/aircraft/model/ModelAnimator';
 import { MODELS } from '../src/aircraft/models';
 import { aircoDH2 } from '../src/aircraft/specs/aircoDH2';
+import { breguet14 } from '../src/aircraft/specs/breguet14';
 import { bristolF2b } from '../src/aircraft/specs/bristolF2b';
 import { fokkerDr1 } from '../src/aircraft/specs/fokkerDr1';
 import { halberstadtCLII } from '../src/aircraft/specs/halberstadtCLII';
+import { hannoverCLIII } from '../src/aircraft/specs/hannoverCLIII';
+import { junkersJI } from '../src/aircraft/specs/junkersJI';
 import { rafFE2b } from '../src/aircraft/specs/rafFE2b';
+import { rafRE8 } from '../src/aircraft/specs/rafRE8';
+import { rolandCII } from '../src/aircraft/specs/rolandCII';
+import { salmson2A2 } from '../src/aircraft/specs/salmson2A2';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
+import { sopwithStrutter } from '../src/aircraft/specs/sopwithStrutter';
 import { BulletSystem } from '../src/combat/Bullets';
 import { Combatant } from '../src/combat/Combatant';
 import { EnemyPilot } from '../src/combat/EnemyPilot';
@@ -120,6 +127,13 @@ describe('Two-seaters with animated gun rings, gunner damage zone, and AI tactic
       [bristolF2b, 1, 1],
       [halberstadtCLII, 1, 1],
       [rafFE2b, 2, 0],
+      [sopwithStrutter, 1, 1],
+      [rafRE8, 1, 1],
+      [hannoverCLIII, 1, 1],
+      [rolandCII, 1, 1],
+      [junkersJI, 1, 1],
+      [salmson2A2, 1, 1],
+      [breguet14, 1, 1],
     ] as const) {
       const { model, report } = bindAircraftModel(MODELS[spec.modelId]());
       expect(report.errors, spec.id).toEqual([]);

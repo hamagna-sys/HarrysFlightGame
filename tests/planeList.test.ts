@@ -29,17 +29,22 @@ describe('planes to build', () => {
   });
 
   it('marks planes made in the Lab, and planes that need a feature', () => {
-    const rows = planeStatuses(['Sopwith Pup (Gemini)', 'Sopwith F.1 Camel', 'Fokker D.VII']);
+    const rows = planeStatuses(['Macchi M.5 (Gemini)', 'Sopwith F.1 Camel', 'Fokker D.VII']);
     const st = (n: string) => rows.find((r) => r.plane.name === n)!.status;
-    expect(st('Sopwith Pup')).toBe('mine');
+    expect(st('Macchi M.5')).toBe('mine');
+    expect(st('Zeppelin-Staaken R.VI')).toBe('in-game');
+    expect(st('Hannover CL.III')).toBe('in-game');
+    expect(st('Nieuport 11 "Bébé"')).toBe('in-game');
+    expect(st('Sopwith Pup')).toBe('in-game');
     expect(st('Fokker D.VII')).toBe('in-game'); // built in now, even if also made in the Lab
     expect(st('Sopwith Camel')).toBe('in-game');
     expect(st('Royal Aircraft Factory SE5a')).toBe('in-game');
     expect(st('Fokker D.VIII')).toBe('in-game');
-    expect(st('Pfalz D.III')).toBe('to-build');
+    expect(st('Pfalz D.III')).toBe('in-game');
+    expect(st('SPAD VII')).toBe('in-game');
     expect(st('Airco DH.2')).toBe('in-game');
     expect(st('Bristol F.2b Fighter')).toBe('in-game');
-    expect(st('Sopwith 1½ Strutter')).toBe('to-build');
+    expect(st('Sopwith 1½ Strutter')).toBe('in-game');
     expect(st('Felixstowe F.2A')).toBe('needs-feature');
   });
 });

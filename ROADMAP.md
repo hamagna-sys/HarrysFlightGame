@@ -157,45 +157,30 @@
 - **Feature: seaplanes and flying boats** (for the Hansa-Brandenburg W.12 / W.29, Macchi M.5, Felixstowe F.2A):
   floats or a hull instead of wheels. Needs water physics (buoyancy, drag that drops as the plane gets "on the step"),
   water take-off and landing, splash effects, and a start point on the water on maps with sea.
-- **Feature: bombers** (Gotha G.V and Handley Page O/400 already in-game; remaining: Zeppelin-Staaken R.VI,
-  Caproni Ca.3, Ilya Muromets): multi-engine, gunners, bombs and bomb sight are implemented; remaining giant
-  3- and 4-engine bombers can be added using the same contract.
+- **Feature: bombers** (COMPLETE — Gotha G.V, Handley Page O/400, Zeppelin-Staaken R.VI, Caproni Ca.3, and
+  Sikorsky Ilya Muromets are all built-in): multi-engine, animated gunners, bombs, and bomb sight.
 
 ## WW1 planes to add
-Variety of planes is a big theme of the game. The plan: Gemini drafts each plane in the Model Lab, Harry sends the
-Lab download, and Claude tidies it up and adds it as a built-in plane (flyable and as an enemy).
-Already in the game: Sopwith Camel, SPAD XIII, Fokker Dr.I, Fokker D.VII, Royal Aircraft Factory SE5a, Albatros D.V, Nieuport 17, Fokker E.III Eindecker, Sopwith Triplane, Fokker D.VIII, Junkers D.I, Sopwith Dolphin, Airco DH.2, Royal Aircraft Factory FE.2b, Bristol F.2b Fighter, Halberstadt CL.II, Gotha G.V, Handley Page O/400.
-The Model Lab's "Planes to build" list shows this list with each plane's status: keep `src/lab/planeList.ts` in step
-with it (and set `builtIn` there when a plane joins the game).
-
-### Single-seat fighters (fit the game as it is)
-Most unusual-looking, good tests for Gemini: Junkers D.I and Sopwith Dolphin.
-- **Britain:** Sopwith Pup (1916, gentle, one gun) · Sopwith Triplane (1917) · Sopwith Snipe (1918, the Camel's
-  successor) · Sopwith Dolphin (1918, wings staggered backwards, the pilot's head pokes through the top wing) ·
-  Airco DH.5 (1917, backward-staggered wings) · Bristol M.1C (1917, monoplane) · Martinsyde F.4 Buzzard (1918, very fast)
-  · Sopwith Salamander (1918, armoured ground-attack Snipe)
-- **Germany:** Albatros D.III (1917) · Fokker E.III Eindecker (1915, first synchronised gun) · Pfalz D.III (1917) ·
-  Pfalz D.XII (1918) · Fokker D.VIII (1918, parasol monoplane) · Siemens-Schuckert D.III (1918, huge four-blade
-  prop, superb climb) · Roland D.VI (1918, clinker-built like a boat) · Junkers D.I (1918, first all-metal fighter,
-  corrugated skin) · Halberstadt D.II (1916)
-- **France:** Nieuport 11 "Bébé" (1916) · Nieuport 28 (1918, flown by the first American squadrons) · SPAD VII (1916)
-  · Morane-Saulnier N (1915, deflector plates on the propeller) · Morane-Saulnier AI (1917, parasol) · Hanriot HD.1
-  (1917, Belgian and Italian favourite)
-- **Italy:** Ansaldo A.1 Balilla (1918) · Ansaldo SVA (1918, fast long-range, flew over Vienna)
-- **Austria-Hungary:** Phönix D.I (1917) · Aviatik D.I "Berg" (1917) · Hansa-Brandenburg D.I "Star-strutter" (1916,
-  struts in a star shape)
-- **Russia:** Sikorsky S-16 (1916)
-
-### Pushers & Two-seaters (features implemented — ready to add)
-- **Pushers** (both built-in!): Airco DH.2 (1916, built-in), FE.2b (1916, two-seat, built-in).
-- **Two-seaters with a rear gunner** (Bristol F.2b and Halberstadt CL.II built-in; remaining ready to add):
-  Sopwith 1½ Strutter, Hannover CL.III (biplane tail), LFG Roland C.II "Walfisch", RE.8, Salmson 2A2, Breguet 14, Junkers J.I (armoured).
+All 52 land-based WW1 aircraft are now built-in (flyable and as enemies with distinct liveries):
+- **Single-seat fighters (36 built-in):**
+  - **Britain (10):** Sopwith Camel, SE5a, Sopwith Triplane, Sopwith Dolphin, Sopwith Pup, Sopwith Snipe,
+    Airco DH.5, Bristol M.1C, Martinsyde F.4 Buzzard, Sopwith Salamander.
+  - **Germany (12):** Fokker Dr.I, Fokker D.VII, Albatros D.V, Fokker E.III Eindecker, Fokker D.VIII,
+    Junkers D.I, Albatros D.III, Pfalz D.III, Pfalz D.XII, Siemens-Schuckert D.III, Roland D.VI, Halberstadt D.II.
+  - **France (8):** SPAD XIII, Nieuport 17, Nieuport 11 "Bébé", Nieuport 28, SPAD VII, Morane-Saulnier N,
+    Morane-Saulnier AI, Hanriot HD.1.
+  - **Italy (2):** Ansaldo A.1 Balilla, Ansaldo SVA.
+  - **Austria-Hungary (3):** Phönix D.I, Aviatik D.I "Berg", Hansa-Brandenburg D.I "Star-strutter".
+  - **Russia (1):** Sikorsky S-16.
+- **Pushers (2 built-in):** Airco DH.2, Royal Aircraft Factory FE.2b.
+- **Two-seaters with rear gunner (9 built-in):** Bristol F.2b Fighter, Halberstadt CL.II, Sopwith 1½ Strutter,
+  Royal Aircraft Factory RE.8, Hannover CL.III, LFG Roland C.II "Walfisch", Junkers J.I, Salmson 2A2, Breguet 14.
+- **Heavy & Giant Bombers (5 built-in):** Gotha G.V, Handley Page O/400, Zeppelin-Staaken R.VI, Caproni Ca.3,
+  Sikorsky Ilya Muromets.
 
 ### Need new features first (see the feature items under Later / TODO)
 - **Seaplanes and flying boats** (need water take-off and landing): Hansa-Brandenburg W.12 / W.29, Macchi M.5 (flying-boat fighter),
   Felixstowe F.2A.
-- **Bombers** (Gotha G.V and Handley Page O/400 built-in; remaining multi-engine giants): Zeppelin-Staaken R.VI,
-  Caproni Ca.3, Sikorsky Ilya Muromets.
 
 ## WW2 & Interwar planes
 Already in the game (first WW2 batch):
