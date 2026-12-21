@@ -186,6 +186,7 @@ export class DamageModel {
     guns?: GunBattery | null,
     partIndex = 0,
     allowJamsAndFires = true,
+    fireRiskScale = 1,
   ): void {
     damage /= this.zoneToughness(zone);
     if (zone === 'engine') {
@@ -195,7 +196,7 @@ export class DamageModel {
       if (after < 1e-6) after = 0;
       eng.health = after;
       // Multi-engine nacelles can catch fire independently without instantly killing the whole airframe.
-      if (allowJamsAndFires && this.engines.length > 1 && after > 0 && after < 0.55 && rng() < 0.18 * (1 - after)) {
+      if (allowJamsAndFires && this.engines.length > 1 && after > 0 && after < 0.55 && rng() < 0.18 * (1 - after) * fireRiskScale) {
         eng.onFire = true;
       }
       // Only synchronised guns (firing through the propeller via interrupter gear) jam on engine hits.
@@ -234,7 +235,7 @@ export class DamageModel {
     this.health.set(zone, after);
 
     if (allowJamsAndFires && zone === 'fuel' && after < HURT && !this.onFire) {
-      const fireChance = Math.min(0.85, 0.25 * (1 - after) * this.protection.fireRisk);
+      const fireChance = Math.min(0.85, 0.25 * (1 - after) * this.protection.fireRisk * fireRiskScale);
       if (rng() < fireChance) this.ignite();
     }
     if (zone === 'tail' && after < 0.4 && rng() < 0.15) this.elevatorJammed = true;

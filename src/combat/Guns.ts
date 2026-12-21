@@ -96,6 +96,6 @@ export class GunBattery {
     _pos.copy(muzzle).applyQuaternion(fm.orientation).add(fm.position);
     _vel.copy(fm.velocity).addScaledVector(_dir, this.spec.muzzleVelocity);
     _pos.addScaledVector(_vel, Math.min(late, 0.02));
-    bullets.spawn(_pos, _vel, owner, this.spec.damage);
+    bullets.spawn(_pos, _vel, owner, this.spec.damage, owner.spec.ammoBelt ?? 'universal');
   }
 }

@@ -1,5 +1,6 @@
 import './style.css';
 import { Game } from './core/Game';
+import { loadLoadout, resolveLoadout } from './aircraft/loadouts';
 import { choosePlane } from './aircraft/specs';
 import { bindMapPicker } from './ui/mapPicker';
 import { bindPlanePicker } from './ui/planePicker';
@@ -30,6 +31,8 @@ async function main() {
   const difficulty = chooseDifficulty(params);
   const enemyCount = chooseEnemyCount(params, mode);
   const aircraft = choosePlane('player', params);
+  const playerLoadout = loadLoadout(aircraft);
+  const playerSpec = resolveLoadout(aircraft, playerLoadout);
   const enemy = choosePlane('enemy', params);
   const overlay = document.getElementById('overlay')!;
 
@@ -37,10 +40,17 @@ async function main() {
     document.getElementById('app')!,
     document.getElementById('hud')!,
     overlay,
-    { autoplay: params.has('autoplay'), map, mode, startMode, livesMode, battleSize, difficulty, enemyCount, aircraft, enemy },
+    { autoplay: params.has('autoplay'), map, mode, startMode, livesMode, battleSize, difficulty, enemyCount, aircraft: playerSpec, enemy },
   );
   bindMapPicker(overlay, map, mode, startMode, enemyCount, livesMode, difficulty, (next) => game.setDifficulty(next), battleSize);
-  bindPlanePicker(overlay, aircraft, enemy, mode.hasEnemies, (role) => game.setShowcaseRole(role));
+  bindPlanePicker(
+    overlay,
+    aircraft,
+    enemy,
+    mode.hasEnemies,
+    (role) => game.setShowcaseRole(role),
+    (baseSpec, sel) => game.setPlayerLoadout(baseSpec, sel),
+  );
   game.start();
 
   // Test hook for headless checks only.

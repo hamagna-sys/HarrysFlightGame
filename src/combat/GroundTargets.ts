@@ -7,6 +7,7 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
+import { AMMO_BELTS, type AmmoBeltId } from '../aircraft/loadouts';
 import type { HitZone } from '../aircraft/model/contract';
 import type { GroundProvider } from '../flight/FlightModel';
 import type { Combatant, Team } from './Combatant';
@@ -79,6 +80,7 @@ export interface TargetHitResult {
   team?: Team;
   unitKind?: GroundUnitKind;
   destroyed: boolean;
+  ricochet?: boolean;
   point: Vector3;
 }
 
@@ -844,11 +846,14 @@ export class GroundTargetSystem {
     damage: number,
     effects: Effects,
     attackerTeam: Team = 'player',
+    ammoBelt: AmmoBeltId = 'universal',
   ): TargetHitResult | null {
+    const belt = AMMO_BELTS[ammoBelt];
+
     for (const b of this.balloons) {
       if (b.destroyed || b.team === attackerTeam) continue;
       if (pointToSegmentDistSq(prev, curr, b.position, _closest) <= BALLOON_HIT_RADIUS * BALLOON_HIT_RADIUS) {
-        b.hp -= damage;
+        b.hp -= damage * belt.balloonDamageScale;
         effects.emit('spark', _closest);
         if (b.hp <= 0) {
           b.destroyed = true;
@@ -866,7 +871,7 @@ export class GroundTargetSystem {
     for (const g of this.aaGuns) {
       if (g.destroyed || g.team === attackerTeam) continue;
       if (pointToSegmentDistSq(prev, curr, g.position, _closest) <= AA_HIT_RADIUS * AA_HIT_RADIUS) {
-        g.hp -= damage;
+        g.hp -= damage * belt.armorDamageScale;
         effects.emit('spark', _closest);
         if (g.hp <= 0) {
           g.destroyed = true;
@@ -883,7 +888,7 @@ export class GroundTargetSystem {
     for (const a of this.artillery) {
       if (a.destroyed || a.team === attackerTeam) continue;
       if (pointToSegmentDistSq(prev, curr, a.position, _closest) <= ARTILLERY_HIT_RADIUS * ARTILLERY_HIT_RADIUS) {
-        a.hp -= damage;
+        a.hp -= damage * belt.armorDamageScale;
         effects.emit('spark', _closest);
         if (a.hp <= 0) {
           this.destroyArtillery(a, effects);
@@ -897,7 +902,7 @@ export class GroundTargetSystem {
     for (const d of this.depots) {
       if (d.destroyed || d.team === attackerTeam) continue;
       if (pointToSegmentDistSq(prev, curr, d.position, _closest) <= DEPOT_HIT_RADIUS * DEPOT_HIT_RADIUS) {
-        d.hp -= damage;
+        d.hp -= damage * belt.armorDamageScale;
         effects.emit('spark', _closest);
         if (d.hp <= 0) {
           this.destroyDepot(d, effects);
@@ -911,7 +916,12 @@ export class GroundTargetSystem {
     for (const u of this.units) {
       if (u.destroyed || u.team === attackerTeam) continue;
       if (pointToSegmentDistSq(prev, curr, u.position, _closest) <= u.hitRadius * u.hitRadius) {
-        u.hp -= damage;
+        if (u.kind === 'tank') {
+          effects.emit('spark', _closest);
+          return { kind: 'unit', team: u.team, unitKind: u.kind, destroyed: false, ricochet: true, point: _closest.clone() };
+        }
+        const effectiveDamage = u.kind === 'armored-car' ? damage * 0.5 * belt.armorDamageScale : damage;
+        u.hp -= effectiveDamage;
         effects.emit('spark', _closest);
         if (u.hp <= 0) {
           this.destroyUnit(u, effects);

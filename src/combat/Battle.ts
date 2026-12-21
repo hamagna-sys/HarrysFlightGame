@@ -34,6 +34,7 @@ import { spadXIII } from '../aircraft/specs/spadXIII';
 import { spitfireMkIa } from '../aircraft/specs/spitfireMkIa';
 import { zeppelinStaakenRVI } from '../aircraft/specs/zeppelinStaakenRVI';
 import type { AircraftSpec } from '../aircraft/types';
+import { AMMO_BELTS } from '../aircraft/loadouts';
 import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import type { GroundProvider } from '../flight/FlightModel';
 import { DEFAULT_DIFFICULTY, type DifficultySettings } from '../world/difficulty';
@@ -93,8 +94,8 @@ export const FRONTLINE_TICKET_VALUES = {
   depot: 35,
   artillery: 25,
   aa: 15,
-  tank: 22,
-  armoredCar: 18,
+  tank: 45,
+  armoredCar: 28,
   infantry: 12,
   truck: 15,
   controlBleedPerSec: 2.0,
@@ -913,9 +914,11 @@ export class Battle {
       const wasAlive = !target.damage.destroyed;
       const beforeHealth = target.damage.zone(h.zone);
       const partIdx = h.zone === 'gunner' ? (h.gunnerIndex ?? -1) : (h.engineIndex ?? 0);
-      const scaledDmg = target === player ? h.damage * this.difficulty.playerDamageScale : h.damage;
+      const belt = AMMO_BELTS[h.bullet.ammoBelt];
+      const beltScale = h.zone === 'engine' || h.zone === 'fuel' ? belt.armorDamageScale : belt.airDamageScale;
+      const scaledDmg = (target === player ? h.damage * this.difficulty.playerDamageScale : h.damage) * beltScale;
       const allowJamsAndFires = target === player ? this.difficulty.realism.jamsAndFires : true;
-      target.damage.hit(h.zone, scaledDmg, target.fm, Math.random, target.guns, partIdx, allowJamsAndFires);
+      target.damage.hit(h.zone, scaledDmg, target.fm, Math.random, target.guns, partIdx, allowJamsAndFires, belt.fireRiskScale);
 
       // Visible battle damage: bullet holes, engine oil streaks, and shot-off parts.
       target.visualDamage.addBulletHole(h.point, h.zone, target.hitBoxes, target.fm.position, target.fm.orientation);
@@ -1019,10 +1022,10 @@ export class Battle {
     ) {
       for (let i = this.bullets.bullets.length - 1; i >= 0; i--) {
         const b = this.bullets.bullets[i];
-        const gHit = this.groundTargets.testBullet(b.previous, b.position, b.damage, this.effects, b.owner.team);
+        const gHit = this.groundTargets.testBullet(b.previous, b.position, b.damage, this.effects, b.owner.team, b.ammoBelt);
         if (gHit) {
           this.bullets.bullets.splice(i, 1);
-          if (b.owner === player) this.events.onPlayerHit?.();
+          if (b.owner === player && !gHit.ricochet) this.events.onPlayerHit?.();
           if (gHit.destroyed) {
             if (gHit.kind === 'balloon') {
               if (this.isFrontline && gHit.team) this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.balloon);

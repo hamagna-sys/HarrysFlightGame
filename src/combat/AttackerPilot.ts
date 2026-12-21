@@ -220,8 +220,9 @@ export class AttackerPilot {
       _want.normalize();
       throttle = 0.9;
 
-      // Forward gun strafing check against the un-clamped lead direction.
-      if (this.self.guns && this.self.guns.ammo > 0 && dist < STRAFE_FIRE_DIST) {
+      // Forward gun strafing check against the un-clamped lead direction (skip bomb-only tanks).
+      const isTankTarget = active.kind === 'unit' && active.unit?.kind === 'tank';
+      if (!isTankTarget && this.self.guns && this.self.guns.ammo > 0 && dist < STRAFE_FIRE_DIST) {
         const alignDot = _fwd.dot(_lead);
         if (alignDot > STRAFE_FIRE_DOT) {
           this.self.firing = true;
@@ -249,15 +250,25 @@ export class AttackerPilot {
     c.airbrake = false;
   }
 
+  private canDamageUnit(u: GroundUnit): boolean {
+    return u.kind !== 'tank' || this.self.bombsRemaining > 0;
+  }
+
   private isValidTarget(t: ActiveTarget | null): t is ActiveTarget {
-    return t !== null && !t.ref.destroyed && t.ref.team !== this.self.team;
+    if (t === null || t.ref.destroyed || t.ref.team === this.self.team) return false;
+    if (t.kind === 'unit' && t.unit && !this.canDamageUnit(t.unit)) return false;
+    return true;
   }
 
   private selectTarget(groundTargets: GroundTargetSystem): ActiveTarget | null {
     const pos = this.self.fm.position;
     const ownTeam = this.self.team;
 
-    const unit = this.nearestOpposing(groundTargets.livingUnits, ownTeam, pos);
+    const unit = this.nearestOpposing(
+      groundTargets.livingUnits.filter((u) => this.canDamageUnit(u)),
+      ownTeam,
+      pos,
+    );
     if (unit) return { kind: 'unit', ref: unit, unit };
 
     const depot = this.nearestOpposing(groundTargets.livingDepots, ownTeam, pos);

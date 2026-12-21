@@ -1,4 +1,5 @@
 import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
+import { AMMO_BELTS, type AmmoBeltId } from '../aircraft/loadouts';
 import type { HitZone } from '../aircraft/model/contract';
 import { GRAVITY, type GroundProvider } from '../flight/FlightModel';
 import type { Combatant } from './Combatant';
@@ -25,6 +26,7 @@ export interface Bullet {
   age: number;
   owner: Combatant;
   damage: number;
+  ammoBelt: AmmoBeltId;
 }
 
 export interface BulletHit {
@@ -55,8 +57,17 @@ export class BulletSystem {
   readonly mesh: InstancedMesh;
   private readonly playerColor = new Color(0xffd23a);
   private readonly enemyColor = new Color(0xff4a2a);
+  private readonly beltColors: Record<AmmoBeltId, Color>;
 
   constructor() {
+    this.beltColors = {
+      universal: this.playerColor,
+      ap: AMMO_BELTS.ap.tracerColor !== undefined ? new Color(AMMO_BELTS.ap.tracerColor) : this.playerColor,
+      incendiary:
+        AMMO_BELTS.incendiary.tracerColor !== undefined
+          ? new Color(AMMO_BELTS.incendiary.tracerColor)
+          : this.playerColor,
+    };
     const material = new MeshBasicMaterial({ color: 0xffffff, fog: false, toneMapped: false });
     this.mesh = new InstancedMesh(new BoxGeometry(1, 1, 1).translate(0, 0, 0.5), material, MAX_BULLETS);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -65,7 +76,13 @@ export class BulletSystem {
     this.mesh.setColorAt(0, this.playerColor);
   }
 
-  spawn(position: Vector3, velocity: Vector3, owner: Combatant, damage: number): void {
+  spawn(
+    position: Vector3,
+    velocity: Vector3,
+    owner: Combatant,
+    damage: number,
+    ammoBelt: AmmoBeltId = 'universal',
+  ): void {
     if (this.bullets.length >= MAX_BULLETS) return;
     const b = this.pool.pop() ?? {
       position: new Vector3(),
@@ -74,6 +91,7 @@ export class BulletSystem {
       age: 0,
       owner,
       damage,
+      ammoBelt,
     };
     b.position.copy(position);
     b.previous.copy(position);
@@ -81,6 +99,7 @@ export class BulletSystem {
     b.age = 0;
     b.owner = owner;
     b.damage = damage;
+    b.ammoBelt = ammoBelt;
     this.bullets.push(b);
   }
 
@@ -207,7 +226,7 @@ export class BulletSystem {
       _s.set(w, w, Math.min(speed * STREAK, speed * b.age + 0.5));
       _m.compose(b.position, _q, _s);
       this.mesh.setMatrixAt(i, _m);
-      this.mesh.setColorAt(i, b.owner.team === 'player' ? this.playerColor : this.enemyColor);
+      this.mesh.setColorAt(i, b.owner.team === 'player' ? this.beltColors[b.ammoBelt] : this.enemyColor);
     }
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;

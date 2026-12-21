@@ -132,6 +132,8 @@ export interface AircraftSpec {
   gunnerGuns?: GunSpec;
   /** Internal or under-wing bomb load. Dropping bombs reduces live aircraft mass. */
   bombs?: BombSpec;
+  /** Selected ammunition belt for forward-firing guns (defaults to 'universal'). */
+  ammoBelt?: 'universal' | 'ap' | 'incendiary';
 
   /** Typical cruise airspeed in m/s (used when spawning in the air). */
   cruiseSpeed: number;

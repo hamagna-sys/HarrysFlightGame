@@ -271,4 +271,88 @@ describe('Frontline (WW1) mode', () => {
     expect(Number.isFinite(battle.alliedTickets)).toBe(true);
     expect(Number.isFinite(battle.enemyTickets)).toBe(true);
   });
+
+  it('makes tanks bomb-only, armored cars take 50% MG damage, bumps ticket values, and skips tanks without bombs', () => {
+    const gt = new GroundTargetSystem(flatGround);
+    const effects = new Effects();
+    const mission = makeFrontlineMission('small');
+    gt.spawnFrontline(mission.frontline);
+
+    const enemyTank = gt.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
+    const enemyCar = gt.units.find((u) => u.team === 'enemy' && u.kind === 'armored-car')!;
+    const tankStartHp = enemyTank.hp;
+    const carStartHp = enemyCar.hp;
+
+    // MG rounds ricochet off tanks with zero damage.
+    const tankHit = gt.testBullet(
+      enemyTank.position.clone().add(new Vector3(-20, 0, 0)),
+      enemyTank.position.clone().add(new Vector3(20, 0, 0)),
+      200,
+      effects,
+      'player',
+    );
+    expect(tankHit?.ricochet).toBe(true);
+    expect(tankHit?.destroyed).toBe(false);
+    expect(enemyTank.hp).toBe(tankStartHp);
+
+    // Armored cars take 50% damage from MG rounds.
+    const carHit = gt.testBullet(
+      enemyCar.position.clone().add(new Vector3(-20, 0, 0)),
+      enemyCar.position.clone().add(new Vector3(20, 0, 0)),
+      40,
+      effects,
+      'player',
+    );
+    expect(carHit?.ricochet).toBeUndefined();
+    expect(enemyCar.hp).toBe(carStartHp - 20);
+
+    // Bomb blast destroys tanks normally.
+    const blast = gt.applyBlast(enemyTank.position, 40, 220, effects, 'player');
+    expect(blast.unitsDestroyed.some((u) => u.team === 'enemy' && u.kind === 'tank')).toBe(true);
+    expect(enemyTank.destroyed).toBe(true);
+
+    // Updated ticket costs reflect armor toughness.
+    expect(FRONTLINE_TICKET_VALUES.tank).toBe(45);
+    expect(FRONTLINE_TICKET_VALUES.armoredCar).toBe(28);
+    expect(FRONTLINE_TICKET_VALUES.tank).toBeGreaterThan(FRONTLINE_TICKET_VALUES.armoredCar);
+    expect(FRONTLINE_TICKET_VALUES.armoredCar).toBeGreaterThan(FRONTLINE_TICKET_VALUES.artillery);
+
+    // Battle suppresses player hit markers on tank ricochets.
+    const onPlayerHit = vi.fn();
+    const player = new Combatant(sopwithCamel, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(-2550, 590, 0), Math.PI / 2, 45, 0.8);
+    const battle = new Battle(new Scene(), flatGround, player, fokkerDVII, 0, { onPlayerHit }, [], mission);
+    battle.reset();
+    const bTank = battle.groundTargets.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
+    battle.bullets.spawn(
+      bTank.position.clone().add(new Vector3(-5, 0, 0)),
+      new Vector3(400, 0, 0),
+      player,
+      20,
+    );
+    battle.fight(0.05, false);
+    expect(onPlayerHit).not.toHaveBeenCalled();
+
+    // AttackerPilot with no bombs skips tanks and targets non-tank units.
+    const onlyTankGt = new GroundTargetSystem(flatGround);
+    onlyTankGt.spawnFrontline(mission.frontline);
+    for (const u of onlyTankGt.units) {
+      if (u.team === 'enemy' && u.kind !== 'tank') u.destroyed = true;
+    }
+    for (const a of onlyTankGt.artillery) if (a.team === 'enemy') a.destroyed = true;
+    for (const d of onlyTankGt.depots) if (d.team === 'enemy') d.destroyed = true;
+    for (const g of onlyTankGt.aaGuns) if (g.team === 'enemy') g.destroyed = true;
+    for (const b of onlyTankGt.balloons) if (b.team === 'enemy') b.destroyed = true;
+
+    const bomberAttacker = new Combatant(breguet14, 'player');
+    bomberAttacker.fm.ground = flatGround;
+    const tPos = onlyTankGt.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!.position;
+    bomberAttacker.fm.reset(tPos.clone().add(new Vector3(-400, 220, 0)), Math.PI / 2, 42, 0.9);
+    bomberAttacker.bombsRemaining = 0;
+    const pilot = new AttackerPilot(bomberAttacker, 0.7);
+    pilot.update(0.05, onlyTankGt, null, flatGround, new BombSystem());
+    expect(bomberAttacker.firing).toBe(false);
+    expect(pilot.mode).toBe('approach');
+  });
 });

@@ -1,3 +1,13 @@
+import {
+  AMMO_BELT_ORDER,
+  AMMO_BELTS,
+  bombLoadoutsFor,
+  defaultLoadout,
+  loadLoadout,
+  resolveLoadout,
+  saveLoadout,
+  type LoadoutSelection,
+} from '../aircraft/loadouts';
 import { allAircraft, isCustomAircraft, type PlaneRole, planeParam, savePlane } from '../aircraft/specs';
 import { estimatePerformance } from '../aircraft/performance';
 import type { AircraftEra, AircraftPlaneType, AircraftSide, AircraftSpec, AircraftTier, NicheGrade } from '../aircraft/types';
@@ -455,6 +465,7 @@ export function bindPlanePicker(
   enemy: AircraftSpec,
   hasEnemies: boolean,
   onRoleChange?: (role: PlaneRole) => void,
+  onLoadoutChange?: (baseSpec: AircraftSpec, sel: LoadoutSelection) => void,
 ): PlaneRole {
   const eraTag = player.year ? ` · ${eraOf(player)} ${player.year}` : '';
   const subtitle = overlay.querySelector<HTMLElement>('.subtitle');
@@ -465,16 +476,98 @@ export function bindPlanePicker(
   const blurb = overlay.querySelector<HTMLElement>('.plane-blurb');
   const badgesRoot = overlay.querySelector<HTMLElement>('.dossier-badges');
   const statsRoot = overlay.querySelector<HTMLElement>('.plane-stats');
+  const loadoutSection = overlay.querySelector<HTMLElement>('.loadout-section');
+  const loadoutMassDelta = overlay.querySelector<HTMLElement>('.loadout-mass-delta');
+  const loadoutBombsRoot = overlay.querySelector<HTMLElement>('.loadout-bombs');
+  const loadoutBeltsRoot = overlay.querySelector<HTMLElement>('.loadout-belts');
+  const loadoutBlurb = overlay.querySelector<HTMLElement>('.loadout-blurb');
+
+  let currentLoadout: LoadoutSelection = loadLoadout(player);
+  const baseLoadout = defaultLoadout(player);
+  let lastBlurbKind: 'bomb' | 'belt' =
+    currentLoadout.beltId !== baseLoadout.beltId && currentLoadout.bombId === baseLoadout.bombId ? 'belt' : 'bomb';
+
+  const renderLoadout = (spec: AircraftSpec) => {
+    const bombOptions = bombLoadoutsFor(spec);
+    const chosenBomb = bombOptions.find((o) => o.id === currentLoadout.bombId) ?? bombOptions[0];
+    const resolved = resolveLoadout(spec, currentLoadout);
+
+    if (loadoutMassDelta) {
+      const deltaKg = Math.round(resolved.mass - spec.mass);
+      loadoutMassDelta.classList.toggle('hidden', deltaKg === 0);
+      loadoutMassDelta.classList.toggle('heavier', deltaKg > 0);
+      loadoutMassDelta.classList.toggle('lighter', deltaKg < 0);
+      loadoutMassDelta.textContent =
+        deltaKg === 0 ? '' : deltaKg > 0 ? `+${deltaKg} kg` : `−${Math.abs(deltaKg)} kg`;
+    }
+
+    if (loadoutBombsRoot) {
+      loadoutBombsRoot.replaceChildren(
+        ...bombOptions.map((opt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = opt.name;
+          btn.title = opt.blurb;
+          const active = opt.id === chosenBomb.id;
+          btn.classList.toggle('selected', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentLoadout.bombId === opt.id && lastBlurbKind === 'bomb') return;
+            currentLoadout = { ...currentLoadout, bombId: opt.id };
+            lastBlurbKind = 'bomb';
+            saveLoadout(spec.id, currentLoadout);
+            renderDossier('player');
+            onLoadoutChange?.(spec, { ...currentLoadout });
+          });
+          return btn;
+        }),
+      );
+    }
+
+    if (loadoutBeltsRoot) {
+      loadoutBeltsRoot.replaceChildren(
+        ...AMMO_BELT_ORDER.map((beltId) => {
+          const belt = AMMO_BELTS[beltId];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = belt.name;
+          btn.title = belt.blurb;
+          const active = beltId === currentLoadout.beltId;
+          btn.classList.toggle('selected', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentLoadout.beltId === beltId && lastBlurbKind === 'belt') return;
+            currentLoadout = { ...currentLoadout, beltId };
+            lastBlurbKind = 'belt';
+            saveLoadout(spec.id, currentLoadout);
+            renderDossier('player');
+            onLoadoutChange?.(spec, { ...currentLoadout });
+          });
+          return btn;
+        }),
+      );
+    }
+
+    if (loadoutBlurb) {
+      loadoutBlurb.textContent =
+        lastBlurbKind === 'belt' ? AMMO_BELTS[currentLoadout.beltId].blurb : chosenBomb.blurb;
+    }
+  };
 
   const renderDossier = (role: PlaneRole) => {
     const viewingEnemy = hasEnemies && role === 'enemy';
-    const shown = viewingEnemy ? enemy : player;
-    const compare = hasEnemies ? (viewingEnemy ? player : enemy) : null;
+    const playerShown = resolveLoadout(player, currentLoadout);
+    const shown = viewingEnemy ? enemy : playerShown;
+    const compare = hasEnemies ? (viewingEnemy ? playerShown : enemy) : null;
     if (dossierDock) dossierDock.dataset.role = viewingEnemy ? 'enemy' : 'player';
     if (dossierName) dossierName.textContent = shown.name;
     if (blurb) blurb.textContent = shown.description;
     renderDossierBadges(badgesRoot, shown, viewingEnemy);
     renderStats(statsRoot, shown, compare, viewingEnemy ? 'enemy' : 'player');
+    loadoutSection?.classList.toggle('hidden', viewingEnemy);
+    if (!viewingEnemy) renderLoadout(player);
   };
 
   const playerRoot = overlay.querySelector<HTMLElement>('.planes');

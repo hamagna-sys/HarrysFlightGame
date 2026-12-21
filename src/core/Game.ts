@@ -4,6 +4,7 @@ import { bindControlSettings } from '../ui/controlSettings';
 import { loadUnitSystem, saveUnitSystem, UNIT_SETS, type UnitSystem } from '../ui/units';
 import { Aircraft } from '../aircraft/Aircraft';
 import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
+import { resolveLoadout, type LoadoutSelection } from '../aircraft/loadouts';
 import { DEFAULT_AIRCRAFT, DEFAULT_ENEMY } from '../aircraft/specs';
 import type { AircraftSpec } from '../aircraft/types';
 import { CameraRig } from '../camera/CameraRig';
@@ -156,7 +157,7 @@ export class Game {
     const enemyCount = options.enemyCount ?? (this.mode.hasEnemies ? this.mode.defaultEnemies : 0);
 
     this.world = new World(this.scene, map, { includeGermanBalloons: this.mode.balloons === 0 && !isFrontline });
-    const spec = options.aircraft ?? DEFAULT_AIRCRAFT;
+    const spec: AircraftSpec = { ...(options.aircraft ?? DEFAULT_AIRCRAFT) };
     const enemySpec = options.enemy ?? DEFAULT_ENEMY;
     this.player = new Aircraft(spec);
     this.player.fm.ground = this.world;
@@ -354,6 +355,17 @@ export class Game {
     this.difficulty = settings;
     this.player.fm.allowFailuresAndSpins = settings.realism.failuresAndSpins;
     this.battle.setDifficulty(settings);
+  }
+
+  /** Apply a player ordnance/ammo belt loadout live without mutating base AIRCRAFT entries. */
+  setPlayerLoadout(baseSpec: AircraftSpec, sel: LoadoutSelection): void {
+    const next = resolveLoadout(baseSpec, sel);
+    Object.assign(this.player.spec, next);
+    this.player.spec.bombs = next.bombs;
+    this.player.spec.ammoBelt = next.ammoBelt;
+    this.fighter.bombsRemaining = next.bombs?.count ?? 0;
+    this.fighter.bombCooldown = 0;
+    this.player.fm.droppedMass = 0;
   }
 
   private showingEnemyInHangar(): boolean {
