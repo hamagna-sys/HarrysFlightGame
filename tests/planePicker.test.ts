@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIRCRAFT } from '../src/aircraft/specs';
 import { PLANNED } from '../src/lab/planeList';
-import { countryOf, filterAircraft, groupAircraft, sideOf } from '../src/ui/planePicker';
+import { countryOf, filterAircraft, formatSortBadge, groupAircraft, metricValue, sideOf } from '../src/ui/planePicker';
 
 describe('hangar metadata (country & side)', () => {
   it('gives every built-in aircraft a country and side matching planeList.ts', () => {
@@ -77,5 +77,36 @@ describe('hangar grouping & favorites pinning', () => {
     const restIds = groups.slice(1).flatMap((g) => g.planes.map((p) => p.id));
     expect(restIds).not.toContain('sopwith-camel');
     expect(restIds).not.toContain('fokker-dvii');
+  });
+
+  it('sorts by Year, Speed, Climb, Turn, and Toughness with direction toggle and inline badges', () => {
+    const ww1 = filterAircraft(AIRCRAFT, { era: 'WW1' });
+
+    // Year defaults ascending (1914 Ilya Muromets first).
+    const byYearAsc = groupAircraft(ww1, 'year');
+    expect(byYearAsc[0].heading).toBe('By Year (Oldest first)');
+    expect(byYearAsc[0].planes[0].id).toBe('ilya-muromets');
+    const byYearDesc = groupAircraft(ww1, 'year', undefined, 'desc');
+    expect(byYearDesc[0].planes[0].year).toBe(1918);
+
+    // Speed defaults descending (fastest WW1 plane first: Martinsyde Buzzard or Ansaldo SVA).
+    const bySpeed = groupAircraft(ww1, 'speed')[0].planes;
+    expect(metricValue(bySpeed[0], 'speed')).toBeGreaterThanOrEqual(metricValue(bySpeed[bySpeed.length - 1], 'speed'));
+    expect(Number(formatSortBadge(bySpeed[0], 'speed').text)).toBeGreaterThan(220);
+
+    // Climb defaults descending (SSW D.III / high climbers at top).
+    const byClimb = groupAircraft(ww1, 'climb')[0].planes;
+    expect(metricValue(byClimb[0], 'climb')).toBeGreaterThan(metricValue(byClimb[byClimb.length - 1], 'climb'));
+    expect(formatSortBadge(byClimb[0], 'climb').title).toContain('m/s climb rate');
+
+    // Turn defaults ascending (tightest circle / fewest seconds first).
+    const byTurn = groupAircraft(ww1, 'turn')[0].planes;
+    expect(metricValue(byTurn[0], 'turn')).toBeLessThan(metricValue(byTurn[byTurn.length - 1], 'turn'));
+    expect(formatSortBadge(byTurn[0], 'turn').text).toMatch(/^\d+\.\ds$/);
+
+    // Toughness defaults descending (Staaken R.VI at 2.9× first).
+    const byTough = groupAircraft(AIRCRAFT, 'toughness')[0].planes;
+    expect(byTough[0].id).toBe('zeppelin-staaken-rvi');
+    expect(formatSortBadge(byTough[0], 'toughness').text).toBe('2.9×');
   });
 });

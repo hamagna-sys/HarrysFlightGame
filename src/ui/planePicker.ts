@@ -2,7 +2,20 @@ import { allAircraft, isCustomAircraft, type PlaneRole, planeParam, savePlane } 
 import { estimatePerformance } from '../aircraft/performance';
 import type { AircraftEra, AircraftPlaneType, AircraftSide, AircraftSpec, AircraftTier, NicheGrade } from '../aircraft/types';
 
-export type PlaneSortMode = 'default' | 'tier' | 'era' | 'type' | 'country' | 'side';
+export type PlaneSortMode =
+  | 'default'
+  | 'tier'
+  | 'era'
+  | 'type'
+  | 'country'
+  | 'side'
+  | 'year'
+  | 'speed'
+  | 'climb'
+  | 'turn'
+  | 'toughness';
+
+export type SortDir = 'asc' | 'desc';
 
 export interface PlaneFilters {
   era?: AircraftEra | 'all';
@@ -12,6 +25,7 @@ export interface PlaneFilters {
 }
 
 const SORT_KEY = 'hfg.planeSort';
+const SORT_DIR_KEY = 'hfg.planeSortDir';
 const ERA_FILTER_KEY = 'hfg.planeEra';
 const TYPE_FILTER_KEY = 'hfg.planeType';
 const SIDE_FILTER_KEY = 'hfg.planeSide';
@@ -24,7 +38,19 @@ const SIDE_ORDER: AircraftSide[] = ['Allies', 'Central', 'Axis'];
 const GRADE_ORDER: NicheGrade[] = ['S', 'A', 'B', 'C'];
 export const TIER_ROMAN: Record<AircraftTier, string> = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
 
-const VALID_SORTS = new Set<PlaneSortMode>(['default', 'era', 'tier', 'type', 'country', 'side']);
+const VALID_SORTS = new Set<PlaneSortMode>([
+  'default', 'era', 'tier', 'type', 'country', 'side',
+  'year', 'speed', 'climb', 'turn', 'toughness',
+]);
+const METRIC_SORTS = new Set<PlaneSortMode>(['year', 'speed', 'climb', 'turn', 'toughness']);
+
+export function isMetricSort(mode: PlaneSortMode): boolean {
+  return METRIC_SORTS.has(mode);
+}
+
+export function defaultDirFor(mode: PlaneSortMode): SortDir {
+  return mode === 'year' || mode === 'turn' ? 'asc' : 'desc';
+}
 
 function loadSortMode(): PlaneSortMode {
   try {
@@ -39,6 +65,24 @@ function loadSortMode(): PlaneSortMode {
 function saveSortMode(mode: PlaneSortMode): void {
   try {
     localStorage.setItem(SORT_KEY, mode);
+  } catch {
+    // Storage unavailable.
+  }
+}
+
+function loadSortDir(mode: PlaneSortMode): SortDir {
+  try {
+    const v = localStorage.getItem(SORT_DIR_KEY);
+    if (v === 'asc' || v === 'desc') return v;
+  } catch {
+    // Storage unavailable.
+  }
+  return defaultDirFor(mode);
+}
+
+function saveSortDir(dir: SortDir): void {
+  try {
+    localStorage.setItem(SORT_DIR_KEY, dir);
   } catch {
     // Storage unavailable.
   }
@@ -215,20 +259,96 @@ function byYearThenName(a: AircraftSpec, b: AircraftSpec): number {
   return (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name);
 }
 
+const METRIC_HEADINGS: Record<string, { asc: string; desc: string }> = {
+  year: { asc: 'By Year (Oldest first)', desc: 'By Year (Newest first)' },
+  speed: { asc: 'By Top Speed (Slowest first)', desc: 'By Top Speed (Fastest first)' },
+  climb: { asc: 'By Climb Rate (Lowest first)', desc: 'By Climb Rate (Best first)' },
+  turn: { asc: 'By Turn Time (Tightest first)', desc: 'By Turn Time (Widest first)' },
+  toughness: { asc: 'By Toughness (Lightest first)', desc: 'By Toughness (Toughest first)' },
+};
+
+export function metricValue(spec: AircraftSpec, mode: PlaneSortMode): number {
+  if (mode === 'year') return spec.year ?? NaN;
+  if (mode === 'toughness') return spec.toughness ?? 1;
+  const m = getMetrics(spec);
+  if (mode === 'speed') return m.topKmh;
+  if (mode === 'climb') return m.climbMs;
+  if (mode === 'turn') return m.turnSeconds;
+  return NaN;
+}
+
+export function formatSortBadge(spec: AircraftSpec, mode: PlaneSortMode): { text: string; title: string } {
+  const tierTag = TIER_ROMAN[tierOf(spec)];
+  const grade = nicheGradeOf(spec);
+  if (mode === 'year') {
+    const y = spec.year;
+    return y ? { text: String(y), title: `Service entry ${y}` } : { text: '—', title: 'Year unknown' };
+  }
+  if (mode === 'speed') {
+    const v = getMetrics(spec).topKmh;
+    return Number.isFinite(v)
+      ? { text: `${Math.round(v)}`, title: `${Math.round(v)} km/h top speed` }
+      : { text: '—', title: 'Top speed unavailable' };
+  }
+  if (mode === 'climb') {
+    const v = getMetrics(spec).climbMs;
+    return Number.isFinite(v)
+      ? { text: v.toFixed(1), title: `${v.toFixed(1)} m/s climb rate` }
+      : { text: '—', title: 'Climb rate unavailable' };
+  }
+  if (mode === 'turn') {
+    const v = getMetrics(spec).turnSeconds;
+    return Number.isFinite(v)
+      ? { text: `${v.toFixed(1)}s`, title: `${v.toFixed(1)} s full sustained circle` }
+      : { text: '—', title: 'Turn time unavailable' };
+  }
+  if (mode === 'toughness') {
+    const t = spec.toughness ?? 1;
+    const text = `${t.toFixed(2).replace(/\.?0+$/, '')}×`;
+    return { text, title: `Toughness ${text} (${toughnessWord(t)})` };
+  }
+  return { text: tierTag, title: `Tier ${tierTag} · ${grade}-tier` };
+}
+
+function compareMetric(a: AircraftSpec, b: AircraftSpec, mode: PlaneSortMode, dir: SortDir): number {
+  const va = metricValue(a, mode);
+  const vb = metricValue(b, mode);
+  const aOk = Number.isFinite(va);
+  const bOk = Number.isFinite(vb);
+  if (aOk && !bOk) return -1;
+  if (!aOk && bOk) return 1;
+  if (aOk && bOk && va !== vb) return dir === 'asc' ? va - vb : vb - va;
+  return (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name);
+}
+
 /** Group and sort aircraft according to the chosen sort mode, pinning any starred favorites at the top. */
 export function groupAircraft(
   list: readonly AircraftSpec[],
   mode: PlaneSortMode,
   favorites?: ReadonlySet<string>,
+  dir?: SortDir,
 ): { heading?: string; planes: AircraftSpec[]; isFavorites?: boolean }[] {
+  const effectiveDir = dir ?? defaultDirFor(mode);
+  const metricMode = isMetricSort(mode);
   const favPlanes = favorites && favorites.size > 0 ? list.filter((s) => favorites.has(s.id)) : [];
   const rest = favPlanes.length > 0 ? list.filter((s) => !favorites!.has(s.id)) : [...list];
+  const favCmp = metricMode
+    ? (a: AircraftSpec, b: AircraftSpec) => compareMetric(a, b, mode, effectiveDir)
+    : (a: AircraftSpec, b: AircraftSpec) => (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name);
   const prefix: { heading?: string; planes: AircraftSpec[]; isFavorites?: boolean }[] =
     favPlanes.length > 0
-      ? [{ heading: '★ Favorites', planes: [...favPlanes].sort((a, b) => (a.shortName ?? a.name).localeCompare(b.shortName ?? b.name)), isFavorites: true }]
+      ? [{ heading: '★ Favorites', planes: [...favPlanes].sort(favCmp), isFavorites: true }]
       : [];
 
   if (rest.length === 0) return prefix;
+
+  if (metricMode) {
+    const heading = METRIC_HEADINGS[mode][effectiveDir];
+    return [
+      ...prefix,
+      { heading, planes: [...rest].sort((a, b) => compareMetric(a, b, mode, effectiveDir)) },
+    ];
+  }
 
   if (mode === 'default') {
     return prefix.length > 0
@@ -438,6 +558,7 @@ export function bindPlanePicker(
   let sideFilter: AircraftSide | 'all' = loadEnumFilter(SIDE_FILTER_KEY, SIDE_ORDER);
   let query = '';
   let mode = loadSortMode();
+  let sortDir: SortDir = loadSortDir(mode);
   const favorites = loadFavorites();
 
   const searchInput = overlay.querySelector<HTMLInputElement>('.plane-search');
@@ -446,6 +567,7 @@ export function bindPlanePicker(
   const sideRoot = overlay.querySelector<HTMLElement>('.side-filter');
   const roleRoot = overlay.querySelector<HTMLElement>('.role-filter');
   const sortRoot = overlay.querySelector<HTMLElement>('.plane-sort');
+  let dirBtn: HTMLButtonElement | null = null;
 
   const clearAllFilters = () => {
     eraFilter = 'all';
@@ -470,8 +592,8 @@ export function bindPlanePicker(
 
   const renderAll = () => {
     const filtered = filterAircraft(all, { era: eraFilter, type: typeFilter, side: sideFilter, query });
-    renderRow(playerRoot, 'player', player, filtered, mode, favorites, toggleFavorite, clearAllFilters);
-    renderRow(enemyRoot, 'enemy', enemy, filtered, mode, favorites, toggleFavorite, clearAllFilters);
+    renderRow(playerRoot, 'player', player, filtered, mode, sortDir, favorites, toggleFavorite, clearAllFilters);
+    renderRow(enemyRoot, 'enemy', enemy, filtered, mode, sortDir, favorites, toggleFavorite, clearAllFilters);
   };
 
   const syncFilterButtons = () => {
@@ -508,9 +630,15 @@ export function bindPlanePicker(
     roleRoot?.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
       btn.classList.toggle('active', (btn.dataset.val ?? 'all') === typeFilter);
     });
-    sortRoot?.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
+    sortRoot?.querySelectorAll<HTMLButtonElement>('button[data-val]').forEach((btn) => {
       btn.classList.toggle('active', (btn.dataset.val ?? 'default') === mode);
     });
+    if (dirBtn) {
+      const active = isMetricSort(mode);
+      dirBtn.classList.toggle('hidden', !active);
+      dirBtn.textContent = sortDir === 'asc' ? '↑' : '↓';
+      dirBtn.title = sortDir === 'asc' ? 'Ascending — click to reverse' : 'Descending — click to reverse';
+    }
   };
 
   if (searchInput) {
@@ -592,6 +720,11 @@ export function bindPlanePicker(
       ['type', 'Type'],
       ['country', 'Nation'],
       ['side', 'Side'],
+      ['year', 'Year'],
+      ['speed', 'Speed'],
+      ['climb', 'Climb'],
+      ['turn', 'Turn'],
+      ['toughness', 'Tough'],
     ];
     for (const [m, text] of options) {
       const b = document.createElement('button');
@@ -600,14 +733,35 @@ export function bindPlanePicker(
       b.textContent = text;
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (mode === m) return;
-        mode = m;
-        saveSortMode(mode);
+        if (mode === m) {
+          if (!isMetricSort(m)) return;
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+          saveSortDir(sortDir);
+        } else {
+          mode = m;
+          saveSortMode(mode);
+          if (isMetricSort(m)) {
+            sortDir = defaultDirFor(m);
+            saveSortDir(sortDir);
+          }
+        }
         syncFilterButtons();
         renderAll();
       });
       sortRoot.appendChild(b);
     }
+
+    dirBtn = document.createElement('button');
+    dirBtn.type = 'button';
+    dirBtn.className = 'sort-dir-btn hidden';
+    dirBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+      saveSortDir(sortDir);
+      syncFilterButtons();
+      renderAll();
+    });
+    sortRoot.appendChild(dirBtn);
   }
 
   syncFilterButtons();
@@ -653,6 +807,16 @@ function computeMetrics(spec: AircraftSpec): PlaneMetrics {
   const diveKmh = spec.overspeed && Number.isFinite(spec.overspeed.vne) ? spec.overspeed.vne * 3.6 : NaN;
 
   return { hp, engineKind, mass: spec.mass, stallKmh, topKmh, topAltitude, climbMs, turnSeconds, rollDeg, diveKmh };
+}
+
+const metricsCache = new WeakMap<AircraftSpec, PlaneMetrics>();
+function getMetrics(spec: AircraftSpec): PlaneMetrics {
+  let m = metricsCache.get(spec);
+  if (!m) {
+    m = computeMetrics(spec);
+    metricsCache.set(spec, m);
+  }
+  return m;
 }
 
 /** How well the airframe takes hits (spec.toughness: structural damage taken is divided by it). */
@@ -880,6 +1044,7 @@ function renderRow(
   current: AircraftSpec,
   list: readonly AircraftSpec[],
   mode: PlaneSortMode,
+  sortDir: SortDir,
   favorites: ReadonlySet<string>,
   onToggleFavorite: (id: string) => void,
   onClearFilters: () => void,
@@ -904,9 +1069,10 @@ function renderRow(
     return;
   }
 
-  const groups = groupAircraft(list, mode, favorites);
+  const groups = groupAircraft(list, mode, favorites, sortDir);
   const showGrouped = mode !== 'default' || groups.some((g) => g.heading);
   root.classList.toggle('grouped', showGrouped);
+  const metricActive = isMetricSort(mode);
   const nodes: HTMLElement[] = [];
 
   for (const g of groups) {
@@ -916,6 +1082,7 @@ function renderRow(
       const isFav = favorites.has(spec.id);
       const tierTag = TIER_ROMAN[tierOf(spec)];
       const grade = nicheGradeOf(spec);
+      const badge = formatSortBadge(spec, mode);
 
       const star = document.createElement('span');
       star.className = isFav ? 'fav-star active' : 'fav-star';
@@ -934,9 +1101,9 @@ function renderRow(
       nameSpan.textContent = spec.shortName ?? spec.name;
 
       const tierSpan = document.createElement('span');
-      tierSpan.className = 'btn-tier';
-      tierSpan.title = `Tier ${tierTag} · ${grade}-tier`;
-      tierSpan.textContent = tierTag;
+      tierSpan.className = metricActive ? 'btn-tier btn-metric' : 'btn-tier';
+      tierSpan.title = badge.title;
+      tierSpan.textContent = badge.text;
 
       b.append(star, nameSpan, tierSpan);
       const origin = spec.country ? `${spec.country} · ` : '';
