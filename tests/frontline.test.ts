@@ -10,7 +10,7 @@ import { Battle, FRONTLINE_TICKET_VALUES } from '../src/combat/Battle';
 import { BombSystem } from '../src/combat/Bombs';
 import { Combatant } from '../src/combat/Combatant';
 import { Effects } from '../src/combat/Effects';
-import { GroundTargetSystem } from '../src/combat/GroundTargets';
+import { type FrontlineLayout, GroundTargetSystem } from '../src/combat/GroundTargets';
 import { findBattleSize } from '../src/world/modes';
 import { MAPS } from '../src/world/maps';
 import { World } from '../src/world/World';
@@ -19,7 +19,7 @@ const flatGround = { heightAt: () => 50, isWater: () => false };
 
 function makeFrontlineMission(sizeId: 'small' | 'medium' | 'large') {
   const size = findBattleSize(sizeId)!;
-  const frontline = {
+  const frontline: FrontlineLayout = {
     friendlyBase: { x: -3000, z: 0, name: 'Allied Base' },
     enemyBase: { x: 3000, z: 0, name: 'German Base' },
     balloons: [
@@ -138,13 +138,26 @@ describe('Frontline (WW1) mode', () => {
       const gt = new GroundTargetSystem(world);
       gt.spawnFrontline(layout);
 
-      expect(gt.bases).toHaveLength(2);
-      expect(gt.balloons.filter((b) => b.team === 'player')).toHaveLength(2);
-      expect(gt.balloons.filter((b) => b.team === 'enemy')).toHaveLength(2);
-      expect(gt.artillery.filter((a) => a.team === 'player')).toHaveLength(3);
-      expect(gt.artillery.filter((a) => a.team === 'enemy')).toHaveLength(3);
-      expect(gt.depots.filter((d) => d.team === 'player')).toHaveLength(2);
-      expect(gt.depots.filter((d) => d.team === 'enemy')).toHaveLength(2);
+      if (map.terrain === 'western-front') {
+        expect(gt.basesFor('player')).toHaveLength(3);
+        expect(gt.basesFor('enemy')).toHaveLength(3);
+        expect(gt.balloons.filter((b) => b.team === 'player')).toHaveLength(4);
+        expect(gt.balloons.filter((b) => b.team === 'enemy')).toHaveLength(4);
+        expect(gt.artillery.filter((a) => a.team === 'player')).toHaveLength(6);
+        expect(gt.artillery.filter((a) => a.team === 'enemy')).toHaveLength(6);
+        expect(gt.depots.filter((d) => d.team === 'player')).toHaveLength(4);
+        expect(gt.depots.filter((d) => d.team === 'enemy')).toHaveLength(4);
+        expect(layout.lanes).toHaveLength(6);
+      } else {
+        expect(gt.basesFor('player').length).toBeGreaterThanOrEqual(1);
+        expect(gt.basesFor('enemy').length).toBeGreaterThanOrEqual(1);
+        expect(gt.balloons.filter((b) => b.team === 'player')).toHaveLength(2);
+        expect(gt.balloons.filter((b) => b.team === 'enemy')).toHaveLength(2);
+        expect(gt.artillery.filter((a) => a.team === 'player')).toHaveLength(3);
+        expect(gt.artillery.filter((a) => a.team === 'enemy')).toHaveLength(3);
+        expect(gt.depots.filter((d) => d.team === 'player')).toHaveLength(2);
+        expect(gt.depots.filter((d) => d.team === 'enemy')).toHaveLength(2);
+      }
       expect(gt.units.some((u) => u.kind === 'tank')).toBe(true);
       expect(gt.units.some((u) => u.kind === 'armored-car')).toBe(true);
       expect(gt.units.some((u) => u.kind === 'infantry')).toBe(true);
@@ -358,5 +371,53 @@ describe('Frontline (WW1) mode', () => {
     pilot.update(0.05, onlyTankGt, null, flatGround, new BombSystem());
     expect(bomberAttacker.firing).toBe(false);
     expect(pilot.mode).toBe('approach');
+  });
+
+  it('supports 3 rear bases per side with bomber retargeting, combined HP bleed, and 15-20 min ticket pools', () => {
+    expect(findBattleSize('small')!.tickets).toBe(2000);
+    expect(findBattleSize('medium')!.tickets).toBe(3000);
+    expect(findBattleSize('large')!.tickets).toBe(4500);
+    expect(FRONTLINE_TICKET_VALUES.controlBleedPerSec).toBe(0.75);
+
+    const mission = makeFrontlineMission('medium');
+    mission.frontline.friendlyBases = [
+      mission.frontline.friendlyBase,
+      { x: -3400, z: -1500, name: 'Allied North Ammo Dump' },
+      { x: -3400, z: 1500, name: 'Allied South Fuel Depot' },
+    ];
+    mission.frontline.enemyBases = [
+      mission.frontline.enemyBase,
+      { x: 3400, z: -1500, name: 'German North Ammo Dump' },
+      { x: 3400, z: 1500, name: 'German South Fuel Depot' },
+    ];
+
+    const player = new Combatant(sopwithCamel, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(-2550, 590, 0), Math.PI / 2, 45, 0.8);
+    const battle = new Battle(new Scene(), flatGround, player, fokkerDVII, 0, {}, [], mission);
+    battle.reset();
+
+    const enemyBases = battle.groundTargets.basesFor('enemy');
+    expect(enemyBases).toHaveLength(3);
+
+    // Chipping one base bleeds proportional fraction of combined 3-base HP pool.
+    const startTickets = battle.enemyTickets;
+    const totalMax = battle.groundTargets.totalBaseMaxHp('enemy');
+    enemyBases[0].hp -= 600;
+    battle.fight(0.05, false);
+    const expectedBleed = (600 / totalMax) * FRONTLINE_TICKET_VALUES.baseHpPool;
+    expect(startTickets - battle.enemyTickets).toBeCloseTo(expectedBleed, 1);
+
+    // Destroying a bomber's assigned target base redirects it to a surviving rear base.
+    const alliedBomber = battle.allies.find((u) => u.role === 'bomber')!;
+    const assigned = alliedBomber.bomberPilot!.currentTarget.clone();
+    const doomed = enemyBases.find((b) => b.position.distanceTo(assigned) < 20) ?? enemyBases[0];
+    alliedBomber.bomberPilot!.setTarget(doomed.position);
+    doomed.destroyed = true;
+    doomed.hp = 0;
+    battle.think(0.05);
+    const retargeted = alliedBomber.bomberPilot!.currentTarget;
+    expect(retargeted.distanceTo(doomed.position)).toBeGreaterThan(200);
+    expect(battle.groundTargets.livingBasesFor('enemy').some((b) => b.position.distanceTo(retargeted) < 5)).toBe(true);
   });
 });

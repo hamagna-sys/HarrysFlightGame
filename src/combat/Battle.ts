@@ -64,8 +64,10 @@ import {
 const WRECK_TIME = 5;
 /** Seconds before a downed mission fighter/attacker scrambles a reserve replacement. */
 const MISSION_FIGHTER_RESPAWN_TIME = 18;
+/** Seconds before a downed Frontline fighter/attacker respawns while tickets remain. */
+const FRONTLINE_FIGHTER_RESPAWN_TIME = 28;
 /** Seconds before a downed Frontline heavy bomber respawns while its base & tickets remain. */
-const FRONTLINE_BOMBER_RESPAWN_TIME = 30;
+const FRONTLINE_BOMBER_RESPAWN_TIME = 75;
 /** Distance (m) within which an escort fighter breaks formation to intercept threats to its bomber. */
 const ESCORT_ENGAGE_RANGE = 1150;
 /** Distance (m) within which a Bomber Hunter breaks off its bomber run to fend off an attacking fighter. */
@@ -76,10 +78,10 @@ const INTERCEPT_BOMBER_AGL = 490;
 const FRONTLINE_ALLIED_BOMBER_AGL = 460;
 const FRONTLINE_ENEMY_BOMBER_AGL = 560;
 const FRONTLINE_BOMBER_FLANK = 850;
-/** Base HP values tuned for asymmetric raids & Frontline. */
+/** Base HP values tuned for asymmetric raids & 3-base Frontline. */
 const RAID_ENEMY_BASE_HP = 2500;
 const DEFEND_ALLIED_BASE_HP = 2200;
-const FRONTLINE_BASE_HP = 2400;
+const FRONTLINE_BASE_HP = 2600;
 /** How far away (m) a new enemy appears in Dogfight / Balloon Busting. */
 const SPAWN_DISTANCE = 1500;
 
@@ -88,8 +90,8 @@ export const FRONTLINE_TICKET_VALUES = {
   fighter: 30,
   attacker: 40,
   bomber: 65,
-  baseHpPool: 250,
-  baseDestroyed: 100,
+  baseHpPool: 450,
+  baseDestroyed: 150,
   balloon: 60,
   depot: 35,
   artillery: 25,
@@ -98,7 +100,7 @@ export const FRONTLINE_TICKET_VALUES = {
   armoredCar: 28,
   infantry: 12,
   truck: 15,
-  controlBleedPerSec: 2.0,
+  controlBleedPerSec: 0.75,
 } as const;
 
 /** Strictly WW1 aircraft pools for Frontline mode. */
@@ -440,11 +442,9 @@ export class Battle {
       this.enemyTickets = size.tickets;
       const columnScale = size.id === 'large' ? 1.5 : 1;
       this.groundTargets.spawnFrontline(this.mission.frontline, FRONTLINE_BASE_HP, columnScale);
-      const ab = this.groundTargets.baseFor('player');
-      const eb = this.groundTargets.baseFor('enemy');
       this.prevBaseHp = {
-        player: ab?.hp ?? FRONTLINE_BASE_HP,
-        enemy: eb?.hp ?? FRONTLINE_BASE_HP,
+        player: this.groundTargets.totalBaseHp('player'),
+        enemy: this.groundTargets.totalBaseHp('enemy'),
       };
 
       const playerType = this.player.spec.planeType ?? 'Fighter';
@@ -661,9 +661,17 @@ export class Battle {
     c.fm.ground = this.ground;
 
     const skill = team === 'enemy' ? this.difficulty.enemySkill : this.difficulty.allySkill;
+    let bomberTargetPos = targetPos;
+    if (role === 'bomber' && this.isFrontline) {
+      const oppTeam: Team = team === 'player' ? 'enemy' : 'player';
+      const oppBases = this.groundTargets.livingBasesFor(oppTeam);
+      if (oppBases.length > 0) {
+        bomberTargetPos = oppBases[escortIndex % oppBases.length].position.clone();
+      }
+    }
     const bomberPilot =
       role === 'bomber'
-        ? new BomberPilot(c, homePos, targetPos, {
+        ? new BomberPilot(c, homePos, bomberTargetPos, {
             flankOffset,
             formationLateral,
             cruiseAgl: bomberAgl,
@@ -831,6 +839,26 @@ export class Battle {
       for (const u of list) {
         if (!u.combatant.fm.crashReason) {
           if (u.bomberPilot) {
+            if (this.isFrontline) {
+              const oppTeam: Team = u.combatant.team === 'player' ? 'enemy' : 'player';
+              const living = this.groundTargets.livingBasesFor(oppTeam);
+              if (living.length > 0) {
+                const cur = u.bomberPilot.currentTarget;
+                const stillAlive = living.some((b) => b.position.distanceToSquared(cur) < 100);
+                if (!stillAlive) {
+                  let best = living[0];
+                  let bestD = best.position.distanceToSquared(u.combatant.fm.position);
+                  for (let k = 1; k < living.length; k++) {
+                    const d = living[k].position.distanceToSquared(u.combatant.fm.position);
+                    if (d < bestD) {
+                      best = living[k];
+                      bestD = d;
+                    }
+                  }
+                  u.bomberPilot.setTarget(best.position);
+                }
+              }
+            }
             u.bomberPilot.update(dt, this.ground, this.bombs);
           } else if (u.attackerPilot) {
             const threat = this.nearestHostileFighter(u.combatant, 460);
@@ -1085,21 +1113,22 @@ export class Battle {
     }
 
     if (this.isFrontline) {
-      // Progressive ticket bleed proportional to base HP lost (covers bullets, bombs, and tank shelling).
+      // Progressive ticket bleed proportional to combined rear base HP lost (covers bullets, bombs, and tank shelling).
       for (const team of ['player', 'enemy'] as const) {
-        const base = this.groundTargets.baseFor(team);
-        if (!base) continue;
-        const delta = this.prevBaseHp[team] - base.hp;
+        const totalMax = this.groundTargets.totalBaseMaxHp(team);
+        if (totalMax <= 0) continue;
+        const totalHp = this.groundTargets.totalBaseHp(team);
+        const delta = this.prevBaseHp[team] - totalHp;
         if (delta > 0) {
-          this.prevBaseHp[team] = base.hp;
-          this.bleedTickets(team, (delta / Math.max(1, base.maxHp)) * FRONTLINE_TICKET_VALUES.baseHpPool);
+          this.prevBaseHp[team] = totalHp;
+          this.bleedTickets(team, (delta / Math.max(1, totalMax)) * FRONTLINE_TICKET_VALUES.baseHpPool);
         }
       }
-      // Gentle ground-control bleed when a side loses its rear base or >= 60% of static frontline targets.
-      const ab = this.groundTargets.baseFor('player');
-      const eb = this.groundTargets.baseFor('enemy');
-      this.alliedGroundBleed = (!!ab && ab.destroyed) || this.groundTargets.frontlineLossRatio('player') >= 0.6;
-      this.enemyGroundBleed = (!!eb && eb.destroyed) || this.groundTargets.frontlineLossRatio('enemy') >= 0.6;
+      // Gentle ground-control bleed when a side loses all rear bases or >= 70% of static frontline targets.
+      const aBasesLeft = this.groundTargets.basesFor('player').length === 0 || this.groundTargets.livingBasesFor('player').length > 0;
+      const eBasesLeft = this.groundTargets.basesFor('enemy').length === 0 || this.groundTargets.livingBasesFor('enemy').length > 0;
+      this.alliedGroundBleed = !aBasesLeft || this.groundTargets.frontlineLossRatio('player') >= 0.7;
+      this.enemyGroundBleed = !eBasesLeft || this.groundTargets.frontlineLossRatio('enemy') >= 0.7;
       if (this.alliedGroundBleed) this.bleedTickets('player', FRONTLINE_TICKET_VALUES.controlBleedPerSec * dt);
       if (this.enemyGroundBleed) this.bleedTickets('enemy', FRONTLINE_TICKET_VALUES.controlBleedPerSec * dt);
     }
@@ -1139,12 +1168,13 @@ export class Battle {
           }
           if (u.exploded) {
             u.wreckTimer += dt;
-            const respawnDelay =
-              this.isFrontline && u.role === 'bomber'
+            const respawnDelay = this.isFrontline
+              ? u.role === 'bomber'
                 ? FRONTLINE_BOMBER_RESPAWN_TIME
-                : this.mission
-                  ? MISSION_FIGHTER_RESPAWN_TIME
-                  : WRECK_TIME;
+                : FRONTLINE_FIGHTER_RESPAWN_TIME
+              : this.mission
+                ? MISSION_FIGHTER_RESPAWN_TIME
+                : WRECK_TIME;
             if (u.wreckTimer > respawnDelay) {
               this.scene.remove(u.combatant.aircraft.model.root);
               list.splice(list.indexOf(u), 1);

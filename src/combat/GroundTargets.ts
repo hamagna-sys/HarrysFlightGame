@@ -65,6 +65,9 @@ export interface GroundLaneSpec {
 export interface FrontlineLayout {
   friendlyBase: BaseSite;
   enemyBase: BaseSite;
+  /** Optional multi-base rear targets per side (e.g. HQ + Ammo Dump + Fuel Depot). Falls back to single base. */
+  friendlyBases?: readonly BaseSite[];
+  enemyBases?: readonly BaseSite[];
   balloons: readonly BalloonSite[];
   artillery: readonly ArtillerySite[];
   depots: readonly DepotSite[];
@@ -193,8 +196,8 @@ const AA_RANGE = 1750;
 const FLAK_SPLASH_RADIUS = 42;
 const FLAK_ZONES: readonly HitZone[] = ['wing_L', 'wing_R', 'fuselage', 'tail', 'engine'];
 
-const CONVOY_WAVE_INTERVAL = 100;
-const ASSAULT_WAVE_INTERVAL = 135;
+const CONVOY_WAVE_INTERVAL = 120;
+const ASSAULT_WAVE_INTERVAL = 160;
 
 const _seg = new Vector3();
 const _toCenter = new Vector3();
@@ -289,8 +292,24 @@ export class GroundTargetSystem {
     return lost / total;
   }
 
+  basesFor(team: Team): BaseTarget[] {
+    return this.bases.filter((b) => b.team === team);
+  }
+
+  livingBasesFor(team: Team): BaseTarget[] {
+    return this.bases.filter((b) => b.team === team && !b.destroyed);
+  }
+
+  totalBaseHp(team: Team): number {
+    return this.bases.filter((b) => b.team === team).reduce((sum, b) => sum + Math.max(0, b.hp), 0);
+  }
+
+  totalBaseMaxHp(team: Team): number {
+    return this.bases.filter((b) => b.team === team).reduce((sum, b) => sum + b.maxHp, 0);
+  }
+
   baseFor(team: Team): BaseTarget | undefined {
-    return this.bases.find((b) => b.team === team);
+    return this.bases.find((b) => b.team === team && !b.destroyed) ?? this.bases.find((b) => b.team === team);
   }
 
   clear(): void {
@@ -563,10 +582,12 @@ export class GroundTargetSystem {
    * opposing rear bases, observation balloons, artillery batteries, supply depots,
    * forward AA pits, advancing assault columns (tanks, armored cars, infantry), and supply convoys.
    */
-  spawnFrontline(layout: FrontlineLayout, baseHp = 2400, columnScale = 1): void {
+  spawnFrontline(layout: FrontlineLayout, baseHp = 2600, columnScale = 1): void {
+    const friendlyBases = layout.friendlyBases && layout.friendlyBases.length > 0 ? layout.friendlyBases : [layout.friendlyBase];
+    const enemyBases = layout.enemyBases && layout.enemyBases.length > 0 ? layout.enemyBases : [layout.enemyBase];
     this.spawnBaseSpecs([
-      { team: 'player', site: layout.friendlyBase, hp: baseHp, aaCount: 3 },
-      { team: 'enemy', site: layout.enemyBase, hp: baseHp, aaCount: 3 },
+      ...friendlyBases.map((site, i) => ({ team: 'player' as const, site, hp: baseHp, aaCount: i === 0 ? 3 : 2 })),
+      ...enemyBases.map((site, i) => ({ team: 'enemy' as const, site, hp: baseHp, aaCount: i === 0 ? 3 : 2 })),
     ]);
     this.frontlineLayout = layout;
     this.unitScale = columnScale;
@@ -775,21 +796,37 @@ export class GroundTargetSystem {
         ? this.unitScale >= 1.4
           ? [
               { kind: 'tank', speed: 8.5, hp: 140, radius: 10.5, range: 360, dps: 16 },
+              { kind: 'tank', speed: 8.5, hp: 140, radius: 10.5, range: 360, dps: 16 },
               { kind: 'armored-car', speed: 12.0, hp: 85, radius: 8.5, range: 320, dps: 11 },
               { kind: 'infantry', speed: 5.8, hp: 65, radius: 10.0, range: 230, dps: 9 },
               { kind: 'tank', speed: 8.5, hp: 140, radius: 10.5, range: 360, dps: 16 },
+              { kind: 'armored-car', speed: 12.0, hp: 85, radius: 8.5, range: 320, dps: 11 },
+              { kind: 'infantry', speed: 5.8, hp: 65, radius: 10.0, range: 230, dps: 9 },
               { kind: 'infantry', speed: 5.8, hp: 65, radius: 10.0, range: 230, dps: 9 },
             ]
           : [
               { kind: 'tank', speed: 8.5, hp: 140, radius: 10.5, range: 360, dps: 16 },
               { kind: 'armored-car', speed: 12.0, hp: 85, radius: 8.5, range: 320, dps: 11 },
               { kind: 'infantry', speed: 5.8, hp: 65, radius: 10.0, range: 230, dps: 9 },
+              { kind: 'tank', speed: 8.5, hp: 140, radius: 10.5, range: 360, dps: 16 },
+              { kind: 'infantry', speed: 5.8, hp: 65, radius: 10.0, range: 230, dps: 9 },
             ]
-        : [
-            { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
-            { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
-            { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
-          ];
+        : this.unitScale >= 1.4
+          ? [
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+            ]
+          : [
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+              { kind: 'truck', speed: 13.5, hp: 50, radius: 8.5, range: 0, dps: 0 },
+            ];
 
     // Measure total polyline arc-length so assault columns can spawn directly in the opposing trenches.
     const segLens: number[] = [];
@@ -849,7 +886,7 @@ export class GroundTargetSystem {
 
     // Assault waves spawn in the opposing front/support trenches near No Man's Land;
     // convoy trucks keep spawning from the rear HQ bases so they run the full supply roads.
-    const spacing = 62;
+    const spacing = 52;
     let leadDist: number;
     if (lane.kind === 'assault' && totalLen > 900) {
       const centerDist = lane.frontCenter ? distToPoint(lane.frontCenter) : totalLen * 0.5;
@@ -1559,7 +1596,7 @@ export class GroundTargetSystem {
             for (const u of this.units) {
               if (!u.destroyed && u.team === team && u.laneId === lane.id) living++;
             }
-            if (living < 3) this.spawnLaneWave(lane, team, false);
+            if (living < 4) this.spawnLaneWave(lane, team, false);
           }
         }
       }
@@ -1576,7 +1613,7 @@ export class GroundTargetSystem {
             for (const u of this.units) {
               if (!u.destroyed && u.team === team && u.laneId === lane.id) living++;
             }
-            if (living < 4) this.spawnLaneWave(lane, team, false);
+            if (living < 5) this.spawnLaneWave(lane, team, false);
           }
         }
       }

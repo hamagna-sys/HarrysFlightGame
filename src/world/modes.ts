@@ -19,9 +19,9 @@ export interface BattleSizeConfig {
 }
 
 export const BATTLE_SIZES: readonly BattleSizeConfig[] = [
-  { id: 'small', label: 'Small (8v8)', perSide: 8, fighters: 4, attackers: 2, bombers: 2, tickets: 800, killBleedScale: 1.0 },
-  { id: 'medium', label: 'Medium (12v12)', perSide: 12, fighters: 6, attackers: 3, bombers: 3, tickets: 1200, killBleedScale: 0.85 },
-  { id: 'large', label: 'Large (20v20)', perSide: 20, fighters: 10, attackers: 5, bombers: 5, tickets: 1800, killBleedScale: 0.65 },
+  { id: 'small', label: 'Small (8v8)', perSide: 8, fighters: 4, attackers: 2, bombers: 2, tickets: 2000, killBleedScale: 0.75 },
+  { id: 'medium', label: 'Medium (12v12)', perSide: 12, fighters: 6, attackers: 3, bombers: 3, tickets: 3000, killBleedScale: 0.55 },
+  { id: 'large', label: 'Large (20v20)', perSide: 20, fighters: 10, attackers: 5, bombers: 5, tickets: 4500, killBleedScale: 0.4 },
 ];
 
 export const DEFAULT_BATTLE_SIZE: BattleSize = 'medium';

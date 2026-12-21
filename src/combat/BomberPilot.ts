@@ -43,19 +43,21 @@ export class BomberPilot {
   private readonly routeDirX: number;
   private readonly routeDirZ: number;
   private readonly routeDist: number;
+  private targetPos: Vector3;
   private droppedOnRun = 0;
 
   constructor(
     readonly self: Combatant,
     private readonly homePos: Vector3,
-    private readonly targetPos: Vector3,
+    targetPos: Vector3,
     options: BomberRouteOptions = {},
   ) {
     self.fm.forward(this.aim);
+    this.targetPos = targetPos.clone();
     this.cruiseAgl = options.cruiseAgl ?? DEFAULT_CRUISE_AGL;
 
-    const dx = targetPos.x - homePos.x;
-    const dz = targetPos.z - homePos.z;
+    const dx = this.targetPos.x - homePos.x;
+    const dz = this.targetPos.z - homePos.z;
     this.routeDist = Math.max(1, Math.hypot(dx, dz));
     this.routeDirX = dx / this.routeDist;
     this.routeDirZ = dz / this.routeDist;
@@ -82,6 +84,16 @@ export class BomberPilot {
       homePos.y,
       homePos.z + rightZ * (rearmFlank + formLat * 0.5),
     );
+  }
+
+  /** Redirect this bomber's attack run toward a different living rear base. */
+  setTarget(pos: Vector3): void {
+    this.targetPos.copy(pos);
+  }
+
+  /** Current target base position. */
+  get currentTarget(): Vector3 {
+    return this.targetPos;
   }
 
   private forwardProgress(pos: Vector3): number {

@@ -1019,14 +1019,20 @@ export class Game {
       const maxT = Math.max(1, this.battle.maxTickets);
       const aT = Math.ceil(this.battle.alliedTickets);
       const eT = Math.ceil(this.battle.enemyTickets);
+      const aBases = gt.livingBasesFor('player').length;
+      const eBases = gt.livingBasesFor('enemy').length;
+      const aTotal = gt.basesFor('player').length;
+      const eTotal = gt.basesFor('enemy').length;
+      const aSuffix = aTotal > 1 ? ` · ${aBases}B` : '';
+      const eSuffix = eTotal > 1 ? ` · ${eBases}B` : '';
       baseStatus = {
         friendlyName: 'Allied Tickets',
         friendlyPct: Math.max(0, Math.min(100, (this.battle.alliedTickets / maxT) * 100)),
-        friendlyText: `${aT} / ${this.battle.maxTickets}`,
+        friendlyText: `${aT} / ${this.battle.maxTickets}${aSuffix}`,
         friendlyBleed: this.battle.alliedGroundBleed,
         enemyName: 'Enemy Tickets',
         enemyPct: Math.max(0, Math.min(100, (this.battle.enemyTickets / maxT) * 100)),
-        enemyText: `${eT} / ${this.battle.maxTickets}`,
+        enemyText: `${eT} / ${this.battle.maxTickets}${eSuffix}`,
         enemyBleed: this.battle.enemyGroundBleed,
       };
     } else if (this.mode.missionKind === 'raid-escort' && enemyBase) {

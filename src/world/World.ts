@@ -216,6 +216,16 @@ export class World implements GroundProvider {
       return {
         friendlyBase: bases.friendly,
         enemyBase: bases.enemy,
+        friendlyBases: [
+          bases.friendly,
+          { x: bases.friendly.x - 250, z: -1200, name: 'Allied North Ammo Dump' },
+          { x: bases.friendly.x - 200, z: 2250, name: 'Allied South Fuel Depot' },
+        ],
+        enemyBases: [
+          bases.enemy,
+          { x: bases.enemy.x + 250, z: -2150, name: 'German North Ammo Dump' },
+          { x: bases.enemy.x + 250, z: 1250, name: 'German South Fuel Depot' },
+        ],
         balloons: [
           { x: -2300, z: -1600, agl: 390, name: 'Allied North Balloon', team: 'player' },
           { x: -1900, z: 1600, agl: 380, name: 'Allied South Balloon', team: 'player' },
@@ -305,6 +315,16 @@ export class World implements GroundProvider {
       return {
         friendlyBase: bases.friendly,
         enemyBase: bases.enemy,
+        friendlyBases: [
+          bases.friendly,
+          { x: -1650, z: bases.friendly.z + 200, name: 'Allied West Ammo Dump' },
+          { x: 1650, z: bases.friendly.z + 200, name: 'Allied East Fuel Depot' },
+        ],
+        enemyBases: [
+          bases.enemy,
+          { x: -1650, z: bases.enemy.z - 200, name: 'Enemy West Ammo Dump' },
+          { x: 1650, z: bases.enemy.z - 200, name: 'Enemy East Fuel Depot' },
+        ],
         balloons: [
           { x: -1500, z: 1750, agl: 380, name: 'Allied West Balloon', team: 'player' },
           { x: 1500, z: 1750, agl: 380, name: 'Allied East Balloon', team: 'player' },

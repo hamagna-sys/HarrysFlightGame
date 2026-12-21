@@ -272,6 +272,8 @@ describe('maps', () => {
     for (const pt of [
       WF_FRONTLINE_LAYOUT.friendlyBase,
       WF_FRONTLINE_LAYOUT.enemyBase,
+      ...(WF_FRONTLINE_LAYOUT.friendlyBases ?? []),
+      ...(WF_FRONTLINE_LAYOUT.enemyBases ?? []),
       ...WF_FRONTLINE_LAYOUT.depots,
       ...WF_FRONTLINE_LAYOUT.artillery,
       ...WF_FRONTLINE_LAYOUT.aaPits,

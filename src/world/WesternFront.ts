@@ -117,6 +117,18 @@ export const WF_GERMAN_FIELD = WF_GERMAN_FIGHTER_FIELD;
 export const WF_ALLIED_BASE = { x: -3200, z: 150, name: 'Allied HQ & Railhead' } as const;
 export const WF_GERMAN_BASE = { x: 3200, z: -150, name: 'German HQ & Railhead' } as const;
 
+export const WF_ALLIED_BASES = [
+  WF_ALLIED_BASE,
+  { x: -3550, z: -1620, name: 'Allied North Ammo Dump' },
+  { x: -3600, z: 2780, name: 'Allied South Fuel Depot' },
+] as const;
+
+export const WF_GERMAN_BASES = [
+  WF_GERMAN_BASE,
+  { x: 3550, z: -1620, name: 'German North Ammo Dump' },
+  { x: 3600, z: 2580, name: 'German South Fuel Depot' },
+] as const;
+
 /** Winding North -> South front line stretching across the entire 32 km sector. */
 export const WF_FRONT_LINE: readonly [number, number][] = [
   [-620, -14500],
@@ -214,6 +226,20 @@ export const WF_LANES: readonly GroundLaneSpec[] = [
     ],
   },
   {
+    id: 'wf-assault-south',
+    name: 'South Canal Assault',
+    kind: 'assault',
+    waypoints: [
+      [-2850, 2680],
+      [-1880, 2620],
+      [-860, 2640],
+      [0, 2660],
+      [920, 2610],
+      [1880, 2580],
+      [2850, 2600],
+    ],
+  },
+  {
     id: 'wf-convoy-north',
     name: 'North Supply Road',
     kind: 'convoy',
@@ -241,6 +267,20 @@ export const WF_LANES: readonly GroundLaneSpec[] = [
       [1660, 1440],
       [2450, 1180],
       [3080, 30],
+    ],
+  },
+  {
+    id: 'wf-convoy-far-north',
+    name: 'Lys Supply Road',
+    kind: 'convoy',
+    waypoints: [
+      [-2920, -2950],
+      [-1920, -3120],
+      [-850, -3180],
+      [0, -3080],
+      [920, -3160],
+      [1920, -3100],
+      [2920, -2950],
     ],
   },
 ];
@@ -398,31 +438,53 @@ export const WF_GERMAN_BALLOON_SITES: readonly BalloonSite[] = [
 export const WF_FRONTLINE_LAYOUT: FrontlineLayout = {
   friendlyBase: WF_ALLIED_BASE,
   enemyBase: WF_GERMAN_BASE,
+  friendlyBases: WF_ALLIED_BASES,
+  enemyBases: WF_GERMAN_BASES,
   balloons: [
+    { x: -2450, z: -2950, agl: 395, name: 'Lys West Balloon', team: 'player' },
     { x: -2150, z: -1350, agl: 390, name: 'Côte 112 Balloon', team: 'player' },
     { x: -2050, z: 1450, agl: 385, name: 'Canal West Balloon', team: 'player' },
+    { x: -2350, z: 2680, agl: 390, name: 'South Sector West Balloon', team: 'player' },
+    { x: 2450, z: -2950, agl: 405, name: 'Lys East Balloon', team: 'enemy' },
     { x: 2150, z: -1320, agl: 405, name: 'Kamm North Balloon', team: 'enemy' },
     { x: 2050, z: 1220, agl: 395, name: 'Canal East Balloon', team: 'enemy' },
+    { x: 2350, z: 2620, agl: 395, name: 'South Sector East Balloon', team: 'enemy' },
   ],
   artillery: [
+    { x: -1920, z: -2980, team: 'player', name: 'Allied Battery Lys', targetX: 900, targetZ: -2900 },
     { x: -1780, z: -1620, team: 'player', name: 'Allied Battery Alpha', targetX: 850, targetZ: -1350 },
+    { x: -2450, z: -680, team: 'player', name: 'Allied Battery Delta', targetX: 950, targetZ: -550 },
     { x: -1620, z: -380, team: 'player', name: 'Allied Battery Bravo', targetX: 920, targetZ: -280 },
     { x: -1580, z: 920, team: 'player', name: 'Allied Battery Charlie', targetX: 1050, targetZ: 720 },
+    { x: -1880, z: 2620, team: 'player', name: 'Allied Battery Echo', targetX: 1000, targetZ: 2580 },
+    { x: 1920, z: -2980, team: 'enemy', name: 'German Battery Lys', targetX: -900, targetZ: -2900 },
     { x: 1750, z: -1580, team: 'enemy', name: 'German Battery 1', targetX: -850, targetZ: -1250 },
+    { x: 2450, z: 480, team: 'enemy', name: 'German Battery 4', targetX: -950, targetZ: 380 },
     { x: 1620, z: -380, team: 'enemy', name: 'German Battery 2', targetX: -900, targetZ: -220 },
     { x: 1660, z: 880, team: 'enemy', name: 'German Battery 3', targetX: -980, targetZ: 680 },
+    { x: 1880, z: 2580, team: 'enemy', name: 'German Battery 5', targetX: -1000, targetZ: 2560 },
   ],
   depots: [
+    { x: -2920, z: -2950, team: 'player', name: 'Allied Lys Depot' },
     { x: -2550, z: -1550, team: 'player', name: 'Allied North Depot' },
     { x: -2350, z: 1280, team: 'player', name: 'Allied South Depot' },
+    { x: -2850, z: 2680, team: 'player', name: 'Allied Canal Depot' },
+    { x: 2920, z: -2950, team: 'enemy', name: 'German Lys Depot' },
     { x: 2550, z: -1520, team: 'enemy', name: 'German North Depot' },
     { x: 2450, z: 1180, team: 'enemy', name: 'German South Depot' },
+    { x: 2850, z: 2600, team: 'enemy', name: 'German Canal Depot' },
   ],
   aaPits: [
+    { x: -1250, z: -2920, team: 'player' },
     { x: -1120, z: -1100, team: 'player' },
+    { x: -2250, z: -120, team: 'player' },
     { x: -1050, z: 820, team: 'player' },
+    { x: -1350, z: 2580, team: 'player' },
+    { x: 1250, z: -2920, team: 'enemy' },
     { x: 1080, z: -1080, team: 'enemy' },
+    { x: 2250, z: 120, team: 'enemy' },
     { x: 1100, z: 780, team: 'enemy' },
+    { x: 1350, z: 2540, team: 'enemy' },
   ],
   lanes: WF_LANES,
 };
