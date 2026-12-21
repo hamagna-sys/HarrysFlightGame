@@ -11,6 +11,7 @@ import {
   WF_EXTRA_ROADS,
   WF_FRONT_LINE,
   wfFrontLineOffset,
+  WF_LAKES,
   WF_LANES,
   WF_RAIL_LINES,
   WF_RIVER_PATH,
@@ -80,7 +81,7 @@ export class Minimap {
   /** Units for the scale bar. */
   units: UnitSet = UNIT_SETS.imperial;
   /** Landing strips to mark on the map. */
-  airfields: readonly { x: number; z: number; heading: number; length: number; width: number }[] = [];
+  airfields: readonly { x: number; z: number; heading: number; length: number; width: number; team?: 'player' | 'enemy' }[] = [];
   /** Labeled locations shown on the Tactical Map overlay (and nearby on the minimap). */
   labels: readonly MapLabel[] = [];
   /** Display title for the Tactical Map header. */
@@ -193,7 +194,7 @@ export class Minimap {
     const whole = this.zoomIndex === WHOLE_MAP;
     this.drawView(this.ctx, this.canvas.width, view, whole ? 0 : s.x, whole ? 0 : s.z, s, false);
     if (this.fullOpen) {
-      const fullView = this.terrain.shape === 'western-front' ? 12800 : this.terrain.size * 1.03;
+      const fullView = this.terrain.shape === 'western-front' ? 18600 : this.terrain.size * 1.03;
       this.drawView(this.fullCtx, this.fullCanvas.width, fullView, 0, 0, s, true);
     }
   }
@@ -240,9 +241,9 @@ export class Minimap {
     ctx.lineWidth = 1.5 / scale;
     ctx.strokeRect(-half, -half, this.terrain.size, this.terrain.size);
 
-    // Airfields: a pale strip, never thinner than a few pixels.
-    ctx.fillStyle = '#e9f5c8';
+    // Airfields: pale green-cream for friendly, warm ochre for enemy, never thinner than a few pixels.
     for (const f of this.airfields) {
+      ctx.fillStyle = f.team === 'enemy' ? '#f0d4b8' : '#e9f5c8';
       ctx.save();
       ctx.translate(f.x, f.z);
       ctx.rotate(f.heading);
@@ -543,7 +544,8 @@ export class Minimap {
       }
 
       ctx.font = `${fontStyle}${fontSize}px system-ui, -apple-system, sans-serif`;
-      ctx.textAlign = 'center';
+      const edgePad = (fullMode ? 68 : 38) * u;
+      ctx.textAlign = sx < edgePad ? 'left' : sx > px - edgePad ? 'right' : 'center';
       ctx.strokeStyle = 'rgba(8, 14, 20, 0.88)';
       ctx.lineWidth = 3.2 * u;
       ctx.strokeText(lb.name, sx, sy + yOff);
@@ -573,7 +575,7 @@ export class Minimap {
 
     const isSomme = this.terrain.shape === 'somme';
     const isWf = this.terrain.shape === 'western-front';
-    const shadeGain = isSomme || isWf ? 3.2 : 0.9;
+    const shadeGain = isWf ? 4.4 : isSomme ? 3.2 : 0.9;
 
     for (let j = 0; j < n; j++) {
       const wz = -half + (j + 0.5) * cell;
@@ -584,7 +586,7 @@ export class Minimap {
         const dz = (at(i, j + 1) - at(i, j - 1)) / (2 * cell);
         const slope = Math.hypot(dx, dz);
         // Light from the north-west.
-        const shade = Math.max(0.58, Math.min(1.26, 1 + (-dx - dz) * shadeGain));
+        const shade = Math.max(0.52, Math.min(1.32, 1 + (-dx - dz) * shadeGain));
         let rgb: [number, number, number];
         if (this.terrain.shape === 'flat' && h > 0) {
           rgb = FARMLAND;
@@ -592,12 +594,36 @@ export class Minimap {
           rgb = Math.abs(frontLineOffset(wx, wz)) < 380 ? NO_MANS_LAND : h < 62 ? RIVER_MEADOW : FARMLAND;
         } else if (isWf && h > 0) {
           const df = Math.abs(wfFrontLineOffset(wx, wz));
-          rgb = df < 480 ? WF_MUD_SCAR : df < 920 ? NO_MANS_LAND : h < 50 ? RIVER_MEADOW : WF_AUTUMN_LAND;
+          if (df < 480) {
+            rgb = h > 155 ? WF_HIGH_MUD : WF_MUD_SCAR;
+          } else if (df < 920) {
+            rgb = NO_MANS_LAND;
+          } else if (h < 68) {
+            rgb = RIVER_MEADOW;
+          } else if (h > 195) {
+            rgb = WF_HIGH_CREST;
+          } else if (h > 145) {
+            rgb = WF_UPLAND;
+          } else {
+            rgb = WF_AUTUMN_LAND;
+          }
         } else {
           rgb = colourFor(h, slope);
         }
-        const [r, g, b] = rgb;
-        const k = h <= 0 ? 1 : shade;
+        let [r, g, b] = rgb;
+        let k = h <= 0 ? 1 : shade;
+        // Subtle 30 m topographic contour lines so ridges, saddles, and canal gorges read clearly.
+        if (isWf && h > 28) {
+          const band = Math.floor(h / 30);
+          const bR = Math.floor(at(i + 1, j) / 30);
+          const bD = Math.floor(at(i, j + 1) / 30);
+          if (band !== bR || band !== bD) {
+            k *= 0.78;
+            r *= 0.92;
+            g *= 0.9;
+            b *= 0.85;
+          }
+        }
         const o = (j * n + i) * 4;
         image.data[o] = Math.min(255, r * k);
         image.data[o + 1] = Math.min(255, g * k);
@@ -637,14 +663,25 @@ export class Minimap {
         strokePoly(ALBERT_BAPAUME_ROAD, 'rgba(225, 212, 178, 0.85)', 2.4);
         strokePoly(SOMME_FRONT_LINE, 'rgba(218, 72, 62, 0.9)', 2.8, [9, 6]);
       } else {
+        for (const lake of WF_LAKES) {
+          ctx.save();
+          ctx.fillStyle = '#3c7794';
+          ctx.strokeStyle = 'rgba(20, 48, 62, 0.5)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(toPx(lake.x), toPx(lake.z), (lake.rx / size) * n, (lake.rz / size) * n, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
         strokePoly(WF_RIVER_PATH, '#3e7894', 5.2);
         strokePoly(WF_BROOK_PATH, '#4986a3', 2.8);
         for (const rail of WF_RAIL_LINES) {
-          strokePoly(rail, 'rgba(65, 58, 52, 0.78)', 2.2);
-          strokePoly(rail, 'rgba(186, 178, 162, 0.72)', 1.2, [5, 5]);
+          strokePoly(rail, 'rgba(65, 58, 52, 0.78)', 2.1);
+          strokePoly(rail, 'rgba(186, 178, 162, 0.72)', 1.15, [5, 5]);
         }
         for (const road of WF_EXTRA_ROADS) {
-          strokePoly(road, 'rgba(222, 208, 174, 0.72)', 1.8);
+          strokePoly(road, 'rgba(222, 208, 174, 0.74)', 1.8);
         }
         for (const lane of WF_LANES) {
           strokePoly(
@@ -662,9 +699,12 @@ export class Minimap {
 }
 
 const FARMLAND: [number, number, number] = [104, 140, 66];
-const WF_AUTUMN_LAND: [number, number, number] = [108, 120, 68];
+const WF_AUTUMN_LAND: [number, number, number] = [104, 120, 66];
+const WF_UPLAND: [number, number, number] = [132, 130, 84];
+const WF_HIGH_CREST: [number, number, number] = [158, 150, 118];
 const WF_MUD_SCAR: [number, number, number] = [102, 88, 70];
-const RIVER_MEADOW: [number, number, number] = [92, 134, 78];
+const WF_HIGH_MUD: [number, number, number] = [138, 126, 106];
+const RIVER_MEADOW: [number, number, number] = [84, 126, 74];
 const NO_MANS_LAND: [number, number, number] = [142, 126, 98];
 
 function colourFor(h: number, slope: number): [number, number, number] {

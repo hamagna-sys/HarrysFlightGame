@@ -23,36 +23,96 @@ import { fbm, valueNoise } from './noise';
 import { distanceToPolyline, type MapLabel } from './Somme';
 
 /**
- * Western Front (1917) — Fictionalized sector purpose-built for Frontline (WW1).
+ * Western Front (1917) — Sculpted, full-sector WW1 battlefield purpose-built for Frontline (WW1).
  *
- * Orientation: Allied forces in the West (-X), German forces in the East (+X), North = -Z.
- * Action is focused inside an 8 km × 6 km bowl featuring:
- * - Commanding central ridge ("Mont Saint-Denis") topped by a ruined concrete fort
- * - S-curved multi-line trench network, communication trenches, barbed wire, & flooded shell craters
- * - Canal du Nord winding across the south sector & Ruisseau de Lys across the north flank
- * - 4 battle lanes whose exact polylines are draped as cobbled/mud roads with auto-aligned stone bridges
- * - Narrow-gauge rail spurs linking both HQ railheads to their forward supply depots
- * - Blasted dead tree stumps near the front contrasting against intact autumnal woods in the rear
- * - Ruined villages (Ste-Claire Abbey & Hautmont), observation towers, and drifting battle smoke
+ * Features:
+ * - Dramatic relief: steep central escarpment spine (Crête du Nord -> Mont Saint-Denis -> Hauteur de Beaumont),
+ *   flanking artillery heights (Côte 112, Kamm Ost), deep Canal du Nord & Ruisseau de Lys valleys, and outer massifs
+ * - 6 role-based airfields (3 Allied + 3 German): forward scout strips, mid corps/recon fields, & long heavy bomber aerodromes
+ * - Populated 16 km × 16 km theater: curving roads, flanking N/S crossings, 9 villages/ruins, farmsteads, windmills,
+ *   18 forests, outer lakes, narrow-gauge rail spurs, multi-line trenches, flooded craters, & drifting battle smoke
  */
 
-export const WF_ALLIED_FIELD: Airfield = {
-  name: 'St-Omer Strip (RFC)',
-  x: -4900,
-  z: 150,
+// ── 6 Role-Based Airfields (3 Allied West, 3 German East) ─────────────────────
+
+export const WF_ALLIED_FIGHTER_FIELD: Airfield = {
+  name: 'St-Omer (Scouts)',
+  x: -4550,
+  z: -320,
   heading: Math.PI / 2, // east toward Mont Saint-Denis
-  length: 900,
-  width: 120,
+  length: 800,
+  width: 110,
+  team: 'player',
+  role: 'fighter',
 };
 
-export const WF_GERMAN_FIELD: Airfield = {
-  name: 'Valencourt Feld',
-  x: 4900,
-  z: -150,
-  heading: -Math.PI / 2, // west toward No Man's Land
-  length: 900,
-  width: 120,
+export const WF_ALLIED_ATTACK_FIELD: Airfield = {
+  name: 'Bray Field (Recon)',
+  x: -5350,
+  z: 2950,
+  heading: Math.PI * 0.36, // ENE toward Canal & center
+  length: 1050,
+  width: 135,
+  team: 'player',
+  role: 'attack',
 };
+
+export const WF_ALLIED_BOMBER_FIELD: Airfield = {
+  name: 'Amiens (Bombers)',
+  x: -6850,
+  z: -1650,
+  heading: Math.PI * 0.56, // ESE toward enemy HQ
+  length: 1450,
+  width: 180,
+  team: 'player',
+  role: 'bomber',
+};
+
+export const WF_GERMAN_FIGHTER_FIELD: Airfield = {
+  name: 'Valencourt (Jasta)',
+  x: 4550,
+  z: 320,
+  heading: -Math.PI / 2, // west toward No Man's Land
+  length: 800,
+  width: 110,
+  team: 'enemy',
+  role: 'fighter',
+};
+
+export const WF_GERMAN_ATTACK_FIELD: Airfield = {
+  name: 'Südwald (Recon)',
+  x: 5350,
+  z: -2950,
+  heading: -Math.PI * 0.64, // WSW toward center
+  length: 1050,
+  width: 135,
+  team: 'enemy',
+  role: 'attack',
+};
+
+export const WF_GERMAN_BOMBER_FIELD: Airfield = {
+  name: 'Cambrai (Bombers)',
+  x: 6850,
+  z: 1650,
+  heading: -Math.PI * 0.44, // WNW toward Allied HQ
+  length: 1450,
+  width: 180,
+  team: 'enemy',
+  role: 'bomber',
+};
+
+export const WF_AIRFIELDS: readonly Airfield[] = [
+  WF_ALLIED_FIGHTER_FIELD,
+  WF_ALLIED_ATTACK_FIELD,
+  WF_ALLIED_BOMBER_FIELD,
+  WF_GERMAN_FIGHTER_FIELD,
+  WF_GERMAN_ATTACK_FIELD,
+  WF_GERMAN_BOMBER_FIELD,
+];
+
+// Backward-compatible exports pointing at the forward scout strips.
+export const WF_ALLIED_FIELD = WF_ALLIED_FIGHTER_FIELD;
+export const WF_GERMAN_FIELD = WF_GERMAN_FIGHTER_FIELD;
 
 export const WF_ALLIED_BASE = { x: -3200, z: 150, name: 'Allied HQ & Railhead' } as const;
 export const WF_GERMAN_BASE = { x: 3200, z: -150, name: 'German HQ & Railhead' } as const;
@@ -87,7 +147,7 @@ export const WF_RIVER_PATH: readonly [number, number][] = [
   [-3200, 1940],
   [-1950, 1920],
   [-950, 1620],
-  [0, 1420], // Crossing point for Canal Road
+  [0, 1420],
   [980, 1680],
   [2080, 1880],
   [3400, 1680],
@@ -97,7 +157,7 @@ export const WF_RIVER_PATH: readonly [number, number][] = [
   [15500, 1580],
 ];
 
-/** Smaller northern stream ("Ruisseau de Lys") winding across the north flank. */
+/** Northern river ("Ruisseau de Lys") winding across the north flank. */
 export const WF_BROOK_PATH: readonly [number, number][] = [
   [-15500, -2950],
   [-11000, -2620],
@@ -113,9 +173,14 @@ export const WF_BROOK_PATH: readonly [number, number][] = [
   [15500, -2650],
 ];
 
+/** Two scenic outer lakes framing the rear sectors. */
+export const WF_LAKES: readonly { name: string; x: number; z: number; rx: number; rz: number }[] = [
+  { name: 'Étang de Bray', x: -5850, z: 4850, rx: 460, rz: 280 },
+  { name: 'Lac du Nord', x: 5750, z: -4950, rx: 480, rz: 300 },
+];
+
 /**
- * The 4 Frontline combat/supply lanes — these exact polylines are used both for
- * ground-unit navigation AND for the 3D roads & stone bridges draped on the map!
+ * The 4 Frontline combat/supply lanes — exact 1:1 match with the 3D roads & stone bridges!
  */
 export const WF_LANES: readonly GroundLaneSpec[] = [
   {
@@ -168,9 +233,9 @@ export const WF_LANES: readonly GroundLaneSpec[] = [
       [-3080, 320],
       [-2350, 1280],
       [-1600, 1420],
-      [-1360, 2180], // crosses Canal du Nord cleanly on West Stone Bridge
-      [0, 2240], // south bank causeway
-      [1380, 2160], // crosses Canal du Nord cleanly on East Stone Bridge
+      [-1360, 2180], // West Stone Bridge over Canal du Nord
+      [0, 2240], // South bank causeway
+      [1380, 2160], // East Stone Bridge over Canal du Nord
       [1660, 1440],
       [2450, 1180],
       [3080, 30],
@@ -178,39 +243,75 @@ export const WF_LANES: readonly GroundLaneSpec[] = [
   },
 ];
 
-/** Visual-only connecting roads tying airfields, rear highways, and villages together. */
+/** Curving connected regional roads tying all 6 airfields, outer towns, and flanking crossings together. */
 export const WF_EXTRA_ROADS: readonly (readonly [number, number][])[] = [
-  // West airfield -> Allied HQ -> continuing off-map west
+  // West main highway: off-map -> Amiens Bombers -> St-Omer Scouts -> Allied HQ
   [
-    [-12500, 420],
-    [-7600, 260],
-    [-4900, 150],
+    [-12500, -1200],
+    [-8200, -1620],
+    [-6850, -1650],
+    [-5550, -980],
+    [-4550, -320],
     [-3200, 150],
   ],
-  // East airfield -> German HQ -> continuing off-map east
+  // East main highway: German HQ -> Valencourt Jasta -> Cambrai Bombers -> off-map
   [
     [3200, -150],
-    [4900, -150],
-    [7600, -280],
-    [12500, -460],
+    [4550, 320],
+    [5620, 1020],
+    [6850, 1650],
+    [8400, 1980],
+    [12500, 2200],
   ],
-  // Allied north–south rear supply road
+  // Curving Allied N–S supply artery (Mericourt -> North Depot -> HQ -> South Depot -> Vaux-le-Canal -> off-map)
   [
-    [-2550, -4800],
+    [-4150, -7600],
+    [-3600, -4950],
+    [-3420, -3450],
     [-2550, -1550],
     [-2650, -1020],
     [-2650, 140],
     [-2350, 1280],
-    [-2480, 4600],
+    [-3120, 3250],
+    [-3750, 4850],
+    [-4300, 7600],
   ],
-  // German north–south rear supply road
+  // Curving German N–S supply artery (Nordhof -> North Depot -> HQ -> South Depot -> Südbrücke -> off-map)
   [
-    [2550, -4800],
+    [4250, -7600],
+    [3780, -4850],
+    [3520, -3350],
     [2550, -1520],
     [2650, -980],
     [2650, -130],
     [2450, 1180],
-    [2520, 4600],
+    [3250, 3150],
+    [3850, 4950],
+    [4450, 7600],
+  ],
+  // North sector flanking road across the front (Béthune Farm -> Mericourt -> Aubers -> Ligny -> Nordhof -> Südwald Recon)
+  [
+    [-6850, -1650],
+    [-5350, -3250],
+    [-3420, -3450],
+    [-1620, -3850],
+    [-650, -3650],
+    [1050, -3520],
+    [3520, -3350],
+    [5350, -2950],
+    [7600, -3450],
+  ],
+  // South sector flanking road across the front (Bray Recon -> Vaux-le-Canal -> Beaumont -> Fay -> Südbrücke -> Cambrai Bombers)
+  [
+    [-7800, 3850],
+    [-5350, 2950],
+    [-3120, 3250],
+    [-1750, 3680],
+    [-720, 3550],
+    [1180, 3450],
+    [3250, 3150],
+    [5200, 2780],
+    [6850, 1650],
   ],
   // Lateral crossroads behind Mont Saint-Denis tying north & south roads cleanly across Canal du Nord
   [
@@ -223,40 +324,64 @@ export const WF_EXTRA_ROADS: readonly (readonly [number, number][])[] = [
     [960, 40],
     [560, 2205],
   ],
+  // Western outer connector linking Bray Corps Field -> St-Omer Strip -> Amiens Bombers
+  [
+    [-5350, 2950],
+    [-5120, 1280],
+    [-4550, -320],
+  ],
+  // Eastern outer connector linking Südwald Field -> Valencourt Strip -> Cambrai Bombers
+  [
+    [5350, -2950],
+    [5120, -1220],
+    [4550, 320],
+  ],
 ];
 
-/** Narrow-gauge supply railways connecting HQ railheads to both depots and trailing off-map. */
+/** Narrow-gauge supply railways connecting HQ railheads, heavy bomber aerodromes, depots, and outer towns. */
 export const WF_RAIL_LINES: readonly (readonly [number, number][])[] = [
+  // Allied trunk line to Amiens Heavy Aerodrome & off-map west
   [
-    [-12500, -950],
-    [-6400, -760],
-    [-3450, -220],
+    [-12500, -2450],
+    [-6850, -1650],
+    [-4900, -1200],
+    [-3450, -280],
     [-3200, 150],
   ],
+  // Allied spurs to depots & Mericourt
   [
     [-3200, 150],
     [-2860, -680],
     [-2550, -1550],
+    [-3420, -3450],
   ],
   [
     [-3200, 150],
     [-2780, 740],
     [-2350, 1280],
+    [-3120, 3250],
+    [-5350, 2950],
   ],
+  // German trunk line to Cambrai Heavy Aerodrome & off-map east
   [
     [3200, -150],
-    [6200, 620],
-    [12500, 780],
+    [4950, 1080],
+    [6850, 1650],
+    [12500, 2950],
   ],
+  // German spurs to depots & Nordhof / Südwald
   [
     [3200, -150],
     [2880, -860],
     [2550, -1520],
+    [3520, -3350],
+    [5350, -2950],
   ],
   [
     [3200, -150],
     [2840, 560],
     [2450, 1180],
+    [3250, 3150],
   ],
 ];
 
@@ -300,27 +425,40 @@ export const WF_FRONTLINE_LAYOUT: FrontlineLayout = {
   lanes: WF_LANES,
 };
 
-/** Named locations for the Tactical Map overlay (spaced cleanly across the 12.8 km tactical view). */
+/** Named locations spaced cleanly across the 16.4 km tactical sector view. */
 export const WF_LABELS: readonly MapLabel[] = [
-  { name: WF_ALLIED_FIELD.name, x: WF_ALLIED_FIELD.x, z: WF_ALLIED_FIELD.z, kind: 'airfield' },
-  { name: WF_GERMAN_FIELD.name, x: WF_GERMAN_FIELD.x, z: WF_GERMAN_FIELD.z, kind: 'airfield' },
+  ...WF_AIRFIELDS.map((f): MapLabel => {
+    const xOff = f.role === 'fighter' ? (f.team === 'player' ? -420 : 420) : 0;
+    const zOff = f.role === 'fighter' ? -240 : 0;
+    return { name: f.name, x: f.x + xOff, z: f.z + zOff, kind: 'airfield' };
+  }),
   { name: 'Fort Saint-Denis', x: -80, z: -720, kind: 'ridge' },
-  { name: 'Ste-Claire Abbey', x: -460, z: 360, kind: 'town' },
-  { name: 'Hautmont', x: 1180, z: -140, kind: 'town' },
+  { name: 'Crête du Nord', x: -140, z: -3050, kind: 'ridge' },
+  { name: 'Hauteur de Beaumont', x: 160, z: 2950, kind: 'ridge' },
   { name: 'Côte 112', x: -1950, z: -1900, kind: 'ridge' },
   { name: 'Kamm Ost', x: 2050, z: 980, kind: 'ridge' },
+  { name: 'Ste-Claire Abbey', x: -460, z: 360, kind: 'town' },
+  { name: 'Hautmont', x: 1180, z: -140, kind: 'town' },
+  { name: 'Mericourt', x: -3420, z: -3450, kind: 'town' },
+  { name: 'Vaux-le-Canal', x: -3120, z: 3250, kind: 'town' },
+  { name: 'Aubers Ruin', x: -650, z: -3650, kind: 'town' },
+  { name: 'Ligny', x: 1050, z: -3520, kind: 'town' },
+  { name: 'Beaumont', x: -720, z: 3550, kind: 'town' },
+  { name: 'Fay-sur-Bois', x: 1180, z: 3450, kind: 'town' },
+  { name: 'Nordhof', x: 3520, z: -3350, kind: 'town' },
+  { name: 'Südbrücke', x: 3250, z: 3150, kind: 'town' },
   { name: 'Dead Wood', x: 320, z: -1620, kind: 'wood' },
-  { name: 'Bois d’Omer', x: -3850, z: -1750, kind: 'wood' },
-  { name: 'Valencourt Wald', x: 3850, z: 1150, kind: 'wood' },
-  { name: 'Canal du Nord', x: -3300, z: 1960, kind: 'river' },
+  { name: 'Forêt d’Artois', x: -5350, z: -4850, kind: 'wood' },
+  { name: 'Bois d’Omer', x: -5200, z: 1200, kind: 'wood' },
+  { name: 'Valencourt Wald', x: 4500, z: 1650, kind: 'wood' },
+  { name: 'Südwald', x: 4750, z: -4750, kind: 'wood' },
+  { name: 'Canal du Nord', x: -3250, z: 1960, kind: 'river' },
   { name: 'Ruisseau de Lys', x: 3250, z: -2300, kind: 'river' },
-  { name: 'North Sector', x: -40, z: -4350, kind: 'front' },
-  { name: 'South Sector', x: 140, z: 4200, kind: 'front' },
+  { name: 'Étang de Bray', x: -5850, z: 4850, kind: 'river' },
+  { name: 'Lac du Nord', x: 5750, z: -4950, kind: 'river' },
 ];
 
-/**
- * Signed distance to the Western Front line (< 0 = Allied West, > 0 = German East).
- */
+/** Signed distance to the Western Front line (< 0 = Allied West, > 0 = German East). */
 export function wfFrontLineOffset(x: number, z: number): number {
   let bestD = Infinity;
   let bestSign = 1;
@@ -336,7 +474,6 @@ export function wfFrontLineOffset(x: number, z: number): number {
     const d = Math.hypot(x - px, z - pz);
     if (d < bestD) {
       bestD = d;
-      // Polyline runs north -> south (+Z); cross >= 0 is east (+X / German side).
       const cross = (x - ax) * dz - (z - az) * dx;
       bestSign = cross >= 0 ? 1 : -1;
     }
@@ -344,55 +481,79 @@ export function wfFrontLineOffset(x: number, z: number): number {
   return bestD * bestSign;
 }
 
-/** True if (x, z) lies inside the Canal du Nord or Ruisseau de Lys water ribbon. */
+/** True if (x, z) lies inside a river, brook, or outer lake. */
 export function isWfWater(x: number, z: number): boolean {
-  return distanceToPolyline(x, z, WF_RIVER_PATH) < 62 || distanceToPolyline(x, z, WF_BROOK_PATH) < 28;
+  if (distanceToPolyline(x, z, WF_RIVER_PATH) < 62 || distanceToPolyline(x, z, WF_BROOK_PATH) < 28) return true;
+  for (const l of WF_LAKES) {
+    const nx = (x - l.x) / l.rx;
+    const nz = (z - l.z) / l.rz;
+    if (nx * nx + nz * nz < 1.05) return true;
+  }
+  return false;
 }
 
 /**
- * Purpose-built analytic WW1 heightfield:
- * - Rolling Picardy/Flanders plain (~64 m baseline)
- * - Commanding central Mont Saint-Denis ridge (~135 m crest) with saddle for Ridge Road
- * - Flanking Allied (Côte 112) & German (Kamm Ost) artillery ridges
- * - Gently carved canal/brook valleys (staying safely above sea level so ground units never drown)
- * - Subtle shell-torn relief across No Man's Land
+ * Dramatic sculpted WW1 heightfield:
+ * - Rolling valleys and ridges across the entire 32 km world (±60 m broad + ±34 m hogback folds)
+ * - Towering central escarpment spine (Crête du Nord, Mont Saint-Denis, Hauteur de Beaumont: 190–225 m!)
+ * - Commanding flanking heights (Côte 112, Kamm Ost) and outer framing massifs (250–310 m)
+ * - Steep carved river & canal valleys (staying safely above sea level so ground targets never drown)
+ * - Gentle road saddles so tank columns climb naturally over passes
  */
 export function westernFrontNaturalHeight(x: number, z: number, half: number): number {
-  const rolling = (fbm(x / 4200, z / 4200, 4, 1917) - 0.5) * 44;
-  const fine = (fbm(x / 1100 + 7, z / 1100 - 3, 3, 1918) - 0.5) * 14;
-  let h = 68 + rolling + fine;
+  const broad = (fbm(x / 3900, z / 3900, 4, 1917) - 0.5) * 118;
+  const ridgeRaw = fbm(x / 2300 + 4.3, z / 2300 - 2.1, 3, 1919);
+  const hogback = Math.pow(1 - Math.abs(ridgeRaw * 2 - 1), 2) * 58;
+  const fine = (fbm(x / 980 + 7, z / 980 - 3, 3, 1918) - 0.5) * 26;
+  let h = 84 + broad + hogback + fine;
 
-  // Mont Saint-Denis: central scarred ridge between Abbey Causeway and Ridge Road.
+  // Central escarpment spine along No Man's Land.
   const mainRidge =
-    Math.exp(-(((x + 90) * (x + 90)) / (640 * 640) + ((z + 640) * (z + 640)) / (480 * 480))) * 68;
-  // Slightly carve a navigable saddle along Ridge Road (z ~ -1060) so tanks climb naturally.
-  const saddleDip = Math.exp(-(((x + 120) * (x + 120)) / (700 * 700) + ((z + 1050) * (z + 1050)) / (210 * 210))) * 18;
+    Math.exp(-(((x + 90) * (x + 90)) / (720 * 720) + ((z + 640) * (z + 640)) / (520 * 520))) * 124;
+  const northCrest =
+    Math.exp(-(((x + 140) * (x + 140)) / (920 * 920) + ((z + 3050) * (z + 3050)) / (660 * 660))) * 108;
+  const southCrest =
+    Math.exp(-(((x - 160) * (x - 160)) / (950 * 950) + ((z - 2950) * (z - 2950)) / (660 * 660))) * 104;
 
-  // Flanking rear ridges cradling the artillery batteries.
-  const cote112 = Math.exp(-(((x + 1850) * (x + 1850)) / (850 * 850) + ((z + 1550) * (z + 1550)) / (650 * 650))) * 38;
-  const kammOst = Math.exp(-(((x - 1850) * (x - 1850)) / (850 * 850) + ((z - 1150) * (z - 1150)) / (680 * 680))) * 36;
+  // Carve navigable saddles for Ridge Road & Abbey Causeway so tanks climb smoothly.
+  const ridgeSaddle = Math.exp(-(((x + 120) * (x + 120)) / (740 * 740) + ((z + 1060) * (z + 1060)) / (240 * 240))) * 46;
+  const abbeySaddle = Math.exp(-(((x - 100) * (x - 100)) / (760 * 760) + ((z - 140) * (z - 140)) / (260 * 260))) * 34;
 
-  // Gently carved hills further north/south to frame horizon silhouettes.
-  const farNorth = Math.exp(-(((x - 450) * (x - 450)) / (2200 * 2200) + ((z + 5600) * (z + 5600)) / (1800 * 1800))) * 64;
-  const farSouth = Math.exp(-(((x + 700) * (x + 700)) / (2400 * 2400) + ((z - 5400) * (z - 5400)) / (1900 * 1900))) * 56;
+  // Flanking commanding heights cradling artillery batteries.
+  const cote112 = Math.exp(-(((x + 1950) * (x + 1950)) / (980 * 980) + ((z + 1900) * (z + 1900)) / (740 * 740))) * 92;
+  const kammOst = Math.exp(-(((x - 2050) * (x - 2050)) / (980 * 980) + ((z - 980) * (z - 980)) / (740 * 740))) * 95;
 
-  h += mainRidge - saddleDip + cote112 + kammOst + farNorth + farSouth;
+  // Outer dramatic massifs framing the north, south, NW, and SE horizons.
+  const farNorth = Math.exp(-(((x - 450) * (x - 450)) / (2600 * 2600) + ((z + 6400) * (z + 6400)) / (1900 * 1900))) * 145;
+  const farSouth = Math.exp(-(((x + 650) * (x + 650)) / (2800 * 2800) + ((z - 6200) * (z - 6200)) / (1950 * 1950))) * 138;
+  const nwMassif = Math.exp(-(((x + 6200) * (x + 6200)) / (2400 * 2400) + ((z + 5800) * (z + 5800)) / (2000 * 2000))) * 125;
+  const seMassif = Math.exp(-(((x - 6200) * (x - 6200)) / (2400 * 2400) + ((z - 5800) * (z - 5800)) / (2000 * 2000))) * 125;
 
-  // River & brook valley carving (always stays >= 28 m so units never treat river banks as sea).
+  h += mainRidge + northCrest + southCrest - ridgeSaddle - abbeySaddle + cote112 + kammOst;
+  h += farNorth + farSouth + nwMassif + seMassif;
+
+  // Deeply carved river & brook valley gorges + lake basins.
   const dRiver = distanceToPolyline(x, z, WF_RIVER_PATH);
   const dBrook = distanceToPolyline(x, z, WF_BROOK_PATH);
-  const riverCut = (1 - smoothstep(45, 340, dRiver)) * 28;
-  const brookCut = (1 - smoothstep(20, 180, dBrook)) * 13;
-  h -= Math.max(riverCut, brookCut);
+  const riverCut = (1 - smoothstep(55, 480, dRiver)) * 56;
+  const brookCut = (1 - smoothstep(28, 280, dBrook)) * 34;
+  let lakeCut = 0;
+  for (const l of WF_LAKES) {
+    const nx = (x - l.x) / (l.rx * 1.65);
+    const nz = (z - l.z) / (l.rz * 1.65);
+    const d = Math.hypot(nx, nz);
+    lakeCut = Math.max(lakeCut, (1 - smoothstep(0.55, 1.05, d)) * 48);
+  }
+  h -= Math.max(riverCut, brookCut, lakeCut);
 
   // Subtle shell-torn terrain roughness inside No Man's Land.
   const dFront = Math.abs(wfFrontLineOffset(x, z));
   if (dFront < 540 && dRiver > 80) {
     const scar = 1 - smoothstep(220, 540, dFront);
-    h += (valueNoise(x / 115, z / 115, 77) - 0.5) * 6.5 * scar;
+    h += (valueNoise(x / 115, z / 115, 77) - 0.5) * 9 * scar;
   }
 
-  h = Math.max(28, h);
+  h = Math.max(26, h);
 
   // Soft outer rim drop only at the extreme edge of the 32 km world.
   const r = Math.max(Math.abs(x), Math.abs(z)) / half;
@@ -488,7 +649,7 @@ function offsetPolyline(poly: readonly [number, number][], offset: number, zigAm
     const [ax, az] = poly[i];
     const [bx, bz] = poly[i + 1];
     const segLen = Math.hypot(bx - ax, bz - az);
-    const nx = (bz - az) / segLen; // left normal (+X when heading south)
+    const nx = (bz - az) / segLen;
     const nz = -(bx - ax) / segLen;
     const n = Math.max(1, Math.round(segLen / step));
     for (let k = 0; k < n; k++) {
@@ -543,17 +704,13 @@ function createStoneBridge(x: number, y: number, z: number, yaw: number, span: n
   const deck = mat(0x6c6254);
   const parapet = mat(0xa29684);
 
-  // Road deck spanning across water.
   g.add(new Mesh(new BoxGeometry(width, 2.6, span), deck).translateY(2.8));
-  // Low stone parapets on both sides.
   for (const sx of [-width / 2 + 1, width / 2 - 1]) {
     g.add(new Mesh(new BoxGeometry(2.0, 2.2, span), parapet).translateX(sx).translateY(5.0));
   }
-  // Stone piers seated firmly into the valley floor.
   for (const pz of [-span * 0.34, 0, span * 0.34]) {
-    g.add(new Mesh(new BoxGeometry(width + 3, 9, 8), stone).translateZ(pz).translateY(-1.2));
+    g.add(new Mesh(new BoxGeometry(width + 3, 10, 8), stone).translateZ(pz).translateY(-1.8));
   }
-  // Approach ramps at both ends.
   for (const dir of [-1, 1]) {
     const ramp = new Mesh(new BoxGeometry(width, 1.8, 22), deck);
     ramp.position.set(0, 1.5, dir * (span / 2 + 9));
@@ -563,7 +720,7 @@ function createStoneBridge(x: number, y: number, z: number, yaw: number, span: n
   return g;
 }
 
-/** Build a ruined cottage or roofless brick gable wall cluster. */
+/** Build a ruined cottage/house near the front. */
 function addRuinedHouse(parent: Group, x: number, y: number, z: number, w: number, l: number, h: number, yaw: number, seed: number): void {
   const brick = mat(seed % 2 === 0 ? 0x8b5c49 : 0x9b8f7e);
   const dark = mat(0x3a342e);
@@ -571,17 +728,70 @@ function addRuinedHouse(parent: Group, x: number, y: number, z: number, w: numbe
   house.position.set(x, y, z);
   house.rotation.y = yaw;
 
-  // Standing walls around hollow charred interior (looks great from above!).
   house.add(new Mesh(new BoxGeometry(w, h, 1.4), brick).translateZ(-l / 2 + 0.7).translateY(h / 2));
   house.add(new Mesh(new BoxGeometry(w, h * 0.65, 1.4), brick).translateZ(l / 2 - 0.7).translateY(h * 0.325));
   house.add(new Mesh(new BoxGeometry(1.4, h * 0.85, l), brick).translateX(-w / 2 + 0.7).translateY(h * 0.425));
   house.add(new Mesh(new BoxGeometry(1.4, h * 0.45, l * 0.7), brick).translateX(w / 2 - 0.7).translateY(h * 0.225));
-  // Partial broken gable / rubble floor.
   house.add(new Mesh(new BoxGeometry(w - 1.5, 0.8, l - 1.5), dark).translateY(0.4));
   if (seed % 3 === 0) {
     house.add(new Mesh(new ConeGeometry(w * 0.6, 4.2, 4).rotateY(Math.PI / 4), mat(0x4b4846)).translateZ(-l * 0.16).translateY(h + 1.8));
   }
   parent.add(house);
+}
+
+/** Build an intact rear village cottage / barn with pitched slate or terracotta roof. */
+function addVillageHouse(parent: Group, x: number, y: number, z: number, w: number, l: number, h: number, yaw: number, seed: number): void {
+  const wall = mat(seed % 2 === 0 ? 0x9f927f : 0x8e5d4a);
+  const roof = mat(seed % 3 === 0 ? 0x6f3e32 : 0x42444a);
+  const house = new Group();
+  house.position.set(x, y, z);
+  house.rotation.y = yaw;
+  house.add(new Mesh(new BoxGeometry(w, h, l), wall).translateY(h / 2));
+  house.add(new Mesh(new ConeGeometry(Math.max(w, l) * 0.7, 5.2, 4).rotateY(Math.PI / 4), roof).translateY(h + 2.5));
+  parent.add(house);
+}
+
+/** Build a classic low-poly French rear village cluster with church spire or windmill. */
+function buildVillageCluster(
+  x: number,
+  z: number,
+  heightAt: (x: number, z: number) => number,
+  allRoads: (readonly [number, number][])[],
+  ruined: boolean,
+  count: number,
+  rand: () => number,
+): Group {
+  const g = new Group();
+  const baseY = heightAt(x, z);
+  g.position.set(x, baseY, z);
+
+  // Focal landmark: ruined spire near front, intact church tower or brick mill in rear.
+  const stone = mat(ruined ? 0xa39a88 : 0xb5aa96);
+  const slate = mat(0x424449);
+  if (ruined) {
+    g.add(new Mesh(new BoxGeometry(12, 34, 12), stone).translateY(17));
+    g.add(new Mesh(new BoxGeometry(6, 9, 8), stone).translateX(-3).translateY(36));
+  } else {
+    g.add(new Mesh(new BoxGeometry(16, 14, 30), stone).translateY(7));
+    g.add(new Mesh(new BoxGeometry(11, 38, 11), stone).translateY(19).translateZ(-15));
+    g.add(new Mesh(new ConeGeometry(8, 16, 4).rotateY(Math.PI / 4), slate).translateY(46).translateZ(-15));
+  }
+
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+    const d = 48 + rand() * 175;
+    const hx = Math.cos(a) * d;
+    const hz = Math.sin(a) * d;
+    if (isWfWater(x + hx, z + hz)) continue;
+    if (allRoads.some((rd) => distanceToPolyline(x + hx, z + hz, rd) < 28)) continue;
+    const hy = heightAt(x + hx, z + hz) - baseY;
+    const w = 10 + rand() * 8;
+    const l = 13 + rand() * 10;
+    const h = 6 + rand() * 5;
+    if (ruined) addRuinedHouse(g, hx, hy, hz, w, l, h, rand() * Math.PI, i);
+    else addVillageHouse(g, hx, hy, hz, w, l, h, rand() * Math.PI, i);
+  }
+  return g;
 }
 
 export interface AnimatedSmokePuff {
@@ -601,16 +811,7 @@ export interface WesternFrontLandmarks {
 }
 
 /**
- * Build rich, low-poly WW1 Western Front landmarks draped onto our analytic heightfield:
- * - Canal du Nord & Ruisseau de Lys water ribbons
- * - 1:1 roads matched to every Frontline combat/convoy lane + extra highway & rear supply roads
- * - Auto-aligned stone arch bridges at every road/canal crossing
- * - Narrow-gauge rail spurs + parked wooden boxcars near both HQ depots
- * - Multi-line zig-zag trenches + communication trenches + barbed wire strips
- * - Dense flooded & chalk-rimmed shell craters in No Man's Land
- * - Shattered dead tree stumps near the front vs. autumnal deciduous woods in the rear
- * - Fort Saint-Denis bastion, Ste-Claire ruined abbey, Hautmont ruined village
- * - Drifting battlefield smoke plumes for living atmosphere
+ * Build rich, low-poly WW1 Western Front landmarks draped onto our sculpted heightfield.
  */
 export function createWesternFrontLandmarks(
   heightAt: (x: number, z: number) => number,
@@ -620,7 +821,7 @@ export function createWesternFrontLandmarks(
   root.name = 'western-front-landmarks';
   const rand = mulberry32(191711);
 
-  // 1. Canal du Nord & Ruisseau de Lys water ribbons.
+  // 1. Canal du Nord, Ruisseau de Lys, & outer lakes.
   const riverMat = new MeshStandardMaterial({
     color: 0x3b6070,
     roughness: 0.32,
@@ -632,8 +833,14 @@ export function createWesternFrontLandmarks(
   });
   root.add(buildDrapedRibbon(WF_RIVER_PATH, heightAt, 96, 0.8, 0.55, 190, riverMat));
   root.add(buildDrapedRibbon(WF_BROOK_PATH, heightAt, 40, 0.7, 0.45, 190, riverMat));
+  for (const lake of WF_LAKES) {
+    const disc = new Mesh(new CircleGeometry(1, 20).rotateX(-Math.PI / 2), riverMat);
+    disc.position.set(lake.x, heightAt(lake.x, lake.z) + 0.8, lake.z);
+    disc.scale.set(lake.rx, 1, lake.rz);
+    root.add(disc);
+  }
 
-  // 2. Draped roads matching every Frontline ground lane + rear connecting highways.
+  // 2. Draped roads matching every Frontline ground lane + regional connecting highways.
   const mainRoadMat = mat(0x9a8f7b, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5 });
   const mudRoadMat = mat(0x786952, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const shoulderMat = mat(0x5b4f3d, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 });
@@ -690,6 +897,8 @@ export function createWesternFrontLandmarks(
     [3060, -340, 0.45],
     [3020, 220, -0.45],
     [2950, 310, -0.45],
+    [-6420, -1580, -0.25],
+    [6420, 1520, 0.25],
   ] as const) {
     const car = new Group();
     car.position.set(bx, heightAt(bx, bz), bz);
@@ -703,27 +912,26 @@ export function createWesternFrontLandmarks(
   const trenchDark = mat(0x231d15, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -9 });
   const chalkLip = mat(0xc7bca4, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
   const wireMat = mat(0x36322d, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 });
-  const skipWaterAndRoad = (x: number, z: number) => isWfWater(x, z);
+  const skipWater = (x: number, z: number) => isWfWater(x, z);
 
   for (const [off, zig, width] of [
-    [-760, 26, 5.5], // Allied reserve
-    [-420, 30, 6.2], // Allied support
-    [-165, 34, 7.2], // Allied front firing line
-    [165, 34, 7.2], // German front firing line
-    [420, 30, 6.2], // German support
-    [760, 26, 5.5], // German reserve
+    [-760, 26, 5.5],
+    [-420, 30, 6.2],
+    [-165, 34, 7.2],
+    [165, 34, 7.2],
+    [420, 30, 6.2],
+    [760, 26, 5.5],
   ] as const) {
     const line = offsetPolyline(WF_FRONT_LINE, off, zig, 145);
-    root.add(buildDrapedRibbon(line, heightAt, width + 10, 0.55, 0.3, 140, chalkLip, skipWaterAndRoad));
-    root.add(buildDrapedRibbon(line, heightAt, width, 0.85, 0.55, 140, trenchDark, skipWaterAndRoad));
+    root.add(buildDrapedRibbon(line, heightAt, width + 10, 0.55, 0.3, 140, chalkLip, skipWater));
+    root.add(buildDrapedRibbon(line, heightAt, width, 0.85, 0.55, 140, trenchDark, skipWater));
   }
-  // Low dark barbed-wire entanglement strips fronting both firing lines.
   for (const off of [-108, 108]) {
     const wire = offsetPolyline(WF_FRONT_LINE, off, 14, 175);
-    root.add(buildDrapedRibbon(wire, heightAt, 8.5, 0.45, 0.35, 175, wireMat, skipWaterAndRoad));
+    root.add(buildDrapedRibbon(wire, heightAt, 8.5, 0.45, 0.35, 175, wireMat, skipWater));
   }
-  // Perpendicular communication trenches tying front -> support -> reserve across the core sector.
-  for (const cz of [-2850, -2100, -1480, -480, 640, 1180, 2240, 2980]) {
+  // Communication trenches stretching from z = -5400 through +5400.
+  for (const cz of [-5200, -4250, -3400, -2850, -2100, -1480, -480, 640, 1180, 2240, 2980, 3950, 4950]) {
     const center = WF_FRONT_LINE.reduce((best, p) => (Math.abs(p[1] - cz) < Math.abs(best[1] - cz) ? p : best), WF_FRONT_LINE[0]);
     for (const dir of [-1, 1]) {
       const comm: [number, number][] = [
@@ -731,17 +939,17 @@ export function createWesternFrontLandmarks(
         [center[0] + dir * 420, cz + (rand() - 0.5) * 90],
         [center[0] + dir * 790, cz + (rand() - 0.5) * 140],
       ];
-      root.add(buildDrapedRibbon(comm, heightAt, 10, 0.45, 0.28, 110, chalkLip, skipWaterAndRoad));
-      root.add(buildDrapedRibbon(comm, heightAt, 4.4, 0.7, 0.5, 110, trenchDark, skipWaterAndRoad));
+      root.add(buildDrapedRibbon(comm, heightAt, 10, 0.45, 0.28, 110, chalkLip, skipWater));
+      root.add(buildDrapedRibbon(comm, heightAt, 4.4, 0.7, 0.5, 110, trenchDark, skipWater));
     }
   }
 
-  // 5. Dense shell craters across No Man's Land — many waterlogged with rainwater puddles!
-  const craterCount = 420;
+  // 5. Dense shell craters spanning No Man's Land (extended north & south!) — many flooded!
+  const craterCount = 580;
   const craterRimMesh = new InstancedMesh(new CircleGeometry(1, 8).rotateX(-Math.PI / 2), chalkLip, craterCount);
   const craterPitMesh = new InstancedMesh(new CircleGeometry(1, 8).rotateX(-Math.PI / 2), trenchDark, craterCount);
   const puddleMat = mat(0x4b6472, { roughness: 0.22, metalness: 0.25, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -10 });
-  const puddleMesh = new InstancedMesh(new CircleGeometry(1, 7).rotateX(-Math.PI / 2), puddleMat, 180);
+  const puddleMesh = new InstancedMesh(new CircleGeometry(1, 7).rotateX(-Math.PI / 2), puddleMat, 220);
 
   const m4 = new Matrix4();
   const q = new Quaternion();
@@ -752,8 +960,7 @@ export function createWesternFrontLandmarks(
   let placedCraters = 0;
   let placedPuddles = 0;
   for (let i = 0; i < craterCount * 3 && placedCraters < craterCount; i++) {
-    // Concentrate 80% of craters in the primary combat sector (z in -3600..+3200).
-    const zTarget = i % 5 === 0 ? (rand() * 2 - 1) * 11000 : -3600 + rand() * 6800;
+    const zTarget = i % 5 === 0 ? (rand() * 2 - 1) * 11500 : -5600 + rand() * 11200;
     let cx = 0;
     let bestDz = Infinity;
     for (let k = 0; k < WF_FRONT_LINE.length - 1; k++) {
@@ -771,10 +978,9 @@ export function createWesternFrontLandmarks(
         cx = ax;
       }
     }
-    const x = cx + (rand() - 0.5) * 1280;
+    const x = cx + (rand() - 0.5) * 1320;
     const z = zTarget + (rand() - 0.5) * 180;
     if (isWfWater(x, z)) continue;
-    // Keep craters off main road centers so convoys aren't visibly driving through pits.
     if (allRoads.some((rd) => distanceToPolyline(x, z, rd) < 26)) continue;
     const y = heightAt(x, z);
     if (y <= 15) continue;
@@ -789,8 +995,7 @@ export function createWesternFrontLandmarks(
     m4.compose(p, q, s);
     craterPitMesh.setMatrixAt(placedCraters, m4);
 
-    // Flooded craters in lower ground & near the canal look super authentic.
-    if (placedPuddles < 180 && (y < 78 || rand() < 0.35)) {
+    if (placedPuddles < 220 && (y < 92 || rand() < 0.32)) {
       p.y += 0.12;
       s.set(r * 0.44, 1, r * 0.44);
       m4.compose(p, q, s);
@@ -805,13 +1010,15 @@ export function createWesternFrontLandmarks(
   puddleMesh.instanceMatrix.needsUpdate = true;
   root.add(craterRimMesh, craterPitMesh, puddleMesh);
 
-  // 6. Shattered dead woods near No Man's Land vs. autumnal intact forests in the rear.
+  // 6. Shattered dead woods near No Man's Land vs. 18 intact autumnal rear forests filling the whole sector.
   const deadStumps: { x: number; y: number; z: number; h: number }[] = [];
   const deadWoodCenters: [number, number, number, number][] = [
-    [180, -1560, 380, 62], // Dead Wood (north of Fort Saint-Denis)
-    [-580, -340, 290, 44], // Blasted slope below fort
-    [540, 560, 320, 48], // Shattered copse east of Ste-Claire
-    [-640, 1080, 280, 42], // Marsh stumps near canal
+    [180, -1560, 380, 62],
+    [-580, -340, 290, 44],
+    [540, 560, 320, 48],
+    [-640, 1080, 280, 42],
+    [-420, -3100, 320, 42],
+    [480, 3150, 320, 42],
   ];
   for (const [wx, wz, rad, count] of deadWoodCenters) {
     for (let i = 0; i < count; i++) {
@@ -837,16 +1044,29 @@ export function createWesternFrontLandmarks(
   stumpMesh.instanceMatrix.needsUpdate = true;
   root.add(stumpMesh);
 
-  // Intact autumnal rear woods (muted olive green + ochre/russet crowns).
+  // Keep forests well clear of all 6 airfields!
+  const nearAirfield = (x: number, z: number) =>
+    WF_AIRFIELDS.some((f) => Math.hypot(x - f.x, z - f.z) < f.length * 0.65 + 180);
+
   const rearWoodSpecs: [number, number, number, number][] = [
-    [-3750, -1650, 560, 64], // Bois d'Omer
-    [-3900, 1250, 520, 56], // Allied south-west wood
-    [-1900, -3400, 600, 58], // Northern Allied forest
-    [3750, 1150, 580, 64], // Valencourt Wald
-    [3950, -1700, 540, 58], // German north-east forest
-    [2200, -3450, 620, 60], // Northern German forest
-    [-4200, 3250, 620, 54], // Far SW canal wood
-    [4300, 3100, 620, 54], // Far SE canal wood
+    [-5350, -4850, 880, 96], // Forêt d'Artois (NW)
+    [-2600, -5250, 740, 72], // North Allied wood
+    [-3750, -1650, 560, 62], // Rear copse west
+    [-5200, 1200, 660, 68], // Bois d'Omer
+    [-3900, 1250, 480, 52],
+    [-4200, 3950, 680, 66], // SW canal wood
+    [-2050, 4950, 720, 70], // South Allied wood
+    [-6950, 3150, 760, 68], // Far SW woods
+    [-7850, -4550, 820, 74], // Far NW woods
+    [4750, -4750, 880, 94], // Südwald (NE)
+    [2400, -5150, 740, 72], // North German wood
+    [3950, -1700, 540, 58],
+    [4500, 1650, 680, 68], // Valencourt Wald
+    [3750, 1150, 480, 52],
+    [4300, 3850, 680, 66], // SE canal wood
+    [2150, 4950, 720, 70], // South German wood
+    [7150, -3450, 780, 72], // Far NE woods
+    [7950, 4350, 820, 74], // Far SE woods
   ];
   const liveTrees: { x: number; y: number; z: number; h: number; russet: boolean }[] = [];
   for (const [wx, wz, rad, count] of rearWoodSpecs) {
@@ -855,16 +1075,16 @@ export function createWesternFrontLandmarks(
       const d = Math.sqrt(rand()) * rad;
       const x = wx + Math.cos(a) * d;
       const z = wz + Math.sin(a) * d;
-      if (isWfWater(x, z)) continue;
+      if (isWfWater(x, z) || nearAirfield(x, z)) continue;
       if (allRoads.some((rd) => distanceToPolyline(x, z, rd) < 30)) continue;
-      liveTrees.push({ x, y: heightAt(x, z), z, h: 12 + rand() * 8, russet: rand() < 0.34 });
+      liveTrees.push({ x, y: heightAt(x, z), z, h: 13 + rand() * 9, russet: rand() < 0.36 });
     }
   }
   const oliveTrees = liveTrees.filter((t) => !t.russet);
   const russetTrees = liveTrees.filter((t) => t.russet);
   const trunks = new InstancedMesh(new CylinderGeometry(0.9, 1.35, 1, 5), mat(0x4b3826), liveTrees.length);
-  const oliveCrowns = new InstancedMesh(new DodecahedronGeometry(6.6, 0), mat(0x4c6033), Math.max(1, oliveTrees.length));
-  const russetCrowns = new InstancedMesh(new DodecahedronGeometry(6.4, 0), mat(0x886234), Math.max(1, russetTrees.length));
+  const oliveCrowns = new InstancedMesh(new DodecahedronGeometry(7.2, 0), mat(0x4c6033), Math.max(1, oliveTrees.length));
+  const russetCrowns = new InstancedMesh(new DodecahedronGeometry(7.0, 0), mat(0x886234), Math.max(1, russetTrees.length));
   liveTrees.forEach((t, i) => {
     q.setFromAxisAngle(yAxis, rand() * Math.PI * 2);
     p.set(t.x, t.y + t.h * 0.28, t.z);
@@ -875,7 +1095,7 @@ export function createWesternFrontLandmarks(
   oliveTrees.forEach((t, i) => {
     q.setFromAxisAngle(yAxis, rand() * Math.PI * 2);
     p.set(t.x, t.y + t.h * 0.72, t.z);
-    const sc = 0.85 + (t.h - 12) * 0.05;
+    const sc = 0.85 + (t.h - 13) * 0.05;
     s.set(sc * 1.12, sc * 0.9, sc * 1.12);
     m4.compose(p, q, s);
     oliveCrowns.setMatrixAt(i, m4);
@@ -883,7 +1103,7 @@ export function createWesternFrontLandmarks(
   russetTrees.forEach((t, i) => {
     q.setFromAxisAngle(yAxis, rand() * Math.PI * 2);
     p.set(t.x, t.y + t.h * 0.74, t.z);
-    const sc = 0.82 + (t.h - 12) * 0.05;
+    const sc = 0.82 + (t.h - 13) * 0.05;
     s.set(sc * 1.08, sc * 0.88, sc * 1.08);
     m4.compose(p, q, s);
     russetCrowns.setMatrixAt(i, m4);
@@ -901,78 +1121,54 @@ export function createWesternFrontLandmarks(
     const fz = -680;
     const fy = heightAt(fx, fz);
     const fort = new Group();
-    fort.position.set(fx, fy - 1.5, fz);
+    fort.position.set(fx, fy - 2, fz);
     const concrete = mat(0x888479);
     const earth = mat(0x615543);
     const steel = mat(0x3a3b3c, { metalness: 0.45, roughness: 0.65 });
-    // Outer earthwork glacis mound.
-    fort.add(new Mesh(new CylinderGeometry(78, 108, 14, 6), earth).translateY(6));
-    // Recessed concrete pentagonal casemate block.
-    fort.add(new Mesh(new CylinderGeometry(48, 56, 15, 6), concrete).translateY(11));
-    fort.add(new Mesh(new BoxGeometry(74, 11, 40), concrete).translateY(17));
-    // Concrete observation cupolas & twin armoured turret domes.
+    fort.add(new Mesh(new CylinderGeometry(82, 114, 16, 6), earth).translateY(7));
+    fort.add(new Mesh(new CylinderGeometry(52, 60, 17, 6), concrete).translateY(12));
+    fort.add(new Mesh(new BoxGeometry(78, 12, 42), concrete).translateY(19));
     for (const [cx, cz, r] of [
-      [-18, 0, 7.5],
-      [18, 0, 7.5],
-      [0, -14, 5.2],
+      [-19, 0, 8],
+      [19, 0, 8],
+      [0, -15, 5.5],
     ] as const) {
-      fort.add(new Mesh(new SphereGeometry(r, 7, 5), steel).translateX(cx).translateY(22.5).translateZ(cz));
+      fort.add(new Mesh(new SphereGeometry(r, 7, 5), steel).translateX(cx).translateY(24.5).translateZ(cz));
     }
-    // Blasted parapet lip.
-    fort.add(new Mesh(new BoxGeometry(28, 7, 14), concrete).translateX(-26).translateY(19).translateZ(20));
     root.add(fort);
   }
 
-  // 8. Ste-Claire Abbey & ruined village (center No Man's Land edge along Abbey Causeway).
-  {
-    const vx = -260;
-    const vz = 220;
-    const vy = heightAt(vx, vz);
-    const village = new Group();
-    village.position.set(vx, vy, vz);
-    const stone = mat(0xa89f8d);
-    const roof = mat(0x474548);
-    // Ruined Gothic abbey nave & broken bell tower (unmistakable aerial landmark!).
-    village.add(new Mesh(new BoxGeometry(20, 18, 48), stone).translateY(9));
-    village.add(new Mesh(new BoxGeometry(14, 54, 14), stone).translateY(27).translateZ(-24));
-    // Jagged broken top edge instead of intact spire.
-    village.add(new Mesh(new BoxGeometry(7, 11, 10), stone).translateX(-3.5).translateY(57).translateZ(-24));
-    village.add(new Mesh(new ConeGeometry(9, 12, 4).rotateY(Math.PI / 4), roof).translateX(2).translateY(56).translateZ(-24).rotateZ(-0.22));
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + (rand() - 0.5) * 0.25;
-      const d = 52 + rand() * 145;
-      const hx = Math.cos(a) * d;
-      const hz = Math.sin(a) * d;
-      if (allRoads.some((rd) => distanceToPolyline(vx + hx, vz + hz, rd) < 28)) continue;
-      addRuinedHouse(village, hx, heightAt(vx + hx, vz + hz) - vy, hz, 10 + rand() * 8, 13 + rand() * 10, 6 + rand() * 6, rand() * Math.PI, i);
+  // 8. Center ruins (Ste-Claire Abbey & Hautmont) + 8 populated outer villages & hamlets!
+  root.add(buildVillageCluster(-260, 220, heightAt, allRoads, true, 16, rand)); // Ste-Claire Abbey
+  root.add(buildVillageCluster(1120, -140, heightAt, allRoads, true, 18, rand)); // Hautmont
+  root.add(buildVillageCluster(-3420, -3450, heightAt, allRoads, false, 14, rand)); // Mericourt
+  root.add(buildVillageCluster(-3120, 3250, heightAt, allRoads, false, 14, rand)); // Vaux-le-Canal
+  root.add(buildVillageCluster(-650, -3650, heightAt, allRoads, true, 12, rand)); // Aubers Ruin
+  root.add(buildVillageCluster(1050, -3520, heightAt, allRoads, true, 12, rand)); // Ligny
+  root.add(buildVillageCluster(-720, 3550, heightAt, allRoads, true, 12, rand)); // Beaumont
+  root.add(buildVillageCluster(1180, 3450, heightAt, allRoads, true, 12, rand)); // Fay-sur-Bois
+  root.add(buildVillageCluster(3520, -3350, heightAt, allRoads, false, 14, rand)); // Nordhof
+  root.add(buildVillageCluster(3250, 3150, heightAt, allRoads, false, 14, rand)); // Südbrücke
+
+  // Scattered countryside farmsteads across the wide flanks so no quadrant feels empty.
+  const farmCoords: [number, number][] = [
+    [-5850, -3450], [-4250, -5650], [-1850, -6150], [1850, -6050],
+    [4350, -5650], [6450, -1150], [6150, -450], [-6150, 520],
+    [-6450, 1480], [-4450, 5450], [-1950, 5850], [1950, 5850],
+    [4450, 5450], [6450, 3650], [-7450, -250], [7450, 250],
+  ];
+  for (const [fx, fz] of farmCoords) {
+    if (isWfWater(fx, fz) || nearAirfield(fx, fz)) continue;
+    const fy = heightAt(fx, fz);
+    const farm = new Group();
+    farm.position.set(fx, fy, fz);
+    for (let k = 0; k < 3; k++) {
+      addVillageHouse(farm, (k - 1) * 18 + (rand() - 0.5) * 6, 0, (rand() - 0.5) * 18, 12 + rand() * 5, 16 + rand() * 6, 6.5, rand() * Math.PI, k);
     }
-    root.add(village);
+    root.add(farm);
   }
 
-  // 9. Hautmont Village (eastern German edge along Abbey Causeway).
-  {
-    const vx = 1120;
-    const vz = -140;
-    const vy = heightAt(vx, vz);
-    const town = new Group();
-    town.position.set(vx, vy, vz);
-    const brick = mat(0x8e5645);
-    const slate = mat(0x3f4148);
-    // Damaged town belfry.
-    town.add(new Mesh(new BoxGeometry(11, 40, 11), brick).translateY(20));
-    town.add(new Mesh(new ConeGeometry(8, 14, 4).rotateY(Math.PI / 4), slate).translateY(46));
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 + (rand() - 0.5) * 0.2;
-      const d = 42 + rand() * 155;
-      const hx = Math.cos(a) * d;
-      const hz = Math.sin(a) * d;
-      if (allRoads.some((rd) => distanceToPolyline(vx + hx, vz + hz, rd) < 28)) continue;
-      addRuinedHouse(town, hx, heightAt(vx + hx, vz + hz) - vy, hz, 10 + rand() * 8, 12 + rand() * 9, 6 + rand() * 5, rand() * Math.PI, i + 1);
-    }
-    root.add(town);
-  }
-
-  // 10. Decorative observation balloons when NOT in Frontline / Balloon Busting mode.
+  // 9. Decorative observation balloons when NOT in Frontline / Balloon Busting mode.
   if (includeGermanBalloons) {
     const balloons: [number, number, number, number][] = [
       [-2150, -1350, 390, 0xc8ccd0],
@@ -1003,7 +1199,7 @@ export function createWesternFrontLandmarks(
     }
   }
 
-  // 11. Animated distant battlefield smoke plumes anchored at Fort Saint-Denis, Ste-Claire, & Hautmont.
+  // 10. Animated distant battlefield smoke plumes anchored across the scarred ridge spine.
   const smokePuffs: AnimatedSmokePuff[] = [];
   const smokeSites: [number, number, number, number][] = [
     [-60, -680, 340, 42], // Fort Saint-Denis crest
@@ -1011,6 +1207,8 @@ export function createWesternFrontLandmarks(
     [1140, -160, 255, 30], // Hautmont
     [240, -1100, 235, 28], // Ridge Road front scar
     [-190, 1020, 245, 30], // Southern shell belt
+    [-620, -3650, 220, 26], // Aubers Ruin (North sector)
+    [1180, 3450, 220, 26], // Fay-sur-Bois (South sector)
   ];
   const smokeMat = new MeshBasicMaterial({
     color: 0x262320,
@@ -1037,7 +1235,6 @@ export function createWesternFrontLandmarks(
     for (const s of smokePuffs) {
       s.phase = (s.phase + clampedDt * 0.085) % 1;
       const t = s.phase;
-      // Gently drift eastward with prevailing Flanders west-to-east wind.
       s.mesh.position.set(
         s.baseX + t * 140 + Math.sin(t * Math.PI * 2) * 14,
         s.baseY + 8 + t * s.height,
@@ -1048,7 +1245,6 @@ export function createWesternFrontLandmarks(
       s.mesh.rotation.y += clampedDt * 0.18;
     }
   };
-  // Initialize positions cleanly before first render.
   update(0.001);
 
   return { group: root, update };

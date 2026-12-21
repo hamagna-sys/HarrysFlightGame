@@ -2,7 +2,7 @@ import { type Airfield, HOME_FIELD } from './Airfield';
 import type { CloudStyle } from './Clouds';
 import type { SkyPalette } from './Sky';
 import { type MapLabel, SOMME_ALLIED_FIELD, SOMME_GERMAN_FIELD, SOMME_LABELS } from './Somme';
-import { WF_ALLIED_FIELD, WF_GERMAN_FIELD, WF_LABELS } from './WesternFront';
+import { WF_AIRFIELDS, WF_LABELS } from './WesternFront';
 
 /** Optional per-map lighting, sky, fog, cloud, and airfield visual preset. */
 export interface MapAtmosphere {
@@ -75,9 +75,9 @@ export const MAPS: readonly MapDef[] = [
   {
     id: 'western-front',
     name: 'Western Front (1917)',
-    blurb: 'Purpose-built Frontline battlefield: Mont Saint-Denis fort, flooded crater belt, multi-line trenches, stone canal bridges, railheads, and 1:1 lane roads under autumn haze.',
+    blurb: 'Escarpment ridges, deep canal valleys, 6 role-based airfields (Scouts, Recon, Heavy Bombers), 10 towns, railheads, trenches & flooded craters.',
     terrain: 'western-front',
-    airfields: [WF_ALLIED_FIELD, WF_GERMAN_FIELD],
+    airfields: WF_AIRFIELDS,
     labels: WF_LABELS,
     atmosphere: {
       sky: {

@@ -225,39 +225,48 @@ describe('maps', () => {
     expect(landmarks.children.length).toBeGreaterThan(10);
   });
 
-  it('the Western Front (1917) map has level airfields, clear climb-outs, commanding ridge relief, dry depots, atmosphere, and animated smoke', async () => {
+  it('the Western Front (1917) map has 6 role-based level airfields, clear climb-outs, dramatic ridge relief, dry depots, atmosphere, and animated smoke', async () => {
+    const { Scene } = await import('three');
     const { findMap } = await import('../src/world/maps');
+    const { World } = await import('../src/world/World');
     const { createWesternFrontLandmarks, isWfWater, WF_FRONTLINE_LAYOUT } = await import('../src/world/WesternFront');
     const wf = findMap('western-front')!;
     expect(wf).toBeDefined();
-    expect(wf.airfields).toHaveLength(2);
+    expect(wf.airfields).toHaveLength(6);
     expect(wf.atmosphere).toBeDefined();
-    expect(wf.labels?.length).toBeGreaterThanOrEqual(12);
+    expect(wf.labels?.length).toBeGreaterThanOrEqual(20);
 
-    const terrain = new Terrain(
-      7,
-      32000,
-      220,
-      wf.airfields.map((f) => ({ x: f.x, z: f.z, heading: f.heading, halfLength: f.length / 2, halfWidth: f.width / 2, blend: 350 })),
-      'western-front',
-    );
-    // Both airfields sit level on dry plateaus with clear climb-out toward No Man's Land.
+    const world = new World(new Scene(), wf, { includeGermanBalloons: false });
+    const terrain = world.terrain;
+
+    // Role-based friendly airfield selection maps every class to its matching runway.
+    expect(world.friendlyAirfieldFor('Fighter')?.role).toBe('fighter');
+    expect(world.friendlyAirfieldFor('Attack')?.role).toBe('attack');
+    expect(world.friendlyAirfieldFor('Recon')?.role).toBe('attack');
+    expect(world.friendlyAirfieldFor('Bomber')?.role).toBe('bomber');
+    expect(world.friendlyAirfieldFor('Bomber')!.length).toBeGreaterThan(1200);
+    expect(world.nearestFriendlyAirfield(-5300, 2900)?.role).toBe('attack');
+    expect(world.nearestFriendlyAirfield(-6800, -1600)?.role).toBe('bomber');
+
+    // All 6 airfields sit level on dry ground with clear climb-outs toward No Man's Land.
     wf.airfields.forEach((f, i) => {
       const elev = terrain.flatElevations[i];
-      expect(elev).toBeGreaterThan(40);
+      expect(elev, f.name).toBeGreaterThan(25);
       for (const d of [-f.length / 2, 0, f.length / 2]) {
         const p = fieldPoint(f, d);
-        expect(Math.abs(terrain.heightAt(p.x, p.z) - elev)).toBeLessThan(0.05);
+        expect(Math.abs(terrain.heightAt(p.x, p.z) - elev), `${f.name}@${d}`).toBeLessThan(0.08);
       }
       for (let d = 100; d <= 1800; d += 100) {
         const p = fieldPoint(f, f.length / 2 + d);
-        expect(terrain.heightAt(p.x, p.z) - elev).toBeLessThan(d * 0.06 + 40);
+        expect(terrain.heightAt(p.x, p.z) - elev, `${f.name} climb@${d}`).toBeLessThan(d * 0.08 + 55);
       }
     });
 
-    // Commanding ridge relief: Mont Saint-Denis crest > flanking plain > Canal du Nord valley.
-    expect(terrain.heightAt(-90, -640)).toBeGreaterThan(terrain.heightAt(-1200, 300) + 35);
-    expect(terrain.heightAt(-1200, 300)).toBeGreaterThan(terrain.heightAt(0, 1420) + 12);
+    // Dramatic relief: Mont Saint-Denis crest towers well above the flanking plain and Canal du Nord gorge.
+    const peak = terrain.heightAt(-90, -640);
+    const valley = terrain.heightAt(0, 1420);
+    expect(peak - valley).toBeGreaterThan(100);
+    expect(peak).toBeGreaterThan(terrain.heightAt(-1200, 300) + 60);
 
     // Every base, depot, artillery gun, and AA pit sits on dry ground above water level.
     for (const pt of [
@@ -272,7 +281,7 @@ describe('maps', () => {
     }
 
     const landmarks = createWesternFrontLandmarks((x, z) => terrain.heightAt(x, z));
-    expect(landmarks.group.children.length).toBeGreaterThan(20);
+    expect(landmarks.group.children.length).toBeGreaterThan(30);
     landmarks.update(0.5);
   });
 

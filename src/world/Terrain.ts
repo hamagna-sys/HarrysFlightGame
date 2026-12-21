@@ -220,11 +220,13 @@ export class Terrain {
           const patch = valueNoise(cx / 150, cz / 150, 53);
           const wet = valueNoise(cx / 220, cz / 220, 61);
           color.copy(shellMud).lerp(dampSilt, smoothstep(0.42, 0.72, wet));
-          color.lerp(scarChalk, smoothstep(0.62, 0.88, patch) * 0.72);
-          if (h > 108) color.lerp(ridgeStone, smoothstep(108, 134, h) * 0.55);
+          color.lerp(scarChalk, smoothstep(0.58, 0.86, patch) * 0.74);
+          if (h > 142 || slope > 0.16) {
+            color.lerp(ridgeStone, Math.min(0.68, smoothstep(142, 200, h) * 0.55 + smoothstep(0.14, 0.32, slope) * 0.45));
+          }
         } else {
-          if (h < 50) {
-            color.copy(marsh).lerp(autumnMeadow, 0.55 + valueNoise(cx / 380, cz / 380, 19) * 0.45);
+          if (h < 68) {
+            color.copy(marsh).lerp(autumnMeadow, 0.45 + valueNoise(cx / 380, cz / 380, 19) * 0.5);
           } else {
             const field = valueNoise(cx / 560, cz / 560, 31);
             if (field < 0.24) color.copy(autumnOlive);
@@ -232,7 +234,11 @@ export class Terrain {
             else if (field > 0.74) color.copy(autumnWheat);
             else color.copy(autumnMeadow).lerp(ploughed, valueNoise(cx / 310, cz / 310, 11) * 0.35);
           }
-          if (h > 112 || slope > 0.22) color.lerp(ridgeStone, Math.min(0.65, smoothstep(112, 138, h) * 0.6 + slope * 0.8));
+          if (h > 152 || slope > 0.15) {
+            const cliff = smoothstep(0.14, 0.34, slope) * 0.75;
+            const high = smoothstep(152, 225, h) * 0.6;
+            color.lerp(ridgeStone, Math.min(0.75, high + cliff));
+          }
           // Scorched earth transition belt flanking both reserve lines.
           if (dFront < 1080) {
             const scorch = 1 - smoothstep(480, 1080, dFront);

@@ -510,8 +510,8 @@ export class Game {
     const spawn = this.world.map.spawn;
     let heading: number;
     if (this.startMode === 'runway' && this.world.airfields.length > 0 && this.player.spec.gear) {
-      // At the beginning of the friendly grass strip, engine idling, pointing down the runway.
-      const field = this.world.airfields[0];
+      // Start on the friendly strip matching aircraft role (scout strip, corps field, or heavy bomber aerodrome).
+      const field = this.world.friendlyAirfieldFor(this.player.spec.planeType) ?? this.world.airfields[0];
       const start = fieldPoint(field, -field.length / 2 + 40);
       heading = field.heading;
       this.player.fm.placeOnGround(start.x, start.z, heading);
@@ -883,7 +883,8 @@ export class Game {
     if (this.rearmCooldown > 0 || this.crashed || this.world.airfields.length === 0) return;
     const fm = this.player.fm;
     if (!fm.onGround || fm.airspeed > 3) return;
-    const home = this.world.airfields[0];
+    const home = this.world.nearestFriendlyAirfield(fm.position.x, fm.position.z);
+    if (!home) return;
     const dist = Math.hypot(fm.position.x - home.x, fm.position.z - home.z);
     if (dist > home.length * 0.65) return;
 

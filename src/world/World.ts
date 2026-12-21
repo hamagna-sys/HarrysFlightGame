@@ -80,7 +80,14 @@ export class World implements GroundProvider {
       7,
       32000,
       220,
-      this.airfields.map((f) => ({ x: f.x, z: f.z, heading: f.heading, halfLength: f.length / 2, halfWidth: f.width / 2, blend: 350 })),
+      this.airfields.map((f) => ({
+        x: f.x,
+        z: f.z,
+        heading: f.heading,
+        halfLength: f.length / 2,
+        halfWidth: f.width / 2,
+        blend: map.terrain === 'western-front' ? 420 : 350,
+      })),
       map.terrain,
     );
     scene.add(this.terrain.mesh);
@@ -111,6 +118,36 @@ export class World implements GroundProvider {
     scene.add(water);
 
     scene.add(createClouds(42, 90, 15000, atmo?.clouds));
+  }
+
+  /** Friendly airfield matching an aircraft type (Bomber -> heavy field, Attack/Recon -> corps field, Fighter -> forward strip). */
+  friendlyAirfieldFor(planeType?: string): Airfield | undefined {
+    const friendly = this.airfields.filter((f) => f.team !== 'enemy');
+    if (friendly.length === 0) return this.airfields[0];
+    const desired =
+      planeType === 'Bomber'
+        ? 'bomber'
+        : planeType === 'Attack' || planeType === 'Recon'
+          ? 'attack'
+          : 'fighter';
+    return friendly.find((f) => f.role === desired) ?? friendly[0];
+  }
+
+  /** Nearest friendly airfield for rearm/repair service after landing. */
+  nearestFriendlyAirfield(x: number, z: number): Airfield | undefined {
+    const friendly = this.airfields.filter((f) => f.team !== 'enemy');
+    if (friendly.length === 0) return undefined;
+    let best = friendly[0];
+    let bestD = Math.hypot(x - best.x, z - best.z);
+    for (let i = 1; i < friendly.length; i++) {
+      const f = friendly[i];
+      const d = Math.hypot(x - f.x, z - f.z);
+      if (d < bestD) {
+        best = f;
+        bestD = d;
+      }
+    }
+    return best;
   }
 
   /** Height of whatever is underneath (terrain or the sea surface). */
