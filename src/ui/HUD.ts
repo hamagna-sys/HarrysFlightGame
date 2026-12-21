@@ -27,8 +27,15 @@ export interface CombatHud {
   kills: number;
   /** Short mission objective counter, e.g. "1 / 3". */
   objective?: string | null;
-  /** Base Assault opposing base health percentages. */
-  baseStatus?: { friendlyName: string; friendlyPct: number; enemyName: string; enemyPct: number } | null;
+  /** Mission top progress bars (e.g. Allied Bombers vs Enemy Base, or Allied Base vs Enemy Bombers). */
+  baseStatus?: {
+    friendlyName: string;
+    friendlyPct: number;
+    friendlyText?: string;
+    enemyName: string;
+    enemyPct: number;
+    enemyText?: string;
+  } | null;
   /** Mission Complete summary banner (shown without locking controls). */
   missionComplete?: { title: string; detail: string } | null;
   targets: TargetMarker[];
@@ -398,10 +405,10 @@ export class HUD {
     this.basesBar.style.display = c?.baseStatus ? 'flex' : 'none';
     if (c?.baseStatus) {
       this.baseFriendlyName.textContent = c.baseStatus.friendlyName.toUpperCase();
-      this.baseFriendlyPct.textContent = `${c.baseStatus.friendlyPct}%`;
+      this.baseFriendlyPct.textContent = c.baseStatus.friendlyText ?? `${c.baseStatus.friendlyPct}%`;
       this.baseFriendlyFill.style.width = `${c.baseStatus.friendlyPct}%`;
       this.baseEnemyName.textContent = c.baseStatus.enemyName.toUpperCase();
-      this.baseEnemyPct.textContent = `${c.baseStatus.enemyPct}%`;
+      this.baseEnemyPct.textContent = c.baseStatus.enemyText ?? `${c.baseStatus.enemyPct}%`;
       this.baseEnemyFill.style.width = `${c.baseStatus.enemyPct}%`;
     }
     this.damage.el.style.display = c ? 'block' : 'none';

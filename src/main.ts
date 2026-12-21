@@ -4,7 +4,7 @@ import { choosePlane } from './aircraft/specs';
 import { bindMapPicker } from './ui/mapPicker';
 import { bindPlanePicker } from './ui/planePicker';
 import { chooseMap } from './world/maps';
-import { chooseEnemyCount, chooseMode, chooseStart } from './world/modes';
+import { chooseEnemyCount, chooseLives, chooseMode, chooseStart } from './world/modes';
 
 async function main() {
   const params = new URLSearchParams(window.location.search);
@@ -24,17 +24,18 @@ async function main() {
   const map = chooseMap(params);
   const mode = chooseMode(params, map);
   const startMode = chooseStart(params, mode, map);
+  const livesMode = chooseLives(params, mode);
   const enemyCount = chooseEnemyCount(params, mode);
   const aircraft = choosePlane('player', params);
   const enemy = choosePlane('enemy', params);
   const overlay = document.getElementById('overlay')!;
-  bindMapPicker(overlay, map, mode, startMode, enemyCount);
+  bindMapPicker(overlay, map, mode, startMode, enemyCount, livesMode);
 
   const game = new Game(
     document.getElementById('app')!,
     document.getElementById('hud')!,
     overlay,
-    { autoplay: params.has('autoplay'), map, mode, startMode, enemyCount, aircraft, enemy },
+    { autoplay: params.has('autoplay'), map, mode, startMode, livesMode, enemyCount, aircraft, enemy },
   );
   bindPlanePicker(overlay, aircraft, enemy, mode.hasEnemies, (role) => game.setShowcaseRole(role));
   game.start();

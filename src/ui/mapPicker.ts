@@ -2,9 +2,11 @@ import { type MapDef, MAPS, saveMap } from '../world/maps';
 import {
   formatTime,
   type GameModeDef,
+  type LivesMode,
   loadBestTime,
   MODES,
   saveEnemyCount,
+  saveLives,
   saveMode,
   saveStart,
   type StartMode,
@@ -35,8 +37,8 @@ function saveDockTab(tab: 'aircraft' | 'mission'): void {
 }
 
 /**
- * Map, Game Mode, Start Position (Air / Runway), Enemy Count, dock tabs,
- * mission pill, and floating Controls/Settings popovers.
+ * Map, Game Mode, Start Position (Air / Runway), Sortie Lives (Respawn / Single Life),
+ * Enemy Count, dock tabs, mission pill, and floating Controls/Settings popovers.
  */
 export function bindMapPicker(
   overlay: HTMLElement,
@@ -44,6 +46,7 @@ export function bindMapPicker(
   currentMode: GameModeDef,
   currentStart: StartMode,
   currentEnemyCount: number,
+  currentLives: LivesMode = 'respawn',
 ): void {
   // 0. Dock tabs (Aircraft / Mission)
   const tabBtns = overlay.querySelectorAll<HTMLButtonElement>('.dock-tab');
@@ -69,7 +72,8 @@ export function bindMapPicker(
   const missionPill = overlay.querySelector<HTMLButtonElement>('.mission-pill');
   if (missionPill) {
     const startLabel = currentStart === 'runway' ? 'Runway' : 'Air start';
-    missionPill.textContent = `${currentMap.name} · ${currentMode.name} · ${startLabel}`;
+    const livesSuffix = currentMode.configurableLives && currentLives === 'single' ? ' · Single life' : '';
+    missionPill.textContent = `${currentMap.name} · ${currentMode.name} · ${startLabel}${livesSuffix}`;
     missionPill.addEventListener('click', (e) => {
       e.stopPropagation();
       setTab('mission');
@@ -130,7 +134,8 @@ export function bindMapPicker(
     modeRoot.addEventListener('click', (e) => e.stopPropagation());
     const modeBlurb = overlay.querySelector<HTMLElement>('.mode-blurb');
     if (modeBlurb) {
-      const best = currentMode.balloons > 0 ? loadBestTime(currentMap.id, currentMode.id) : null;
+      const timed = currentMode.balloons > 0 || !!currentMode.missionKind;
+      const best = timed ? loadBestTime(currentMap.id, currentMode.id) : null;
       modeBlurb.textContent = best ? `${currentMode.blurb} Best: ${formatTime(best)}` : currentMode.blurb;
     }
     for (const mode of MODES) {
@@ -152,7 +157,7 @@ export function bindMapPicker(
   }
 
   // 3. Start Position toggle (Air / Runway)
-  const startWrap = overlay.querySelector<HTMLElement>('.start-toggle');
+  const startWrap = overlay.querySelector<HTMLElement>('.start-toggle:not(.lives-toggle)');
   if (startWrap) {
     startWrap.addEventListener('click', (e) => e.stopPropagation());
     const hasRunway = currentMap.airfields.length > 0;
@@ -174,6 +179,29 @@ export function bindMapPicker(
         reloadWithoutParam('start');
       });
       startWrap.appendChild(b);
+    }
+  }
+
+  // 3b. Sortie Lives toggle (Respawn / Single Life) for Raid/Escort & Intercept/Defend
+  const livesSection = overlay.querySelector<HTMLElement>('.lives-section');
+  const livesWrap = overlay.querySelector<HTMLElement>('.lives-toggle');
+  if (livesSection) livesSection.classList.toggle('hidden', !currentMode.configurableLives);
+  if (livesWrap && currentMode.configurableLives) {
+    livesWrap.addEventListener('click', (e) => e.stopPropagation());
+    for (const [val, label] of [
+      ['respawn', 'Respawn'],
+      ['single', 'Single life'],
+    ] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.classList.toggle('selected', currentLives === val);
+      b.addEventListener('click', () => {
+        if (currentLives === val) return;
+        saveLives(val);
+        reloadWithoutParam('lives');
+      });
+      livesWrap.appendChild(b);
     }
   }
 

@@ -1,7 +1,9 @@
 import type { MapDef } from './maps';
 
-export type GameModeId = 'free-flight' | 'dogfight' | 'balloon-busting' | 'base-assault';
+export type GameModeId = 'free-flight' | 'dogfight' | 'balloon-busting' | 'raid-escort' | 'intercept-defend';
 export type StartMode = 'air' | 'runway';
+export type LivesMode = 'respawn' | 'single';
+export type MissionKind = 'raid-escort' | 'intercept-defend';
 
 export interface GameModeDef {
   id: GameModeId;
@@ -16,8 +18,10 @@ export interface GameModeDef {
   configurableEnemies: boolean;
   /** Number of enemy observation balloons to destroy (0 if not a balloon mission). */
   balloons: number;
-  /** True for two-sided Base Assault (allied + enemy fighters, bombers, and destructible bases). */
-  baseAssault?: boolean;
+  /** Structured strike/defense mission type, if any. */
+  missionKind?: MissionKind;
+  /** Whether the user can toggle Respawn vs Single Life for this mode. */
+  configurableLives?: boolean;
 }
 
 export const MODES: readonly GameModeDef[] = [
@@ -52,24 +56,39 @@ export const MODES: readonly GameModeDef[] = [
     balloons: 3,
   },
   {
-    id: 'base-assault',
-    name: 'Base Assault',
-    blurb: 'Two opposing bases defended by AA. Allied and enemy fighters & bombers clash—destroy the enemy base before yours falls.',
+    id: 'raid-escort',
+    name: 'Raid / Escort',
+    blurb: 'Escort Allied heavy bombers (or fly one yourself) through enemy interceptors and AA to destroy the enemy base.',
     defaultStart: 'air',
     hasEnemies: true,
-    defaultEnemies: 2,
+    defaultEnemies: 5,
     configurableEnemies: false,
     balloons: 0,
-    baseAssault: true,
+    missionKind: 'raid-escort',
+    configurableLives: true,
+  },
+  {
+    id: 'intercept-defend',
+    name: 'Intercept / Defend',
+    blurb: 'Stop an inbound raid of 4 enemy heavy bombers and their fighter escort before they destroy the Allied base.',
+    defaultStart: 'air',
+    hasEnemies: true,
+    defaultEnemies: 5,
+    configurableEnemies: false,
+    balloons: 0,
+    missionKind: 'intercept-defend',
+    configurableLives: true,
   },
 ];
 
 const MODE_KEY = 'hfg.mode';
 const START_KEY = 'hfg.start';
 const ENEMIES_KEY = 'hfg.enemies';
+const LIVES_KEY = 'hfg.lives';
 const BEST_TIME_PREFIX = 'hfg.best.';
 
 export function findMode(id: string | null | undefined): GameModeDef | undefined {
+  if (id === 'base-assault') return MODES.find((m) => m.id === 'raid-escort');
   return MODES.find((m) => m.id === id);
 }
 
@@ -115,7 +134,29 @@ export function saveStart(start: StartMode): void {
   }
 }
 
-/** Active enemy fighter count for the selected mode (1..3 for Dogfight, 2 for Balloon Busting, 0 for Free Flight). */
+/** Pick Respawn vs Single Life for structured missions (`?lives=respawn|single` wins, then saved choice). */
+export function chooseLives(params: URLSearchParams, mode: GameModeDef): LivesMode {
+  if (!mode.configurableLives) return 'respawn';
+  const fromUrl = params.get('lives');
+  if (fromUrl === 'respawn' || fromUrl === 'single') return fromUrl;
+  try {
+    const saved = localStorage.getItem(LIVES_KEY);
+    if (saved === 'respawn' || saved === 'single') return saved;
+  } catch {
+    // Storage unavailable.
+  }
+  return 'respawn';
+}
+
+export function saveLives(lives: LivesMode): void {
+  try {
+    localStorage.setItem(LIVES_KEY, lives);
+  } catch {
+    // Storage unavailable.
+  }
+}
+
+/** Active enemy fighter count for the selected mode (1..3 for Dogfight, mode default otherwise). */
 export function chooseEnemyCount(params: URLSearchParams, mode: GameModeDef): number {
   if (!mode.hasEnemies) return 0;
   if (!mode.configurableEnemies) return mode.defaultEnemies;

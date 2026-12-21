@@ -272,8 +272,20 @@ export class GroundTargetSystem {
     });
   }
 
-  /** Spawn opposing Allied and Enemy base compounds with defending AA gun pits for Base Assault. */
-  spawnBases(friendly: BaseSite, enemy: BaseSite): void {
+  /** Spawn a single defended base compound for asymmetric Raid/Escort or Intercept/Defend missions. */
+  spawnMissionBase(team: Team, site: BaseSite, hp = BASE_HP, aaCount = 2): void {
+    this.spawnBaseSpecs([{ team, site, hp, aaCount }]);
+  }
+
+  /** Spawn opposing Allied and Enemy base compounds with defending AA gun pits. */
+  spawnBases(friendly: BaseSite, enemy: BaseSite, hp = BASE_HP, aaCount = 2): void {
+    this.spawnBaseSpecs([
+      { team: 'player', site: friendly, hp, aaCount },
+      { team: 'enemy', site: enemy, hp, aaCount },
+    ]);
+  }
+
+  private spawnBaseSpecs(specs: readonly { team: Team; site: BaseSite; hp: number; aaCount: number }[]): void {
     this.clear();
     const concreteMat = mat(0x7c7b72);
     const roofAllied = mat(0x3a6486);
@@ -285,12 +297,9 @@ export class GroundTargetSystem {
     const woodMat = mat(0x6e5334);
 
     let aaId = 0;
-    const entries: [Team, BaseSite, MeshStandardMaterial][] = [
-      ['player', friendly, roofAllied],
-      ['enemy', enemy, roofEnemy],
-    ];
 
-    for (const [team, site, roofMat] of entries) {
+    for (const { team, site, hp, aaCount } of specs) {
+      const roofMat = team === 'player' ? roofAllied : roofEnemy;
       const gy = Math.max(1, this.ground.heightAt(site.x, site.z));
       const root = new Group();
       root.position.set(site.x, gy, site.z);
@@ -334,18 +343,25 @@ export class GroundTargetSystem {
         position: new Vector3(site.x, gy + 5, site.z),
         root,
         structures,
-        hp: BASE_HP,
-        maxHp: BASE_HP,
+        hp,
+        maxHp: hp,
         destroyed: false,
         smokeTimer: 0,
       });
 
-      // Two defending AA gun pits around each base.
-      const offsets: [number, number][] = [
-        [75, 55],
-        [-75, -55],
-      ];
-      for (const [ox, oz] of offsets) {
+      // Defending AA gun pits spaced evenly around the base perimeter.
+      const offsets: [number, number][] =
+        aaCount >= 3
+          ? [
+              [80, 50],
+              [-80, 50],
+              [0, -85],
+            ]
+          : [
+              [75, 55],
+              [-75, -55],
+            ];
+      for (const [ox, oz] of offsets.slice(0, aaCount)) {
         const gx = site.x + ox;
         const gz = site.z + oz;
         const gElev = Math.max(1, this.ground.heightAt(gx, gz));

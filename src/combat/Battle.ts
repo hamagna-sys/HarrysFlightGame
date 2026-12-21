@@ -8,7 +8,6 @@ import { fokkerDVIII } from '../aircraft/specs/fokkerDVIII';
 import { gothaGV } from '../aircraft/specs/gothaGV';
 import { handleyPageO400 } from '../aircraft/specs/handleyPageO400';
 import { junkersDI } from '../aircraft/specs/junkersDI';
-import { nieuport17 } from '../aircraft/specs/nieuport17';
 import { p40Warhawk } from '../aircraft/specs/p40Warhawk';
 import { se5a } from '../aircraft/specs/se5a';
 import { sopwithCamel } from '../aircraft/specs/sopwithCamel';
@@ -19,6 +18,7 @@ import { spitfireMkIa } from '../aircraft/specs/spitfireMkIa';
 import type { AircraftSpec } from '../aircraft/types';
 import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import type { GroundProvider } from '../flight/FlightModel';
+import type { MissionKind } from '../world/modes';
 import { BomberPilot } from './BomberPilot';
 import { BombSystem } from './Bombs';
 import { BulletSystem } from './Bullets';
@@ -30,18 +30,24 @@ import { type BalloonSite, type BaseSite, GroundTargetSystem } from './GroundTar
 
 /** Seconds a wreck stays before the next aircraft turns up in Dogfight / Balloon Busting. */
 const WRECK_TIME = 5;
-/** Seconds before a downed Base Assault fighter or bomber scrambles a replacement. */
-const BASE_FIGHTER_RESPAWN_TIME = 18;
-const BASE_BOMBER_RESPAWN_TIME = 24;
+/** Seconds before a downed mission fighter scrambles a reserve replacement. */
+const MISSION_FIGHTER_RESPAWN_TIME = 18;
 /** Distance (m) within which an escort fighter breaks formation to intercept threats to its bomber. */
 const ESCORT_ENGAGE_RANGE = 1150;
-/** Vertical separation (m AGL) between Allied and Enemy heavy bomber streams in Base Assault. */
-const ALLIED_BOMBER_AGL = 460;
-const ENEMY_BOMBER_AGL = 560;
-/** Lateral shift (m) toward each side's right-hand corridor for initial bomber & escort spawns. */
-const BOMBER_SPAWN_FLANK = 380;
+/** Cruise altitudes (m AGL) for heavy bomber raids. */
+const RAID_BOMBER_AGL = 460;
+const INTERCEPT_BOMBER_AGL = 490;
+/** Base HP values tuned for asymmetric raids. */
+const RAID_ENEMY_BASE_HP = 2500;
+const DEFEND_ALLIED_BASE_HP = 2200;
 /** How far away (m) a new enemy appears in Dogfight / Balloon Busting. */
 const SPAWN_DISTANCE = 1500;
+
+export interface MissionConfig {
+  kind: MissionKind;
+  friendly: BaseSite;
+  enemy: BaseSite;
+}
 
 interface AiUnit {
   combatant: Combatant;
@@ -68,8 +74,12 @@ export interface BattleEvents {
   onBalloonDestroyed?: () => void;
   /** An enemy AA gun pit was destroyed. */
   onAADestroyed?: () => void;
-  /** A Base Assault base was destroyed (`team` is the side whose base fell). */
+  /** A mission base was destroyed (`team` is the side whose base fell). */
   onBaseDestroyed?: (team: Team) => void;
+  /** All Allied bombers were lost in Raid / Escort before the enemy base fell. */
+  onAlliedBombersLost?: () => void;
+  /** All incoming enemy bombers were shot down in Intercept / Defend before the Allied base fell. */
+  onEnemyRaidStopped?: () => void;
 }
 
 const _p = new Vector3();
@@ -86,10 +96,13 @@ export class Battle {
   readonly enemies: AiUnit[] = [];
   readonly allies: AiUnit[] = [];
   kills = 0;
+  alliedFighterReserves = 0;
+  enemyFighterReserves = 0;
   private readonly all: Combatant[] = [];
   private emitClock = 0;
   private playerExploded = false;
   private emitTick = 0;
+  private raidOutcomeFired = false;
 
   constructor(
     private readonly scene: Scene,
@@ -99,7 +112,7 @@ export class Battle {
     private readonly enemyCount: number,
     readonly events: BattleEvents = {},
     private readonly balloonSites: readonly BalloonSite[] = [],
-    private readonly baseSites: { friendly: BaseSite; enemy: BaseSite } | null = null,
+    private readonly mission: MissionConfig | null = null,
   ) {
     this.groundTargets = new GroundTargetSystem(ground);
     scene.add(this.bullets.mesh, this.bombs.mesh, this.effects.mesh, this.debris.group, this.groundTargets.group);
@@ -110,9 +123,33 @@ export class Battle {
     return this.enemies.filter((e) => !e.exploded).map((e) => e.combatant);
   }
 
-  /** Living allied AI aircraft (Base Assault), for markers and the minimap. */
+  /** Living allied AI aircraft (Raid / Escort & Intercept / Defend), for markers and the minimap. */
   get friendlyUnits(): Combatant[] {
     return this.allies.filter((a) => !a.exploded).map((a) => a.combatant);
+  }
+
+  /** Total Allied bombers in the strike flight (3 in Raid / Escort, including player if flying a bomber). */
+  get alliedBombersTotal(): number {
+    return this.mission?.kind === 'raid-escort' ? 3 : 0;
+  }
+
+  /** Living Allied bombers remaining in Raid / Escort (includes living player bomber). */
+  get alliedBombersAlive(): number {
+    if (this.mission?.kind !== 'raid-escort') return 0;
+    const aiAlive = this.allies.filter((a) => a.role === 'bomber' && !a.exploded && a.combatant.alive).length;
+    const playerBomber = this.player.spec.planeType === 'Bomber' && this.player.alive ? 1 : 0;
+    return aiAlive + playerBomber;
+  }
+
+  /** Total Enemy bombers in the inbound raid (4 in Intercept / Defend). */
+  get enemyBombersTotal(): number {
+    return this.mission?.kind === 'intercept-defend' ? 4 : 0;
+  }
+
+  /** Living Enemy bombers remaining in Intercept / Defend. */
+  get enemyBombersAlive(): number {
+    if (this.mission?.kind !== 'intercept-defend') return 0;
+    return this.enemies.filter((e) => e.role === 'bomber' && !e.exploded && e.combatant.alive).length;
   }
 
   /** Position of the player's physical wreck after a crash (null while flying). */
@@ -120,7 +157,7 @@ export class Battle {
     return this.debris.playerWreckPosition();
   }
 
-  /** Respawn only the player mid-match (Base Assault), keeping bases, squadrons, and scores intact. */
+  /** Respawn only the player mid-mission (when Respawn lives mode is active), keeping mission progress intact. */
   respawnPlayer(): void {
     this.player.repair();
     this.playerExploded = false;
@@ -132,6 +169,9 @@ export class Battle {
   reset(): void {
     this.player.repair();
     this.playerExploded = false;
+    this.raidOutcomeFired = false;
+    this.alliedFighterReserves = 0;
+    this.enemyFighterReserves = 0;
     for (const e of this.enemies) this.scene.remove(e.combatant.aircraft.model.root);
     for (const a of this.allies) this.scene.remove(a.combatant.aircraft.model.root);
     this.enemies.length = 0;
@@ -141,50 +181,80 @@ export class Battle {
     this.effects.clear();
     this.debris.clear();
 
-    if (this.baseSites) {
-      this.groundTargets.spawnBases(this.baseSites.friendly, this.baseSites.enemy);
+    if (this.mission?.kind === 'raid-escort') {
+      this.groundTargets.spawnMissionBase('enemy', this.mission.enemy, RAID_ENEMY_BASE_HP, 3);
       const ww2Match = (this.player.spec.era ?? 'WW1') === 'WW2' || (this.enemySpec.era ?? 'WW1') === 'WW2';
-      // 10v10 air battle (including player):
-      // Allied AI (9): 3 heavy bombers in V-formation on Allied right-hand corridor + 3 close escorts + 3 forward sweep fighters.
-      this.spawnBaseUnit('player', 'bomber', handleyPageO400, BOMBER_SPAWN_FLANK, false, false, 1, 20, 0, 0);
-      this.spawnBaseUnit('player', 'bomber', handleyPageO400, BOMBER_SPAWN_FLANK - 140, false, false, -1, -100, 0, -140);
-      this.spawnBaseUnit('player', 'bomber', handleyPageO400, BOMBER_SPAWN_FLANK + 140, false, false, 1, -100, 0, 140);
+      const playerIsBomber = this.player.spec.planeType === 'Bomber';
+      this.alliedFighterReserves = 2;
+      this.enemyFighterReserves = 3;
+
+      // Allied strike flight: 3 heavy bombers total (player leads + 2 AI wingmen if flying a bomber, else 3 AI bombers).
+      if (!playerIsBomber) {
+        this.spawnMissionUnit('player', 'bomber', handleyPageO400, 0, false, false, 1, 20, 0, 0);
+      }
+      this.spawnMissionUnit('player', 'bomber', handleyPageO400, -140, false, false, -1, -100, 0, -140);
+      this.spawnMissionUnit('player', 'bomber', handleyPageO400, 140, false, false, 1, -100, 0, 140);
+
+      // 3 close Allied escorts spread across the strike formation.
       if (ww2Match) {
-        this.spawnBaseUnit('player', 'fighter', spitfireMkIa, BOMBER_SPAWN_FLANK - 220, false, true, -1, 60, 0);
-        this.spawnBaseUnit('player', 'fighter', p40Warhawk, BOMBER_SPAWN_FLANK + 220, false, true, 1, 60, 1);
-        this.spawnBaseUnit('player', 'fighter', spitfireMkIa, BOMBER_SPAWN_FLANK, false, true, -1, 120, 2);
-        this.spawnBaseUnit('player', 'fighter', p40Warhawk, -380, false, false, -1, 260);
-        this.spawnBaseUnit('player', 'fighter', spitfireMkIa, 0, false, false, 1, 320);
-        this.spawnBaseUnit('player', 'fighter', p40Warhawk, 380, false, false, 1, 260);
+        this.spawnMissionUnit('player', 'fighter', spitfireMkIa, -220, false, true, -1, 60, 0);
+        this.spawnMissionUnit('player', 'fighter', p40Warhawk, 220, false, true, 1, 60, 1);
+        this.spawnMissionUnit('player', 'fighter', spitfireMkIa, 0, false, true, -1, 140, 2);
       } else {
-        this.spawnBaseUnit('player', 'fighter', se5a, BOMBER_SPAWN_FLANK - 220, false, true, -1, 60, 0);
-        this.spawnBaseUnit('player', 'fighter', sopwithCamel, BOMBER_SPAWN_FLANK + 220, false, true, 1, 60, 1);
-        this.spawnBaseUnit('player', 'fighter', sopwithTriplane, BOMBER_SPAWN_FLANK, false, true, -1, 120, 2);
-        this.spawnBaseUnit('player', 'fighter', spadXIII, -380, false, false, -1, 260);
-        this.spawnBaseUnit('player', 'fighter', sopwithDolphin, 0, false, false, 1, 320);
-        this.spawnBaseUnit('player', 'fighter', nieuport17, 380, false, false, 1, 260);
+        this.spawnMissionUnit('player', 'fighter', se5a, -220, false, true, -1, 60, 0);
+        this.spawnMissionUnit('player', 'fighter', sopwithCamel, 220, false, true, 1, 60, 1);
+        this.spawnMissionUnit('player', 'fighter', sopwithTriplane, 0, false, true, -1, 140, 2);
       }
 
-      // Enemy AI (10): 3 heavy bombers in V-formation on Enemy right-hand corridor (opposite flank) + 3 close escorts + 4 forward sweep fighters.
-      this.spawnBaseUnit('enemy', 'bomber', gothaGV, BOMBER_SPAWN_FLANK, false, false, 1, 20, 0, 0);
-      this.spawnBaseUnit('enemy', 'bomber', gothaGV, BOMBER_SPAWN_FLANK - 140, false, false, -1, -100, 0, -140);
-      this.spawnBaseUnit('enemy', 'bomber', gothaGV, BOMBER_SPAWN_FLANK + 140, false, false, 1, -100, 0, 140);
+      // 5 enemy interceptors scrambling forward from the defended enemy base (+3 finite reserves).
       if (ww2Match) {
-        this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, BOMBER_SPAWN_FLANK - 220, false, true, -1, 60, 0);
-        this.spawnBaseUnit('enemy', 'fighter', bf109E, BOMBER_SPAWN_FLANK + 220, false, true, 1, 60, 1);
-        this.spawnBaseUnit('enemy', 'fighter', a6m2Zero, BOMBER_SPAWN_FLANK, false, true, -1, 120, 2);
-        this.spawnBaseUnit('enemy', 'fighter', bf109E, -420, false, false, -1, 260);
-        this.spawnBaseUnit('enemy', 'fighter', a6m2Zero, -140, false, false, -1, 320);
-        this.spawnBaseUnit('enemy', 'fighter', bf109E, 140, false, false, 1, 320);
-        this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, 420, false, false, 1, 260);
+        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -360, false, false, -1, 260);
+        this.spawnMissionUnit('enemy', 'fighter', bf109E, -160, false, false, -1, 340);
+        this.spawnMissionUnit('enemy', 'fighter', a6m2Zero, 0, false, false, 1, 400);
+        this.spawnMissionUnit('enemy', 'fighter', bf109E, 160, false, false, 1, 340);
+        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, 360, false, false, 1, 260);
       } else {
-        this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, BOMBER_SPAWN_FLANK - 220, false, true, -1, 60, 0);
-        this.spawnBaseUnit('enemy', 'fighter', fokkerDVII, BOMBER_SPAWN_FLANK + 220, false, true, 1, 60, 1);
-        this.spawnBaseUnit('enemy', 'fighter', albatrosDV, BOMBER_SPAWN_FLANK, false, true, -1, 120, 2);
-        this.spawnBaseUnit('enemy', 'fighter', fokkerDr1, -420, false, false, -1, 260);
-        this.spawnBaseUnit('enemy', 'fighter', fokkerDVIII, -140, false, false, -1, 320);
-        this.spawnBaseUnit('enemy', 'fighter', junkersDI, 140, false, false, 1, 320);
-        this.spawnBaseUnit('enemy', 'fighter', this.enemySpec, 420, false, false, 1, 260);
+        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -360, false, false, -1, 260);
+        this.spawnMissionUnit('enemy', 'fighter', fokkerDVII, -160, false, false, -1, 340);
+        this.spawnMissionUnit('enemy', 'fighter', albatrosDV, 0, false, false, 1, 400);
+        this.spawnMissionUnit('enemy', 'fighter', fokkerDr1, 160, false, false, 1, 340);
+        this.spawnMissionUnit('enemy', 'fighter', fokkerDVIII, 360, false, false, 1, 260);
+      }
+    } else if (this.mission?.kind === 'intercept-defend') {
+      this.groundTargets.spawnMissionBase('player', this.mission.friendly, DEFEND_ALLIED_BASE_HP, 2);
+      const ww2Match = (this.player.spec.era ?? 'WW1') === 'WW2' || (this.enemySpec.era ?? 'WW1') === 'WW2';
+      this.alliedFighterReserves = 2;
+      this.enemyFighterReserves = 0;
+
+      // Allied defense: player + 3 friendly interceptors climbing out to meet the inbound raid.
+      if (ww2Match) {
+        this.spawnMissionUnit('player', 'fighter', spitfireMkIa, -260, false, false, -1, 220);
+        this.spawnMissionUnit('player', 'fighter', p40Warhawk, 0, false, false, 1, 300);
+        this.spawnMissionUnit('player', 'fighter', spitfireMkIa, 260, false, false, 1, 220);
+      } else {
+        this.spawnMissionUnit('player', 'fighter', se5a, -260, false, false, -1, 220);
+        this.spawnMissionUnit('player', 'fighter', spadXIII, 0, false, false, 1, 300);
+        this.spawnMissionUnit('player', 'fighter', sopwithDolphin, 260, false, false, 1, 220);
+      }
+
+      // Enemy raid: 4 heavy bombers in diamond box + 5 heavy escort fighters (3 close escorts + 2 forward sweep).
+      this.spawnMissionUnit('enemy', 'bomber', gothaGV, 0, false, false, 1, 120, 0, 0);
+      this.spawnMissionUnit('enemy', 'bomber', gothaGV, -150, false, false, -1, 0, 0, -150);
+      this.spawnMissionUnit('enemy', 'bomber', gothaGV, 150, false, false, 1, 0, 0, 150);
+      this.spawnMissionUnit('enemy', 'bomber', gothaGV, 0, false, false, 1, -140, 0, 0);
+
+      if (ww2Match) {
+        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -240, false, true, -1, 80, 0);
+        this.spawnMissionUnit('enemy', 'fighter', bf109E, 240, false, true, 1, 80, 1);
+        this.spawnMissionUnit('enemy', 'fighter', a6m2Zero, 0, false, true, -1, -40, 2);
+        this.spawnMissionUnit('enemy', 'fighter', bf109E, -300, false, false, -1, 320);
+        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, 300, false, false, 1, 320);
+      } else {
+        this.spawnMissionUnit('enemy', 'fighter', this.enemySpec, -240, false, true, -1, 80, 0);
+        this.spawnMissionUnit('enemy', 'fighter', fokkerDVII, 240, false, true, 1, 80, 1);
+        this.spawnMissionUnit('enemy', 'fighter', albatrosDV, 0, false, true, -1, -40, 2);
+        this.spawnMissionUnit('enemy', 'fighter', fokkerDr1, -300, false, false, -1, 320);
+        this.spawnMissionUnit('enemy', 'fighter', junkersDI, 300, false, false, 1, 320);
       }
     } else if (this.balloonSites.length > 0) {
       this.groundTargets.spawnBalloonSites(this.balloonSites);
@@ -231,11 +301,11 @@ export class Battle {
   }
 
   /**
-   * Spawn an Allied or Enemy fighter/bomber for Base Assault.
-   * Initial units launch near their base at patrol height; reinforcements scramble low
-   * right off their home base at climb-out speed and have to climb to intercept.
+   * Spawn an Allied or Enemy fighter/bomber for Raid / Escort or Intercept / Defend.
+   * Initial units launch near their sector at patrol height; fighter reserves scramble low
+   * off their home sector at climb-out speed and have to climb to intercept.
    */
-  private spawnBaseUnit(
+  private spawnMissionUnit(
     team: Team,
     role: 'fighter' | 'bomber',
     spec: AircraftSpec,
@@ -247,28 +317,28 @@ export class Battle {
     escortIndex = 0,
     formationLateral = 0,
   ): Combatant {
-    const homeBase = this.groundTargets.baseFor(team)!;
-    const enemyBase = this.groundTargets.baseFor(team === 'player' ? 'enemy' : 'player')!;
-    const dx = enemyBase.position.x - homeBase.position.x;
-    const dz = enemyBase.position.z - homeBase.position.z;
-    const baseHeading = Math.atan2(dx, -dz);
-    const fx = Math.sin(baseHeading);
-    const fz = -Math.cos(baseHeading);
-    // Lateral right vector perpendicular to heading.
-    const rx = Math.cos(baseHeading);
-    const rz = Math.sin(baseHeading);
-    const forwardLead = reinforcement ? 80 : (role === 'bomber' ? 350 : 650) + forwardOffset;
-    const lat = reinforcement
-      ? role === 'bomber'
-        ? Math.max(60, Math.min(200, 120 + formationLateral * 0.4))
-        : Math.max(-140, Math.min(140, lateralOffset))
-      : lateralOffset;
-    const x = homeBase.position.x + fx * forwardLead + rx * lat;
-    const z = homeBase.position.z + fz * forwardLead + rz * lat;
+    const m = this.mission!;
+    const homeSite = team === 'player' ? m.friendly : m.enemy;
+    const enemySite = team === 'player' ? m.enemy : m.friendly;
+    const homePos = new Vector3(homeSite.x, this.ground.heightAt(homeSite.x, homeSite.z), homeSite.z);
+    const targetPos = new Vector3(enemySite.x, this.ground.heightAt(enemySite.x, enemySite.z), enemySite.z);
 
-    const bomberAgl = team === 'player' ? ALLIED_BOMBER_AGL : ENEMY_BOMBER_AGL;
+    const dx = targetPos.x - homePos.x;
+    const dz = targetPos.z - homePos.z;
+    const heading = Math.atan2(dx, -dz);
+    const fx = Math.sin(heading);
+    const fz = -Math.cos(heading);
+    // Lateral right vector perpendicular to heading.
+    const rx = Math.cos(heading);
+    const rz = Math.sin(heading);
+    const forwardLead = reinforcement ? 80 : (role === 'bomber' ? 350 : 650) + forwardOffset;
+    const lat = reinforcement ? Math.max(-140, Math.min(140, lateralOffset)) : lateralOffset;
+    const x = homePos.x + fx * forwardLead + rx * lat;
+    const z = homePos.z + fz * forwardLead + rz * lat;
+
+    const bomberAgl = m.kind === 'raid-escort' ? RAID_BOMBER_AGL : INTERCEPT_BOMBER_AGL;
     const gy = this.ground.heightAt(x, z);
-    const agl = reinforcement ? (role === 'bomber' ? 90 : 55) : role === 'bomber' ? bomberAgl : 540;
+    const agl = reinforcement ? 55 : role === 'bomber' ? bomberAgl : 540;
     const y = gy + agl;
     const speed = reinforcement ? spec.cruiseSpeed * 0.72 : spec.cruiseSpeed;
 
@@ -280,18 +350,14 @@ export class Battle {
 
     const bomberPilot =
       role === 'bomber'
-        ? new BomberPilot(c, homeBase.position, enemyBase.position, {
+        ? new BomberPilot(c, homePos, targetPos, {
+            flankOffset: 0,
             formationLateral,
             cruiseAgl: bomberAgl,
           })
         : undefined;
-    // Point bombers toward their flank ingress waypoint so they start smoothly along their corridor.
-    const spawnHeading =
-      bomberPilot && !reinforcement
-        ? Math.atan2(bomberPilot.ingressPoint.x - x, -(bomberPilot.ingressPoint.z - z))
-        : baseHeading;
 
-    c.fm.reset(_p.set(x, y, z), spawnHeading, speed, reinforcement ? 1 : 0.92);
+    c.fm.reset(_p.set(x, y, z), heading, speed, reinforcement ? 1 : 0.92);
     if (bomberPilot) c.fm.forward(bomberPilot.aim);
     c.aircraft.savePrevious();
     c.aircraft.syncVisual(0);
@@ -369,14 +435,14 @@ export class Battle {
           if (u.bomberPilot) {
             u.bomberPilot.update(dt, this.ground, this.bombs);
           } else if (u.fighterPilot) {
-            if (u.escort && this.baseSites) {
+            if (u.escort && this.mission) {
               const protectee = this.pickEscortProtectee(u.combatant.team, u.escortIndex ?? 0);
               const threat = protectee ? this.pickThreatNear(protectee) : null;
               if (threat) u.fighterPilot.update(dt, threat, this.ground);
               else if (protectee) u.fighterPilot.escort(dt, protectee, this.ground, u.escortSlot ?? 1);
               else u.fighterPilot.update(dt, this.pickTargetFor(u.combatant), this.ground);
             } else {
-              u.fighterPilot.update(dt, this.baseSites ? this.pickTargetFor(u.combatant) : this.player, this.ground);
+              u.fighterPilot.update(dt, this.mission ? this.pickTargetFor(u.combatant) : this.player, this.ground);
             }
           }
         }
@@ -498,6 +564,7 @@ export class Battle {
         if (victim === player) this.events.onPlayerDamaged?.();
       });
     }
+    this.checkMissionOutcome();
   }
 
   /** Once per frame: smoke, fire, wrecks, debris, replacements, and the visuals. */
@@ -533,30 +600,33 @@ export class Battle {
           }
           if (u.exploded) {
             u.wreckTimer += dt;
-            const respawnDelay = this.baseSites
-              ? u.role === 'bomber'
-                ? BASE_BOMBER_RESPAWN_TIME
-                : BASE_FIGHTER_RESPAWN_TIME
-              : WRECK_TIME;
+            const respawnDelay = this.mission ? MISSION_FIGHTER_RESPAWN_TIME : WRECK_TIME;
             if (u.wreckTimer > respawnDelay) {
               this.scene.remove(u.combatant.aircraft.model.root);
               list.splice(list.indexOf(u), 1);
-              if (this.baseSites) {
-                const side = u.combatant.team;
-                const homeBase = this.groundTargets.baseFor(side);
-                if (homeBase && !homeBase.destroyed) {
-                  this.spawnBaseUnit(
-                    side,
-                    u.role,
-                    u.combatant.spec,
-                    (Math.random() - 0.5) * 400,
-                    true,
-                    !!u.escort,
-                    u.escortSlot ?? 1,
-                    0,
-                    u.escortIndex ?? 0,
-                    u.formationLateral ?? 0,
-                  );
+              if (this.mission) {
+                // Bombers never respawn in Raid/Escort or Intercept/Defend; fighters draw from finite reserves.
+                if (u.role === 'fighter') {
+                  const side = u.combatant.team;
+                  const homeBase = this.groundTargets.baseFor(side);
+                  const baseIntact = !homeBase || !homeBase.destroyed;
+                  const reserves = side === 'player' ? this.alliedFighterReserves : this.enemyFighterReserves;
+                  if (baseIntact && reserves > 0) {
+                    if (side === 'player') this.alliedFighterReserves--;
+                    else this.enemyFighterReserves--;
+                    this.spawnMissionUnit(
+                      side,
+                      'fighter',
+                      u.combatant.spec,
+                      (Math.random() - 0.5) * 400,
+                      true,
+                      !!u.escort,
+                      u.escortSlot ?? 1,
+                      0,
+                      u.escortIndex ?? 0,
+                      u.formationLateral ?? 0,
+                    );
+                  }
                 }
               } else if (list === this.enemies) {
                 this.spawnEnemy();
@@ -570,11 +640,29 @@ export class Battle {
         this.playerExploded = true;
         this.debris.shatterAircraft(this.player.aircraft, true, this.effects);
       }
+      this.checkMissionOutcome();
       this.debris.update(dt, this.ground, this.effects);
       this.effects.update(dt, camera);
     }
     this.bullets.sync();
     this.bombs.sync();
+  }
+
+  private checkMissionOutcome(): void {
+    if (!this.mission || this.raidOutcomeFired) return;
+    if (this.mission.kind === 'raid-escort') {
+      const enemyBase = this.groundTargets.baseFor('enemy');
+      if (enemyBase && !enemyBase.destroyed && this.alliedBombersAlive === 0) {
+        this.raidOutcomeFired = true;
+        this.events.onAlliedBombersLost?.();
+      }
+    } else if (this.mission.kind === 'intercept-defend') {
+      const friendlyBase = this.groundTargets.baseFor('player');
+      if (friendlyBase && !friendlyBase.destroyed && this.enemyBombersAlive === 0) {
+        this.raidOutcomeFired = true;
+        this.events.onEnemyRaidStopped?.();
+      }
+    }
   }
 
   private countKill(c: Combatant): void {

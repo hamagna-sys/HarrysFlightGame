@@ -20,6 +20,12 @@
 8. Polish: mobile touch controls, performance, deployment.
 
 ## Done
+- Raid / Escort & Intercept / Defend missions (replacing Base Assault): split the old symmetric
+  tug-of-war into two focused asymmetric sorties — **Raid / Escort** (escort 3 Allied heavy bombers
+  or fly lead bomber yourself through enemy AA and finite interceptor reserves to destroy the enemy
+  base) and **Intercept / Defend** (stop an inbound raid of 4 enemy heavy bombers + 5 escorts before
+  they destroy the Allied base) — with a toggleable **Sortie Lives** option (`Respawn` vs `Single
+  life`) and live Allied/Enemy bomber-vs-base progress bars.
 - Toughness & damage overhaul: gave heavy bombers realistic structural toughness (Gotha G.V 2.0,
   Handley Page O/400 2.4) while separating structural toughness from per-system `protection` (pilot
   armour, engine durability, self-sealing tanks, and `fireRisk` across WW2 fighters and bombers);
@@ -133,10 +139,11 @@
   taildragger ground handling (tail-up run, torque swing, skid braking), landing flare, crash rules.
 
 ## Later / TODO
-- **Rethink Base Assault (and mission types):** revisit Base Assault's overall structure, pacing,
-  and objectives (e.g. symmetric tug-of-war vs. asymmetric raid/intercept roles, era-matched bombers,
-  win/respawn stakes, and how it fits alongside new mission types like Bomber Intercept, Escort Raid,
-  Ground Attack / Convoy Strike, Photo Recon, and Airfield Scramble).
+- **New Mode: Frontline (ticket battle):** War Thunder–style two-sided ticket battle where both sides
+  start with a ticket pool, opposing rear bases, and a contested middle frontline packed with
+  artillery batteries, supply depots/convoys, observation balloons, and AA pits. Fighters &
+  two-seaters swing tickets via frontline ground/balloon targets and air kills while heavy bombers
+  hammer the rear bases; first side to bleed enemy tickets to zero wins.
 - **Aircraft variants, engines & equipment:** selectable historical sub-variants, engine fits, and field
   equipment per aircraft on the hangar/start screen — e.g. SPAD XIII (220 hp Hispano-Suiza 8Ba vs 235 hp
   8Be / late high-compression), Fokker D.VII (160–180 hp Mercedes D.IIIa vs 185 hp BMW IIIa D.VII F),
