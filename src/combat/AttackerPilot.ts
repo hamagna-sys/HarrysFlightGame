@@ -220,9 +220,10 @@ export class AttackerPilot {
       _want.normalize();
       throttle = 0.9;
 
-      // Forward gun strafing check against the un-clamped lead direction (skip bomb-only tanks).
+      // Forward gun strafing check against the un-clamped lead direction (skip tanks unless carrying AP).
       const isTankTarget = active.kind === 'unit' && active.unit?.kind === 'tank';
-      if (!isTankTarget && this.self.guns && this.self.guns.ammo > 0 && dist < STRAFE_FIRE_DIST) {
+      const canStrafeTarget = !isTankTarget || this.self.spec.ammoBelt === 'ap';
+      if (canStrafeTarget && this.self.guns && this.self.guns.ammo > 0 && dist < STRAFE_FIRE_DIST) {
         const alignDot = _fwd.dot(_lead);
         if (alignDot > STRAFE_FIRE_DOT) {
           this.self.firing = true;
@@ -251,7 +252,7 @@ export class AttackerPilot {
   }
 
   private canDamageUnit(u: GroundUnit): boolean {
-    return u.kind !== 'tank' || this.self.bombsRemaining > 0;
+    return u.kind !== 'tank' || this.self.bombsRemaining > 0 || this.self.spec.ammoBelt === 'ap';
   }
 
   private isValidTarget(t: ActiveTarget | null): t is ActiveTarget {

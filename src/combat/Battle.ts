@@ -934,9 +934,61 @@ export class Battle {
       }
     }
 
-    const hits = this.bullets.step(dt, this.all, this.ground, (p) => {
-      if (Math.random() < 0.3) this.effects.emit('dust', p);
-    });
+    const hasGroundTargets =
+      this.groundTargets.balloonsTotal > 0 ||
+      this.groundTargets.aaTotal > 0 ||
+      this.groundTargets.bases.length > 0 ||
+      this.groundTargets.artillery.length > 0 ||
+      this.groundTargets.depots.length > 0 ||
+      this.groundTargets.units.length > 0;
+
+    // Test ground targets before terrain culling so steep diving rounds register on impact instead of disappearing into the dirt.
+    const hits = this.bullets.step(
+      dt,
+      this.all,
+      this.ground,
+      (p) => {
+        if (Math.random() < 0.3) this.effects.emit('dust', p);
+      },
+      hasGroundTargets
+        ? (b) => {
+            const gHit = this.groundTargets.testBullet(b.previous, b.position, b.damage, this.effects, b.owner.team, b.ammoBelt);
+            if (!gHit) return false;
+            if (b.owner === player && !gHit.ricochet) this.events.onPlayerHit?.();
+            if (gHit.destroyed) {
+              if (gHit.kind === 'balloon') {
+                if (this.isFrontline && gHit.team) this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.balloon);
+                if (!this.isFrontline || gHit.team === 'enemy') {
+                  this.groundTargetsDestroyed++;
+                  this.events.onBalloonDestroyed?.();
+                }
+              } else if (gHit.kind === 'aa' && gHit.team) {
+                if (this.isFrontline) this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.aa);
+                if (gHit.team === 'enemy') {
+                  this.groundTargetsDestroyed++;
+                  this.events.onAADestroyed?.();
+                }
+              } else if (gHit.kind === 'artillery' && gHit.team) {
+                this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.artillery);
+                if (gHit.team === 'enemy') this.groundTargetsDestroyed++;
+                this.events.onFrontlineTargetDestroyed?.('artillery', gHit.team);
+              } else if (gHit.kind === 'depot' && gHit.team) {
+                this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.depot);
+                if (gHit.team === 'enemy') this.groundTargetsDestroyed++;
+                this.events.onFrontlineTargetDestroyed?.('depot', gHit.team);
+              } else if (gHit.kind === 'unit' && gHit.team && gHit.unitKind) {
+                this.bleedTickets(gHit.team, unitTicketValue(gHit.unitKind));
+                if (gHit.team === 'enemy') this.groundTargetsDestroyed++;
+                this.events.onFrontlineTargetDestroyed?.('unit', gHit.team, gHit.unitKind);
+              } else if (gHit.kind === 'base' && gHit.team) {
+                if (this.isFrontline) this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.baseDestroyed);
+                this.events.onBaseDestroyed?.(gHit.team);
+              }
+            }
+            return true;
+          }
+        : undefined,
+    );
     for (const h of hits) {
       const target = h.target;
       const wasAlive = !target.damage.destroyed;
@@ -1039,53 +1091,8 @@ export class Battle {
       }
     }
 
-    // Check remaining rounds against balloons, AA gun pits, artillery, depots, ground units, and opposing bases.
-    if (
-      this.groundTargets.balloonsTotal > 0 ||
-      this.groundTargets.aaTotal > 0 ||
-      this.groundTargets.bases.length > 0 ||
-      this.groundTargets.artillery.length > 0 ||
-      this.groundTargets.depots.length > 0 ||
-      this.groundTargets.units.length > 0
-    ) {
-      for (let i = this.bullets.bullets.length - 1; i >= 0; i--) {
-        const b = this.bullets.bullets[i];
-        const gHit = this.groundTargets.testBullet(b.previous, b.position, b.damage, this.effects, b.owner.team, b.ammoBelt);
-        if (gHit) {
-          this.bullets.bullets.splice(i, 1);
-          if (b.owner === player && !gHit.ricochet) this.events.onPlayerHit?.();
-          if (gHit.destroyed) {
-            if (gHit.kind === 'balloon') {
-              if (this.isFrontline && gHit.team) this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.balloon);
-              if (!this.isFrontline || gHit.team === 'enemy') {
-                this.groundTargetsDestroyed++;
-                this.events.onBalloonDestroyed?.();
-              }
-            } else if (gHit.kind === 'aa' && gHit.team) {
-              if (this.isFrontline) this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.aa);
-              if (gHit.team === 'enemy') {
-                this.groundTargetsDestroyed++;
-                this.events.onAADestroyed?.();
-              }
-            } else if (gHit.kind === 'artillery' && gHit.team) {
-              this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.artillery);
-              if (gHit.team === 'enemy') this.groundTargetsDestroyed++;
-              this.events.onFrontlineTargetDestroyed?.('artillery', gHit.team);
-            } else if (gHit.kind === 'depot' && gHit.team) {
-              this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.depot);
-              if (gHit.team === 'enemy') this.groundTargetsDestroyed++;
-              this.events.onFrontlineTargetDestroyed?.('depot', gHit.team);
-            } else if (gHit.kind === 'unit' && gHit.team && gHit.unitKind) {
-              this.bleedTickets(gHit.team, unitTicketValue(gHit.unitKind));
-              if (gHit.team === 'enemy') this.groundTargetsDestroyed++;
-              this.events.onFrontlineTargetDestroyed?.('unit', gHit.team, gHit.unitKind);
-            } else if (gHit.kind === 'base' && gHit.team) {
-              if (this.isFrontline) this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.baseDestroyed);
-              this.events.onBaseDestroyed?.(gHit.team);
-            }
-          }
-        }
-      }
+    // Step AA flak, ambient artillery, ground columns, and wave respawns.
+    if (hasGroundTargets) {
       const stepResult = this.groundTargets.step(
         dt,
         this.all,

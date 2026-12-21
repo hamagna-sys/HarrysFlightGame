@@ -109,10 +109,16 @@ export class BulletSystem {
   }
 
   /**
-   * Move every round one step and test it against the aircraft.
-   * Returns the hits this step (rounds that hit are removed); `onGround` is told where rounds hit the ground.
+   * Move every round one step and test it against the aircraft, optional ground targets, and terrain.
+   * Returns the aircraft hits this step (rounds that hit anything are removed); `onGround` is told where rounds hit the ground.
    */
-  step(dt: number, targets: readonly Combatant[], ground: GroundProvider | null, onGround?: (p: Vector3) => void): BulletHit[] {
+  step(
+    dt: number,
+    targets: readonly Combatant[],
+    ground: GroundProvider | null,
+    onGround?: (p: Vector3) => void,
+    testGroundTarget?: (bullet: Bullet) => boolean,
+  ): BulletHit[] {
     const hits: BulletHit[] = [];
     const playerTargets: Combatant[] = [];
     const enemyTargets: Combatant[] = [];
@@ -133,6 +139,8 @@ export class BulletSystem {
       const opposing = b.owner.team === 'player' ? enemyTargets : playerTargets;
       let gone = b.age > LIFETIME;
       if (!gone && this.testTargets(b, opposing, dt, hits)) {
+        gone = true;
+      } else if (!gone && testGroundTarget?.(b)) {
         gone = true;
       } else if (!gone && ground) {
         const h = ground.heightAt(b.position.x, b.position.z);

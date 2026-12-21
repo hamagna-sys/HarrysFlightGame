@@ -1014,6 +1014,14 @@ export class GroundTargetSystem {
       if (pointToSegmentDistSq(prev, curr, u.position, _closest) <= u.hitRadius * u.hitRadius) {
         if (u.kind === 'tank') {
           effects.emit('spark', _closest);
+          if (ammoBelt === 'ap') {
+            u.hp -= damage * 0.1;
+            if (u.hp <= 0) {
+              this.destroyUnit(u, effects);
+              return { kind: 'unit', team: u.team, unitKind: u.kind, destroyed: true, point: _closest.clone() };
+            }
+            return { kind: 'unit', team: u.team, unitKind: u.kind, destroyed: false, point: _closest.clone() };
+          }
           return { kind: 'unit', team: u.team, unitKind: u.kind, destroyed: false, ricochet: true, point: _closest.clone() };
         }
         const effectiveDamage = u.kind === 'armored-car' ? damage * 0.5 * belt.armorDamageScale : damage;

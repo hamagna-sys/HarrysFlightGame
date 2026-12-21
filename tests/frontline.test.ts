@@ -420,4 +420,30 @@ describe('Frontline (WW1) mode', () => {
     expect(retargeted.distanceTo(doomed.position)).toBeGreaterThan(200);
     expect(battle.groundTargets.livingBasesFor('enemy').some((b) => b.position.distanceTo(retargeted) < 5)).toBe(true);
   });
+
+  it('registers steep diving bullets that pass through a ground unit and finish below terrain on the same step', () => {
+    const onPlayerHit = vi.fn();
+    const player = new Combatant(sopwithCamel, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(-2550, 590, 0), Math.PI / 2, 45, 0.8);
+    const battle = new Battle(new Scene(), flatGround, player, fokkerDVII, 0, { onPlayerHit }, [], makeFrontlineMission('small'));
+    battle.reset();
+
+    const truck = battle.groundTargets.units.find((u) => u.team === 'enemy' && u.kind === 'truck')!;
+    const startHp = truck.hp;
+    const groundY = flatGround.heightAt();
+
+    // Start just above the truck and dive straight down so the bullet ends below groundY in one step.
+    battle.bullets.spawn(
+      new Vector3(truck.position.x, groundY + 4, truck.position.z),
+      new Vector3(0, -760, 0),
+      player,
+      20,
+    );
+    battle.fight(1 / 60, false);
+
+    expect(truck.hp).toBeLessThan(startHp);
+    expect(onPlayerHit).toHaveBeenCalledTimes(1);
+    expect(battle.bullets.bullets).toHaveLength(0);
+  });
 });

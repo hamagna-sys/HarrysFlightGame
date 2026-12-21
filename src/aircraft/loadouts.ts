@@ -36,7 +36,7 @@ export const AMMO_BELTS: Record<AmmoBeltId, AmmoBeltDef> = {
     id: 'ap',
     name: 'Armor-Piercing',
     shortLabel: 'AP',
-    blurb: 'Hardened K / AP core: +45% vs armored cars, engines & AA, −10% vs fabric airframes. Still cannot pierce tanks.',
+    blurb: 'Hardened K / AP core: +45% vs armored cars, engines & AA, 10% chip damage vs tanks, −10% vs fabric airframes.',
     airDamageScale: 0.9,
     armorDamageScale: 1.45,
     fireRiskScale: 0.8,

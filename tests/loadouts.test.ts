@@ -347,13 +347,13 @@ describe('GroundTargets.testBullet with ammo belts', () => {
     expect(carBeforeInc - car.hp).toBeCloseTo(baseDmg * 0.5 * 0.9, 6);
   });
 
-  it('AP still deals 0 damage (ricochet: true) to bomb-only WW1 tanks', () => {
+  it('AP deals 10% chip damage to WW1 tanks while Universal and Incendiary ricochet with 0 damage', () => {
     const gt = makeFrontlineTargets();
     const effects = new Effects();
     const tank = gt.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
     const hpBefore = tank.hp;
 
-    for (const belt of AMMO_BELT_ORDER) {
+    for (const belt of ['universal', 'incendiary'] as const) {
       const hit = shootPoint(gt, tank.position, 50, effects, belt);
       expect(hit).not.toBeNull();
       expect(hit!.kind).toBe('unit');
@@ -362,6 +362,18 @@ describe('GroundTargets.testBullet with ammo belts', () => {
       expect(hit!.destroyed).toBe(false);
       expect(tank.hp).toBe(hpBefore);
     }
+
+    const apHit = shootPoint(gt, tank.position, 50, effects, 'ap');
+    expect(apHit).not.toBeNull();
+    expect(apHit!.ricochet).toBeUndefined();
+    expect(apHit!.destroyed).toBe(false);
+    expect(hpBefore - tank.hp).toBeCloseTo(5, 6);
+
+    // AP can finish off a heavily wounded tank.
+    tank.hp = 2;
+    const killHit = shootPoint(gt, tank.position, 50, effects, 'ap');
+    expect(killHit?.destroyed).toBe(true);
+    expect(tank.destroyed).toBe(true);
   });
 
   it('incendiary deals 1.8x to observation balloons and AP deals 0.85x', () => {
@@ -571,7 +583,7 @@ describe('Battle integration with ammo belts', () => {
       frontline,
     };
 
-    const runGroundShot = (belt: 'ap' | 'incendiary', targetPick: (gt: GroundTargetSystem) => { pos: Vector3; hp: () => number }) => {
+    const runGroundShot = (belt: 'universal' | 'ap' | 'incendiary', targetPick: (gt: GroundTargetSystem) => { pos: Vector3; hp: () => number }) => {
       const scene = new Scene();
       const onPlayerHit = vi.fn();
       const playerSpec = resolveLoadout(sopwithCamel, { bombId: 'clean', beltId: belt });
@@ -619,12 +631,20 @@ describe('Battle integration with ammo belts', () => {
     expect(balloonRes.hpLost).toBeCloseTo(gunDmg * AMMO_BELTS.incendiary.balloonDamageScale, 4);
     expect(balloonRes.onPlayerHitCalls).toBeGreaterThanOrEqual(1);
 
-    // Enemy tank hit by AP deals 0 damage (ricochet) and suppresses onPlayerHit.
-    const tankRes = runGroundShot('ap', (gt) => {
+    // Enemy tank hit by AP deals 10% chip damage and fires onPlayerHit.
+    const tankApRes = runGroundShot('ap', (gt) => {
       const t = gt.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
       return { pos: t.position, hp: () => t.hp };
     });
-    expect(tankRes.hpLost).toBe(0);
-    expect(tankRes.onPlayerHitCalls).toBe(0);
+    expect(tankApRes.hpLost).toBeCloseTo(gunDmg * 0.1, 4);
+    expect(tankApRes.onPlayerHitCalls).toBeGreaterThanOrEqual(1);
+
+    // Enemy tank hit by Universal still ricochets with 0 damage and suppresses onPlayerHit.
+    const tankUnivRes = runGroundShot('universal', (gt) => {
+      const t = gt.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
+      return { pos: t.position, hp: () => t.hp };
+    });
+    expect(tankUnivRes.hpLost).toBe(0);
+    expect(tankUnivRes.onPlayerHitCalls).toBe(0);
   });
 });
