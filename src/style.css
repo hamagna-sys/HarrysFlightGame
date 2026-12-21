@@ -1582,6 +1582,67 @@ input {
   opacity: 0.35;
   cursor: not-allowed;
 }
+.difficulty-custom {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+.difficulty-toggle {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.difficulty-toggle button {
+  padding: 7px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.difficulty-toggle button.selected {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: #14120c;
+  font-weight: 600;
+}
+.difficulty-blurb {
+  margin: 7px 0 9px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+.realism-toggles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.realism-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--ink-muted);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+.realism-pill input {
+  accent-color: var(--brass);
+  margin: 0;
+  cursor: pointer;
+}
+.realism-pill.on {
+  border-color: rgba(212, 175, 55, 0.55);
+  color: var(--ink);
+}
 
 /* Right Aircraft Dossier Card */
 .dossier-badges {

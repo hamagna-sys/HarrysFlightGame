@@ -120,7 +120,7 @@ export class EnemyPilot {
 
   constructor(
     readonly self: Combatant,
-    readonly skill = 0.5,
+    public skill = 0.5,
     private readonly rng: () => number = Math.random,
   ) {
     this.phase = rng() * 100;

@@ -18,6 +18,7 @@ import { spitfireMkIa } from '../aircraft/specs/spitfireMkIa';
 import type { AircraftSpec } from '../aircraft/types';
 import { applyLivery, ENEMY_LIVERIES } from '../aircraft/livery';
 import type { GroundProvider } from '../flight/FlightModel';
+import { DEFAULT_DIFFICULTY, type DifficultySettings } from '../world/difficulty';
 import type { MissionKind } from '../world/modes';
 import { BomberPilot } from './BomberPilot';
 import { BombSystem } from './Bombs';
@@ -117,9 +118,21 @@ export class Battle {
     readonly events: BattleEvents = {},
     private readonly balloonSites: readonly BalloonSite[] = [],
     private readonly mission: MissionConfig | null = null,
+    private difficulty: DifficultySettings = DEFAULT_DIFFICULTY,
   ) {
     this.groundTargets = new GroundTargetSystem(ground);
     scene.add(this.bullets.mesh, this.bombs.mesh, this.effects.mesh, this.debris.group, this.groundTargets.group);
+  }
+
+  /** Update difficulty settings and immediately sync existing AI fighter pilot skills. */
+  setDifficulty(difficulty: DifficultySettings): void {
+    this.difficulty = difficulty;
+    for (const u of this.enemies) {
+      if (u.fighterPilot) u.fighterPilot.skill = difficulty.enemySkill;
+    }
+    for (const u of this.allies) {
+      if (u.fighterPilot) u.fighterPilot.skill = difficulty.allySkill;
+    }
   }
 
   /** Living enemies, for markers and the minimap. */
@@ -295,7 +308,7 @@ export class Battle {
     this.enemies.push({
       combatant: c,
       role: 'fighter',
-      fighterPilot: new EnemyPilot(c, 0.5),
+      fighterPilot: new EnemyPilot(c, this.difficulty.enemySkill),
       counted: false,
       exploded: false,
       wreckTimer: 0,
@@ -378,7 +391,10 @@ export class Battle {
       bomberHunter,
       huntIndex,
       formationLateral,
-      fighterPilot: role === 'fighter' ? new EnemyPilot(c, 0.5) : undefined,
+      fighterPilot:
+        role === 'fighter'
+          ? new EnemyPilot(c, team === 'enemy' ? this.difficulty.enemySkill : this.difficulty.allySkill)
+          : undefined,
       bomberPilot,
       counted: false,
       exploded: false,
@@ -531,11 +547,24 @@ export class Battle {
     for (const c of this.all) {
       if (c.bombCooldown > 0) c.bombCooldown = Math.max(0, c.bombCooldown - dt);
       c.damage.update(dt, c.fm);
-      c.guns?.update(dt, c.firing && c.alive, c, this.bullets, Math.random);
+      const infiniteAmmo = c === player && this.difficulty.realism.infiniteAmmo;
+      c.guns?.update(dt, c.firing && c.alive, c, this.bullets, Math.random, infiniteAmmo);
       if (c.gunners) {
         const seat = c === player ? playerGunnerSeat : -1;
         const trig = c === player && inGunnerSeat && playerTrigger;
-        c.gunners.update(dt, c, this.all, this.bullets, Math.random, seat, trig, c === player ? playerGunnerAim : undefined);
+        const aiGunnerSkill = c.team === 'enemy' ? this.difficulty.gunnerSkill : 1;
+        c.gunners.update(
+          dt,
+          c,
+          this.all,
+          this.bullets,
+          Math.random,
+          seat,
+          trig,
+          c === player ? playerGunnerAim : undefined,
+          aiGunnerSkill,
+          infiniteAmmo,
+        );
       }
     }
 
@@ -547,7 +576,9 @@ export class Battle {
       const wasAlive = !target.damage.destroyed;
       const beforeHealth = target.damage.zone(h.zone);
       const partIdx = h.zone === 'gunner' ? (h.gunnerIndex ?? -1) : (h.engineIndex ?? 0);
-      target.damage.hit(h.zone, h.damage, target.fm, Math.random, target.guns, partIdx);
+      const scaledDmg = target === player ? h.damage * this.difficulty.playerDamageScale : h.damage;
+      const allowJamsAndFires = target === player ? this.difficulty.realism.jamsAndFires : true;
+      target.damage.hit(h.zone, scaledDmg, target.fm, Math.random, target.guns, partIdx, allowJamsAndFires);
 
       // Visible battle damage: bullet holes, engine oil streaks, and shot-off parts.
       target.visualDamage.addBulletHole(h.point, h.zone, target.hitBoxes, target.fm.position, target.fm.orientation);
@@ -610,12 +641,20 @@ export class Battle {
           }
         }
       }
-      this.groundTargets.step(dt, this.all, this.effects, (zone, dmg, burstPoint, victim) => {
-        const eIdx = zone === 'engine' ? Math.floor(Math.random() * victim.damage.engines.length) : 0;
-        victim.damage.hit(zone, dmg, victim.fm, Math.random, victim.guns, eIdx);
-        victim.visualDamage.addBulletHole(burstPoint, zone, victim.hitBoxes, victim.fm.position, victim.fm.orientation);
-        if (victim === player) this.events.onPlayerDamaged?.();
-      });
+      this.groundTargets.step(
+        dt,
+        this.all,
+        this.effects,
+        (zone, dmg, burstPoint, victim) => {
+          const eIdx = zone === 'engine' ? Math.floor(Math.random() * victim.damage.engines.length) : 0;
+          const scaledDmg = victim === player ? dmg * this.difficulty.playerDamageScale : dmg;
+          const allowJamsAndFires = victim === player ? this.difficulty.realism.jamsAndFires : true;
+          victim.damage.hit(zone, scaledDmg, victim.fm, Math.random, victim.guns, eIdx, allowJamsAndFires);
+          victim.visualDamage.addBulletHole(burstPoint, zone, victim.hitBoxes, victim.fm.position, victim.fm.orientation);
+          if (victim === player) this.events.onPlayerDamaged?.();
+        },
+        this.difficulty.aaScale,
+      );
     }
     this.checkMissionOutcome();
   }

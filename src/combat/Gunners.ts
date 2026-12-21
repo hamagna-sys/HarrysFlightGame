@@ -169,14 +169,23 @@ export class GunnerBattery {
     playerSeat = -1,
     playerTrigger = false,
     playerAimWorld?: Vector3,
+    aiSkillScale = 1,
+    infiniteAmmo = false,
   ): void {
-    if (!owner.alive || this.ammo <= 0) {
+    if (!owner.alive || (!infiniteAmmo && this.ammo <= 0)) {
       for (const s of this.stations) {
         s.cooldown = Math.max(0, s.cooldown - dt);
         s.localAim = null;
       }
       return;
     }
+
+    const skill = Math.max(0.25, aiSkillScale);
+    const rangeScale = 0.75 + 0.25 * skill;
+    const gunnerRange = AI_GUNNER_RANGE * rangeScale;
+    const bomberRange = AI_GUNNER_BOMBER_RANGE * rangeScale;
+    const readTime = AI_GUNNER_READ_TIME / skill;
+    const biasHalf = 0.22 / skill;
 
     const fm = owner.fm;
     _qInv.copy(fm.orientation).invert();
@@ -210,8 +219,8 @@ export class GunnerBattery {
           continue;
         }
         _aimDir.copy(playerAimWorld).normalize();
-        while (s.cooldown <= 0 && this.ammo > 0) {
-          this.fireRound(s, _aimDir, owner, bullets, rng, this.spec.dispersion, -s.cooldown);
+        while (s.cooldown <= 0 && (infiniteAmmo || this.ammo > 0)) {
+          this.fireRound(s, _aimDir, owner, bullets, rng, this.spec.dispersion, -s.cooldown, infiniteAmmo);
           s.cooldown += this.interval;
         }
         continue;
@@ -222,12 +231,12 @@ export class GunnerBattery {
       _worldPos.copy(s.localPos).applyQuaternion(fm.orientation).add(fm.position);
       const ownerIsBomber = owner.spec.planeType === 'Bomber';
       let bestTarget: Combatant | null = null;
-      let bestDist = AI_GUNNER_RANGE;
+      let bestDist = gunnerRange;
       let bestScore = Infinity;
       for (const h of hostiles) {
         if (!h.alive || h.team === owner.team) continue;
         const targetIsBomber = h.spec.planeType === 'Bomber';
-        const maxRange = ownerIsBomber && targetIsBomber ? AI_GUNNER_BOMBER_RANGE : AI_GUNNER_RANGE;
+        const maxRange = ownerIsBomber && targetIsBomber ? bomberRange : gunnerRange;
         const d = _worldPos.distanceTo(h.fm.position);
         if (d > maxRange) continue;
         const score = targetIsBomber ? d * 2.5 : d;
@@ -250,26 +259,26 @@ export class GunnerBattery {
       }
 
       const wound = owner.damage.gunnerWound(s.index);
-      const rangeFrac = bestDist / AI_GUNNER_RANGE;
-      const wanderScale = AI_GUNNER_WANDER * (0.55 + 0.45 * rangeFrac) + wound * 0.035;
+      const rangeFrac = bestDist / gunnerRange;
+      const wanderScale = (AI_GUNNER_WANDER / skill) * (0.55 + 0.45 * rangeFrac) + wound * 0.035;
 
       // Judge the lead by eye: start assuming target matches our speed (no instant velocity lock),
       // gradually read its velocity over AI_GUNNER_READ_TIME, and apply an imperfect lead bias.
       if (s.tracking !== bestTarget) {
         s.tracking = bestTarget;
         s.seenVel.copy(fm.velocity);
-        s.leadBias = 0.78 + rng() * 0.44;
+        s.leadBias = 1 + (rng() * 2 - 1) * biasHalf;
         s.wanderYaw = (rng() * 2 - 1) * wanderScale;
         s.wanderPitch = (rng() * 2 - 1) * wanderScale * 0.7;
         s.wanderGoalYaw = (rng() * 2 - 1) * wanderScale;
         s.wanderGoalPitch = (rng() * 2 - 1) * wanderScale * 0.7;
         s.wanderTimer = 0.9 + rng() * 0.8;
       } else {
-        s.seenVel.lerp(bestTarget.fm.velocity, Math.min(1, dt / AI_GUNNER_READ_TIME));
+        s.seenVel.lerp(bestTarget.fm.velocity, Math.min(1, dt / readTime));
         s.wanderTimer -= dt;
         if (s.wanderTimer <= 0) {
           s.wanderTimer = 0.9 + rng() * 0.8;
-          s.leadBias = 0.78 + rng() * 0.44;
+          s.leadBias = 1 + (rng() * 2 - 1) * biasHalf;
           s.wanderGoalYaw = (rng() * 2 - 1) * wanderScale;
           s.wanderGoalPitch = (rng() * 2 - 1) * wanderScale * 0.7;
         }
@@ -289,7 +298,7 @@ export class GunnerBattery {
       _aimDir.addScaledVector(_right, s.wanderYaw).addScaledVector(_up, s.wanderPitch).normalize();
 
       // Swing the gun onto the target at a hand-held gun's pace (slower when wounded).
-      const slew = AI_GUNNER_SLEW * (1 - 0.55 * wound);
+      const slew = AI_GUNNER_SLEW * skill * (1 - 0.55 * wound);
       if (!s.aim) s.aim = new Vector3(0, 0, s.facing === 'front' ? -1 : 1).applyQuaternion(fm.orientation);
       const gap = s.aim.angleTo(_aimDir);
       if (gap > 1e-4) s.aim.lerp(_aimDir, Math.min(1, (slew * dt) / gap)).normalize();
@@ -304,9 +313,9 @@ export class GunnerBattery {
       s.burst -= dt;
       if (s.burst <= 0) s.pause = 1.1 + rng() * 1.1;
       // Worse at long range and when wounded: a ring-mounted gun with iron sights, firing from a moving aircraft.
-      const spread = this.spec.dispersion + AI_GUNNER_SPREAD * (0.5 + 0.5 * rangeFrac) + wound * 0.04;
-      while (s.cooldown <= 0 && this.ammo > 0) {
-        this.fireRound(s, s.aim, owner, bullets, rng, spread, -s.cooldown);
+      const spread = this.spec.dispersion + (AI_GUNNER_SPREAD / skill) * (0.5 + 0.5 * rangeFrac) + wound * 0.04;
+      while (s.cooldown <= 0 && (infiniteAmmo || this.ammo > 0)) {
+        this.fireRound(s, s.aim, owner, bullets, rng, spread, -s.cooldown, infiniteAmmo);
         s.cooldown += this.interval;
       }
     }
@@ -320,9 +329,10 @@ export class GunnerBattery {
     rng: () => number,
     spread: number,
     late: number,
+    infiniteAmmo = false,
   ): void {
     const fm = owner.fm;
-    this.ammo--;
+    if (!infiniteAmmo) this.ammo--;
 
     // Orthonormal basis around worldDir for conical dispersion.
     const ref = Math.abs(worldDir.y) > 0.95 ? _fallbackUp : _worldUp;

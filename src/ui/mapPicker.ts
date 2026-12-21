@@ -1,3 +1,14 @@
+import {
+  buildDifficultySettings,
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY_ORDER,
+  DIFFICULTY_PRESETS,
+  type DifficultySettings,
+  hasCustomRealism,
+  REALISM_TOGGLE_META,
+  saveDifficulty,
+  saveRealism,
+} from '../world/difficulty';
 import { type MapDef, MAPS, saveMap } from '../world/maps';
 import {
   formatTime,
@@ -38,7 +49,7 @@ function saveDockTab(tab: 'aircraft' | 'mission'): void {
 
 /**
  * Map, Game Mode, Start Position (Air / Runway), Sortie Lives (Respawn / Single Life),
- * Enemy Count, dock tabs, mission pill, and floating Controls/Settings popovers.
+ * Difficulty Presets & Realism Toggles, Enemy Count, dock tabs, mission pill, and floating popovers.
  */
 export function bindMapPicker(
   overlay: HTMLElement,
@@ -47,7 +58,11 @@ export function bindMapPicker(
   currentStart: StartMode,
   currentEnemyCount: number,
   currentLives: LivesMode = 'respawn',
+  initialDifficulty: DifficultySettings = DEFAULT_DIFFICULTY,
+  onDifficultyChange?: (settings: DifficultySettings) => void,
 ): void {
+  let difficulty = initialDifficulty;
+
   // 0. Dock tabs (Aircraft / Mission)
   const tabBtns = overlay.querySelectorAll<HTMLButtonElement>('.dock-tab');
   const tabPanes = overlay.querySelectorAll<HTMLElement>('.tab-pane');
@@ -70,10 +85,16 @@ export function bindMapPicker(
 
   // 0b. Mission summary pill in the bottom launch dock
   const missionPill = overlay.querySelector<HTMLButtonElement>('.mission-pill');
-  if (missionPill) {
+  const updateMissionPill = () => {
+    if (!missionPill) return;
     const startLabel = currentStart === 'runway' ? 'Runway' : 'Air start';
     const livesSuffix = currentMode.configurableLives && currentLives === 'single' ? ' · Single life' : '';
-    missionPill.textContent = `${currentMap.name} · ${currentMode.name} · ${startLabel}${livesSuffix}`;
+    const presetName = DIFFICULTY_PRESETS[difficulty.preset].name;
+    const diffSuffix = ` · ${presetName}${hasCustomRealism(difficulty) ? '*' : ''}`;
+    missionPill.textContent = `${currentMap.name} · ${currentMode.name} · ${startLabel}${livesSuffix}${diffSuffix}`;
+  };
+  if (missionPill) {
+    updateMissionPill();
     missionPill.addEventListener('click', (e) => {
       e.stopPropagation();
       setTab('mission');
@@ -204,6 +225,81 @@ export function bindMapPicker(
       livesWrap.appendChild(b);
     }
   }
+
+  // 3c. Difficulty presets (Rookie / Veteran / Ace) + Realism toggles
+  const diffWrap = overlay.querySelector<HTMLElement>('.difficulty-toggle');
+  const diffBlurb = overlay.querySelector<HTMLElement>('.difficulty-blurb');
+  const diffCustom = overlay.querySelector<HTMLElement>('.difficulty-custom');
+  const realismWrap = overlay.querySelector<HTMLElement>('.realism-toggles');
+  const clearDifficultyUrlParam = () => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('difficulty')) {
+      url.searchParams.delete('difficulty');
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
+  const syncDifficultyUI = () => {
+    const preset = DIFFICULTY_PRESETS[difficulty.preset];
+    if (diffBlurb) diffBlurb.textContent = preset.blurb;
+    if (diffCustom) diffCustom.classList.toggle('hidden', !hasCustomRealism(difficulty));
+    diffWrap?.querySelectorAll<HTMLButtonElement>('button[data-diff]').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.diff === difficulty.preset);
+    });
+    realismWrap?.querySelectorAll<HTMLInputElement>('input[data-realism]').forEach((input) => {
+      const key = input.dataset.realism as keyof DifficultySettings['realism'];
+      input.checked = difficulty.realism[key];
+      input.closest('.realism-pill')?.classList.toggle('on', input.checked);
+    });
+    updateMissionPill();
+  };
+  if (diffWrap) {
+    diffWrap.addEventListener('click', (e) => e.stopPropagation());
+    for (const id of DIFFICULTY_ORDER) {
+      const preset = DIFFICULTY_PRESETS[id];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.diff = id;
+      b.textContent = preset.name;
+      b.title = preset.blurb;
+      b.addEventListener('click', () => {
+        if (difficulty.preset === id && !hasCustomRealism(difficulty)) return;
+        difficulty = buildDifficultySettings(id);
+        saveDifficulty(id);
+        saveRealism(difficulty.realism);
+        clearDifficultyUrlParam();
+        syncDifficultyUI();
+        onDifficultyChange?.(difficulty);
+      });
+      diffWrap.appendChild(b);
+    }
+  }
+  if (realismWrap) {
+    realismWrap.addEventListener('click', (e) => e.stopPropagation());
+    for (const meta of REALISM_TOGGLE_META) {
+      const label = document.createElement('label');
+      label.className = 'realism-pill';
+      label.title = meta.title;
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.dataset.realism = meta.key;
+      input.addEventListener('change', () => {
+        difficulty = buildDifficultySettings(difficulty.preset, {
+          ...difficulty.realism,
+          [meta.key]: input.checked,
+        });
+        saveDifficulty(difficulty.preset);
+        saveRealism(difficulty.realism);
+        clearDifficultyUrlParam();
+        syncDifficultyUI();
+        onDifficultyChange?.(difficulty);
+      });
+      const text = document.createElement('span');
+      text.textContent = meta.label;
+      label.append(input, text);
+      realismWrap.appendChild(label);
+    }
+  }
+  syncDifficultyUI();
 
   // 4. Enemy count selector (1 / 2 / 3) for Quick Dogfight
   const countWrap = overlay.querySelector<HTMLElement>('.enemy-count');

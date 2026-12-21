@@ -554,6 +554,7 @@ export class GroundTargetSystem {
     targets: Combatant | readonly Combatant[],
     effects: Effects,
     onFlakDamage?: (zone: HitZone, damage: number, burstPoint: Vector3, victim: Combatant) => void,
+    aaScale = 1,
   ): void {
     const combatants = Array.isArray(targets) ? targets : [targets];
     this.emitClock += dt;
@@ -629,15 +630,20 @@ export class GroundTargetSystem {
 
       g.cooldown -= dt;
       if (g.cooldown <= 0) {
-        g.cooldown = 2.6 + Math.random() * 1.4;
+        const s = g.team === 'enemy' ? Math.max(0.25, aaScale) : 1;
+        const scatterScale = 1 / Math.sqrt(s);
+        g.cooldown = (2.6 + Math.random() * 1.4) / s;
         effects.emit('fire', g.position);
         effects.emit('smoke', g.position);
 
         const leadTime = 1.15;
         _burstPos.set(
-          pPos.x + pVel.x * leadTime + (Math.random() - 0.5) * 68,
-          Math.max(this.ground.heightAt(pPos.x, pPos.z) + 35, pPos.y + pVel.y * leadTime + (Math.random() - 0.5) * 44),
-          pPos.z + pVel.z * leadTime + (Math.random() - 0.5) * 68,
+          pPos.x + pVel.x * leadTime + (Math.random() - 0.5) * 68 * scatterScale,
+          Math.max(
+            this.ground.heightAt(pPos.x, pPos.z) + 35,
+            pPos.y + pVel.y * leadTime + (Math.random() - 0.5) * 44 * scatterScale,
+          ),
+          pPos.z + pVel.z * leadTime + (Math.random() - 0.5) * 68 * scatterScale,
         );
 
         effects.emit('fire', _burstPos);

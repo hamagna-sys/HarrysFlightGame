@@ -24,6 +24,7 @@ export interface TargetMarker {
 /** Battle readouts; null when the mode has no combat. */
 export interface CombatHud {
   ammo: number | null;
+  infiniteAmmo?: boolean;
   kills: number;
   /** Short mission objective counter, e.g. "1 / 3". */
   objective?: string | null;
@@ -428,8 +429,13 @@ export class HUD {
       return;
     }
     if (c.ammo !== null) {
-      this.ammo.textContent = c.ammo > 0 ? String(c.ammo) : 'EMPTY';
-      this.ammoRow.classList.toggle('ammo-low', c.ammo < 100);
+      if (c.infiniteAmmo) {
+        this.ammo.textContent = '∞';
+        this.ammoRow.classList.remove('ammo-low');
+      } else {
+        this.ammo.textContent = c.ammo > 0 ? String(c.ammo) : 'EMPTY';
+        this.ammoRow.classList.toggle('ammo-low', c.ammo < 100);
+      }
     }
     this.kills.textContent = String(c.kills);
     if (c.objective) this.obj.textContent = c.objective;

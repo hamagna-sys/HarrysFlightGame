@@ -11,6 +11,7 @@ import { Instructor } from '../flight/Instructor';
 import { HUD, type ScreenPoint } from '../ui/HUD';
 import { Minimap } from '../ui/Minimap';
 import { type MapDef, MAPS } from '../world/maps';
+import { DEFAULT_DIFFICULTY, type DifficultySettings } from '../world/difficulty';
 import { formatTime, type GameModeDef, type LivesMode, loadBestTime, MODES, saveBestTime, type StartMode } from '../world/modes';
 import { World } from '../world/World';
 import { Battle } from '../combat/Battle';
@@ -48,6 +49,8 @@ export interface GameOptions {
   startMode?: StartMode;
   /** Whether the player can respawn mid-mission or has a single life per sortie. */
   livesMode?: LivesMode;
+  /** Difficulty preset and realism toggles (defaults to Veteran). */
+  difficulty?: DifficultySettings;
   /** Number of active enemy fighters (for modes with enemies). */
   enemyCount?: number;
   /** The plane you fly, and the one you fight. */
@@ -64,6 +67,7 @@ export class Game {
   private readonly mode: GameModeDef;
   private readonly startMode: StartMode;
   private readonly livesMode: LivesMode;
+  private difficulty: DifficultySettings;
   private readonly player: Aircraft;
   private readonly fighter: Combatant;
   private readonly battle: Battle;
@@ -132,6 +136,7 @@ export class Game {
     this.mode = options.mode ?? (map.enemies > 0 ? MODES[1] : MODES[0]);
     this.startMode = map.airfields.length === 0 ? 'air' : (options.startMode ?? this.mode.defaultStart);
     this.livesMode = this.mode.configurableLives ? (options.livesMode ?? 'respawn') : 'respawn';
+    this.difficulty = options.difficulty ?? DEFAULT_DIFFICULTY;
     const enemyCount = options.enemyCount ?? (this.mode.hasEnemies ? this.mode.defaultEnemies : 0);
 
     this.world = new World(this.scene, map, { includeGermanBalloons: this.mode.balloons === 0 });
@@ -139,6 +144,7 @@ export class Game {
     const enemySpec = options.enemy ?? DEFAULT_ENEMY;
     this.player = new Aircraft(spec);
     this.player.fm.ground = this.world;
+    this.player.fm.allowFailuresAndSpins = this.difficulty.realism.failuresAndSpins;
     this.throttle = new ThrottleLever(!!spec.wep, THROTTLE_RATE);
     this.scene.add(this.player.model.root);
     this.fighter = new Combatant(spec, 'player', this.player);
@@ -162,6 +168,7 @@ export class Game {
       },
       balloonSites,
       mission,
+      this.difficulty,
     );
     this.rig = new CameraRig(this.camera);
     // Frame the chase camera to the aircraft's size (tuned on an ~11 m wingspan).
@@ -304,6 +311,13 @@ export class Game {
     this.showcaseRole = next;
     if (next === 'enemy') this.syncEnemyPreviewPose();
     this.syncShowcaseVisibility();
+  }
+
+  /** Apply updated difficulty preset or realism toggles live. */
+  setDifficulty(settings: DifficultySettings): void {
+    this.difficulty = settings;
+    this.player.fm.allowFailuresAndSpins = settings.realism.failuresAndSpins;
+    this.battle.setDifficulty(settings);
   }
 
   private showingEnemyInHangar(): boolean {
@@ -845,7 +859,14 @@ export class Game {
     const canShootLead = inGunner
       ? this.fighter.damage.gunnerAlive(this.gunnerSeat)
       : !!this.fighter.guns;
-    if (nearest && nearestDist < LEAD_RANGE && activeGunSpec && canShootLead && this.fighter.alive) {
+    if (
+      this.difficulty.realism.leadIndicator &&
+      nearest &&
+      nearestDist < LEAD_RANGE &&
+      activeGunSpec &&
+      canShootLead &&
+      this.fighter.alive
+    ) {
       leadDirection(
         me.renderPosition,
         me.fm.velocity,
@@ -894,6 +915,7 @@ export class Game {
         : (this.fighter.guns?.ammo ?? null);
     return {
       ammo,
+      infiniteAmmo: this.difficulty.realism.infiniteAmmo,
       kills: this.battle.kills,
       objective: gt.balloonsTotal > 0 ? `${gt.balloonsDestroyed} / ${gt.balloonsTotal}` : null,
       baseStatus,

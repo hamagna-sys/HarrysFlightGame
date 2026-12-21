@@ -183,6 +183,8 @@ export class FlightModel {
   buffet = 0;
   /** The wings have failed: no control, little lift. */
   structuralFailure = false;
+  /** When false, suppresses snap-spins and overspeed wing breakup (combat wing loss still applies). */
+  allowFailuresAndSpins = true;
   /** Engine health from battle damage: multiplies thrust (1 = undamaged, 0 = dead engine). */
   powerFactor = 1;
   /** Mass already dropped (e.g. released bombs), kg. Subtracted from spec.mass. */
@@ -304,7 +306,7 @@ export class FlightModel {
    */
   private updateSnapRisk(speed: number): void {
     const sp = this.spec.snapSpin;
-    if (!sp || this.onGround) {
+    if (!sp || this.onGround || !this.allowFailuresAndSpins) {
       this.snapRisk = 0;
       return;
     }
@@ -348,7 +350,7 @@ export class FlightModel {
     this.overspeedRatio = r;
     this.buffet = clamp((r - o.warnAt) / (1.05 - o.warnAt), 0, 1);
     if (this.structuralFailure) return;
-    if (r > 1) {
+    if (r > 1 && this.allowFailuresAndSpins) {
       // The further over Vne, the faster the airframe gives way.
       this.stress += (dt / o.damageTime) * (1 + (r - 1) * 20);
       if (this.stress >= 1) {
@@ -575,7 +577,7 @@ export class FlightModel {
       this.rates.roll += (this.beta >= 0 ? 1 : -1) * stallSeverity * s.stallWingDrop * dt;
     }
 
-    if (sp && !broken) {
+    if (sp && !broken && this.allowFailuresAndSpins) {
       // Snap spin: stall in a slow, hard turn the "wrong" way and it flicks over into a spin, which
       // keeps going while the wing stays stalled. Cutting the throttle lets the nose drop and it unwinds.
       const winding = this.stalled && (this.snapRisk > 0.25 || this.spinning);
