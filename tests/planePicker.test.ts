@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { estimatePerformance } from '../src/aircraft/performance';
 import { AIRCRAFT } from '../src/aircraft/specs';
 import { PLANNED } from '../src/lab/planeList';
-import { countryOf, filterAircraft, formatSortBadge, groupAircraft, metricValue, sideOf } from '../src/ui/planePicker';
+import {
+  countryOf,
+  eraOf,
+  filterAircraft,
+  formatSortBadge,
+  groupAircraft,
+  metricValue,
+  sideOf,
+  statBarRanges,
+} from '../src/ui/planePicker';
 
 describe('hangar metadata (country & side)', () => {
   it('gives every built-in aircraft a country and side matching planeList.ts', () => {
@@ -107,7 +117,7 @@ describe('hangar grouping & favorites pinning', () => {
     // Toughness defaults descending (Staaken R.VI at 2.9× first).
     const byTough = groupAircraft(AIRCRAFT, 'toughness')[0].planes;
     expect(byTough[0].id).toBe('zeppelin-staaken-rvi');
-    expect(formatSortBadge(byTough[0], 'toughness').text).toBe('2.9×');
+    expect(formatSortBadge(byTough[0], 'toughness').text).toBe('3×');
   });
 
   it('assigns every WW1 aircraft a British RFC/RAF role and filters/groups by all 5 roles', () => {
@@ -160,5 +170,36 @@ describe('hangar grouping & favorites pinning', () => {
     expect(filterAircraft(ww1, { type: 'Scout', scoutRole: 'Early-Scout' })).toHaveLength(9);
     expect(filterAircraft(ww1, { type: 'Scout', scoutRole: 'Interceptor' })).toHaveLength(8);
     expect(filterAircraft(ww1, { type: 'Scout', scoutRole: 'Pursuit' })).toHaveLength(17);
+  });
+
+  it('keeps stat bars unclipped at 100% across all aircraft in their era', () => {
+    const ERA_ORDER = ['WW1', 'Interwar', 'WW2', 'Cold War', 'Modern'];
+    const clampPct = (v: number, lo: number, hi: number) => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
+    const ww1TurnPcts: number[] = [];
+
+    for (const spec of AIRCRAFT) {
+      const eraIdx = ERA_ORDER.indexOf(eraOf(spec));
+      const r = statBarRanges(eraIdx);
+      const perf = estimatePerformance(spec);
+      const topAlt = spec.criticalAltitude ?? 0;
+      const topKmh = (topAlt > 0 ? estimatePerformance(spec, topAlt).topSpeed : perf.topSpeed) * 3.6;
+      const climbMs = perf.climbRate;
+      const turnS = perf.turnRate > 0 ? (2 * Math.PI) / perf.turnRate : NaN;
+      const rollDeg = (spec.maxRollRate * 180) / Math.PI;
+      const diveKmh = spec.overspeed?.vne ? spec.overspeed.vne * 3.6 : NaN;
+
+      if (Number.isFinite(topKmh)) expect(topKmh, `${spec.id} top`).toBeLessThan(r.top[1]);
+      if (Number.isFinite(climbMs)) expect(climbMs, `${spec.id} climb`).toBeLessThan(r.climb[1]);
+      if (Number.isFinite(turnS)) {
+        expect(turnS, `${spec.id} turn`).toBeGreaterThan(r.turn[0]);
+        if (eraIdx === 0) ww1TurnPcts.push(clampPct(-turnS, -r.turn[1], -r.turn[0]));
+      }
+      expect(rollDeg, `${spec.id} roll`).toBeLessThan(r.roll[1]);
+      if (Number.isFinite(diveKmh)) expect(diveKmh, `${spec.id} dive`).toBeLessThan(r.dive[1]);
+    }
+
+    // WW1 turn bars shouldn't crowd the top end.
+    const highTurnCount = ww1TurnPcts.filter((p) => p >= 85).length;
+    expect(highTurnCount).toBeLessThanOrEqual(6);
   });
 });

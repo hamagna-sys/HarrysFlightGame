@@ -1490,6 +1490,41 @@ function renderDossierBadges(root: HTMLElement | null, spec: AircraftSpec, enemy
   root.replaceChildren(...badges);
 }
 
+export function statBarRanges(maxEraIdx: number): {
+  top: [number, number];
+  climb: [number, number];
+  turn: [number, number];
+  roll: [number, number];
+  dive: [number, number];
+} {
+  if (maxEraIdx <= 0) {
+    return {
+      top: [125, 240],
+      climb: [1.5, 9.8],
+      // Cap the slow end below outlier heavy bombers so scouts spread cleanly instead of pegging at 100%.
+      turn: [7.8, 16.5],
+      roll: [32, 112],
+      dive: [180, 360],
+    };
+  }
+  if (maxEraIdx === 1) {
+    return {
+      top: [200, 460],
+      climb: [6.0, 15.0],
+      turn: [10, 24],
+      roll: [40, 145],
+      dive: [350, 620],
+    };
+  }
+  return {
+    top: [300, 660],
+    climb: [8.0, 18.0],
+    turn: [12, 26],
+    roll: [40, 175],
+    dive: [450, 820],
+  };
+}
+
 function renderStats(
   root: HTMLElement | null,
   spec: AircraftSpec,
@@ -1545,11 +1580,12 @@ function renderStats(
     ERA_ORDER.indexOf(eraOf(spec)),
     compare ? ERA_ORDER.indexOf(eraOf(compare)) : 0,
   );
-  const topRange: [number, number] = maxEraIdx <= 0 ? [125, 232] : maxEraIdx === 1 ? [200, 460] : [300, 660];
-  const climbRange: [number, number] = maxEraIdx <= 0 ? [2.5, 8.5] : maxEraIdx === 1 ? [6.0, 15.0] : [8.0, 18.0];
-  const turnRange: [number, number] = maxEraIdx <= 0 ? [9, 20] : maxEraIdx === 1 ? [10, 24] : [12, 26];
-  const rollRange: [number, number] = [40, 170];
-  const diveRange: [number, number] = maxEraIdx <= 0 ? [200, 350] : maxEraIdx === 1 ? [350, 620] : [450, 820];
+  const ranges = statBarRanges(maxEraIdx);
+  const topRange = ranges.top;
+  const climbRange = ranges.climb;
+  const turnRange = ranges.turn;
+  const rollRange = ranges.roll;
+  const diveRange = ranges.dive;
 
   const bars = document.createElement('div');
   bars.className = 'stat-bars';
@@ -1597,7 +1633,7 @@ function renderStats(
 
   const tough = spec.toughness ?? 1;
   const compareTough = compare?.toughness ?? 1;
-  const toughMax = Math.max(tough, cm ? compareTough : 1) > 1.6 ? 2.5 : 1.6;
+  const toughMax = Math.max(tough, cm ? compareTough : 1) > 1.6 ? 3.2 : 1.7;
   rows.push({
     label: 'Toughness',
     pct: clampPct(tough, 0.7, toughMax),
