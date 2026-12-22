@@ -210,15 +210,15 @@ export function bombLoadoutsFor(spec: AircraftSpec): readonly BombLoadoutOption[
     {
       id: 'light-bombs',
       name: '4 × 11 kg Cooper',
-      blurb: 'Classic WW1 light rack (+52 kg) — enough to crack tanks on low-level passes.',
+      blurb: 'Classic WW1 light rack (+52 kg) — shreds soft targets and cripples tanks on a direct hit (two to kill).',
       bombs: { count: 4, massKg: 11, blastRadius: 20, blastDamage: 80, releaseCooldown: 0.35 },
       rackMassKg: 8,
     },
     {
       id: 'heavy-bombs',
       name: '2 × 25 kg HE',
-      blurb: 'Heavy WW1 under-wing rack (+60 kg) for tanks, depots, and artillery.',
-      bombs: { count: 2, massKg: 25, blastRadius: 28, blastDamage: 135, releaseCooldown: 0.45 },
+      blurb: 'Heavy WW1 under-wing rack (+60 kg) — knocks out tanks on a direct hit and wrecks depots and artillery.',
+      bombs: { count: 2, massKg: 25, blastRadius: 28, blastDamage: 150, releaseCooldown: 0.45 },
       rackMassKg: 10,
     },
   ];

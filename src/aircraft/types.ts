@@ -359,7 +359,7 @@ export interface BombSpec {
   massKg: number;
   /** Splash damage radius in metres on ground impact. */
   blastRadius: number;
-  /** Peak blast damage at ground zero (falls off linearly to 0 at blastRadius). */
+  /** Peak blast damage inside the inner lethal core (tapers linearly to 0 at blastRadius). */
   blastDamage: number;
   /** Minimum seconds between consecutive bomb releases. */
   releaseCooldown: number;

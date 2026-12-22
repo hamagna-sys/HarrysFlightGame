@@ -1,16 +1,20 @@
 import { Scene, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { aircoDH5 } from '../src/aircraft/specs/aircoDH5';
 import { breguet14 } from '../src/aircraft/specs/breguet14';
 import { bristolF2b } from '../src/aircraft/specs/bristolF2b';
 import { fokkerDVII } from '../src/aircraft/specs/fokkerDVII';
 import { handleyPageO400 } from '../src/aircraft/specs/handleyPageO400';
 import { sopwithCamel } from '../src/aircraft/specs/sopwithCamel';
+import { sopwithSalamander } from '../src/aircraft/specs/sopwithSalamander';
+import { sopwithStrutter } from '../src/aircraft/specs/sopwithStrutter';
+import { resolveLoadout } from '../src/aircraft/loadouts';
 import { AttackerPilot } from '../src/combat/AttackerPilot';
 import { Battle, FRONTLINE_TICKET_VALUES } from '../src/combat/Battle';
 import { BombSystem } from '../src/combat/Bombs';
 import { Combatant } from '../src/combat/Combatant';
 import { Effects } from '../src/combat/Effects';
-import { type FrontlineLayout, GroundTargetSystem } from '../src/combat/GroundTargets';
+import { blastFalloff, type FrontlineLayout, GroundTargetSystem } from '../src/combat/GroundTargets';
 import { findBattleSize } from '../src/world/modes';
 import { MAPS } from '../src/world/maps';
 import { World } from '../src/world/World';
@@ -508,5 +512,155 @@ describe('Frontline (WW1) mode', () => {
     bristolBattle.reset();
     expect(bristolBattle.allies.filter((u) => u.role === 'attacker')).toHaveLength(1);
     expect(bristolBattle.allies.filter((u) => u.role === 'fighter')).toHaveLength(4);
+  });
+
+  it('credits kill popups strictly to player actions (never AI or ground-vs-ground kills)', () => {
+    const onKill = vi.fn();
+    const onFrontlineTargetDestroyed = vi.fn();
+    const player = new Combatant(sopwithCamel, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(-2550, 590, 0), Math.PI / 2, 45, 0.8);
+    const battle = new Battle(
+      new Scene(),
+      flatGround,
+      player,
+      fokkerDVII,
+      0,
+      { onKill, onFrontlineTargetDestroyed },
+      [],
+      makeFrontlineMission('small'),
+    );
+    battle.reset();
+
+    // 1. Untouched enemy crashing on its own -> byPlayer = false, kills stays 0.
+    const e0 = battle.enemies[0];
+    e0.combatant.fm.crashReason = 'terrain';
+    battle.fight(1 / 60, false);
+    expect(onKill).toHaveBeenCalledWith(false);
+    expect(battle.kills).toBe(0);
+
+    // 2. Enemy hit by player then crashing -> byPlayer = true, kills becomes 1.
+    onKill.mockClear();
+    const e1 = battle.enemies[1];
+    battle.bullets.spawn(
+      e1.combatant.fm.position.clone().add(new Vector3(-5, 0, 0)),
+      new Vector3(400, 0, 0),
+      player,
+      10,
+    );
+    battle.fight(1 / 60, false);
+    e1.combatant.fm.crashReason = 'terrain';
+    battle.fight(1 / 60, false);
+    expect(onKill).toHaveBeenCalledWith(true);
+    expect(battle.kills).toBe(1);
+
+    // 3. Player bomb destroying enemy tank -> byPlayer = true.
+    const enemyTank = battle.groundTargets.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
+    battle.bombs.spawn(
+      enemyTank.position.clone().add(new Vector3(0, 2, 0)),
+      new Vector3(0, -20, 0),
+      player,
+      handleyPageO400.bombs!,
+    );
+    for (let i = 0; i < 30; i++) battle.fight(1 / 60, false);
+    expect(onFrontlineTargetDestroyed).toHaveBeenCalledWith('unit', 'enemy', 'tank', true);
+
+    // 4. AI bomb destroying enemy depot -> byPlayer = false.
+    onFrontlineTargetDestroyed.mockClear();
+    const allyBomber = battle.allies.find((u) => u.role === 'bomber')!.combatant;
+    const depot = battle.groundTargets.depots.find((d) => d.team === 'enemy')!;
+    depot.hp = 10;
+    battle.bombs.spawn(
+      depot.position.clone().add(new Vector3(0, 2, 0)),
+      new Vector3(0, -20, 0),
+      allyBomber,
+      handleyPageO400.bombs!,
+    );
+    for (let i = 0; i < 30; i++) battle.fight(1 / 60, false);
+    expect(onFrontlineTargetDestroyed).toHaveBeenCalledWith('depot', 'enemy', undefined, false);
+  });
+
+  it('applies lethal-core horizontal splash, direct-hit hull detonation, tuned Cooper/25 kg damage, and partial-hit readouts', () => {
+    // 1. Falloff helper: 100% inside 35% core, tapers linearly to 0 at rim.
+    expect(blastFalloff(0, 20)).toBe(1);
+    expect(blastFalloff(7, 20)).toBeCloseTo(1, 5);
+    expect(blastFalloff(13.5, 20)).toBeCloseTo(0.5, 5);
+    expect(blastFalloff(20, 20)).toBe(0);
+    expect(blastFalloff(25, 20)).toBe(0);
+
+    // 2. Cooper (11 kg) & 25 kg HE specs.
+    const cooper = resolveLoadout(sopwithCamel, { bombId: 'light-bombs', beltId: 'universal' }).bombs!;
+    const he25 = resolveLoadout(sopwithCamel, { bombId: 'heavy-bombs', beltId: 'universal' }).bombs!;
+    expect(cooper.blastDamage).toBe(80);
+    expect(aircoDH5.bombs!.blastDamage).toBe(80);
+    expect(sopwithSalamander.bombs!.blastDamage).toBe(80);
+    expect(he25.blastDamage).toBe(150);
+    expect(sopwithStrutter.bombs!.blastDamage).toBe(145);
+
+    // 3. Tank splash ignores the 1.8 m vertical gap & subtracts 65% of tank hull radius (6.825 m).
+    const onPlayerBombHit = vi.fn();
+    const player = new Combatant(sopwithCamel, 'player');
+    player.fm.ground = flatGround;
+    player.fm.reset(new Vector3(-2550, 590, 0), Math.PI / 2, 45, 0.8);
+    const battle = new Battle(new Scene(), flatGround, player, fokkerDVII, 0, { onPlayerBombHit }, [], makeFrontlineMission('small'));
+    battle.reset();
+
+    const tank = battle.groundTargets.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
+    const groundY = flatGround.heightAt();
+    // 12 m off-center horizontally -> 12 - 10.5 * 0.65 = 5.175 m effective dist <= 7 m lethal core!
+    const nearGroundImpact = new Vector3(tank.position.x + 12, groundY, tank.position.z);
+    const first = battle.groundTargets.applyBlast(nearGroundImpact, cooper.blastRadius, cooper.blastDamage, battle.effects, 'player');
+    expect(first.hits).toBeGreaterThanOrEqual(1);
+    expect(first.tankHitDamage).toBe(80);
+    expect(first.tankCrippled).toBe(true);
+    expect(tank.hp).toBeCloseTo(60, 3);
+    expect(tank.destroyed).toBe(false);
+
+    // Second Cooper bomb destroys the crippled tank.
+    const second = battle.groundTargets.applyBlast(nearGroundImpact, cooper.blastRadius, cooper.blastDamage, battle.effects, 'player');
+    expect(second.unitsDestroyed.some((u) => u.kind === 'tank')).toBe(true);
+    expect(tank.destroyed).toBe(true);
+
+    // 4. Fresh tank is one-shot by a direct 25 kg HE fighter bomb (150 dmg vs 140 HP).
+    const gtSingle = new GroundTargetSystem(flatGround);
+    gtSingle.spawnFrontline(makeFrontlineMission('small').frontline);
+    const freshTank = gtSingle.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
+    const oneShot = gtSingle.applyBlast(
+      new Vector3(freshTank.position.x, groundY, freshTank.position.z),
+      he25.blastRadius,
+      he25.blastDamage,
+      new Effects(),
+      'player',
+    );
+    expect(oneShot.unitsDestroyed.some((u) => u.kind === 'tank')).toBe(true);
+    expect(freshTank.destroyed).toBe(true);
+
+    // 5. Direct-hit hull collision detonates a shallow-angle bomb passing across a tank before terrain.
+    const gtHull = new GroundTargetSystem(flatGround);
+    gtHull.spawnFrontline(makeFrontlineMission('small').frontline);
+    const hullTank = gtHull.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
+    const hitPt = gtHull.checkDirectBombHit(
+      new Vector3(hullTank.position.x - 10, groundY + 3.0, hullTank.position.z),
+      new Vector3(hullTank.position.x + 10, groundY + 2.0, hullTank.position.z),
+      'player',
+    );
+    expect(hitPt).not.toBeNull();
+    expect(Math.hypot(hitPt!.x - hullTank.position.x, hitPt!.z - hullTank.position.z)).toBeLessThanOrEqual(5.4);
+
+    // 6. Battle emits onPlayerBombHit when a shallow-angle player Cooper bomb hits a tank without killing it.
+    const battle2 = new Battle(new Scene(), flatGround, player, fokkerDVII, 0, { onPlayerBombHit }, [], makeFrontlineMission('small'));
+    battle2.reset();
+    const battleTank = battle2.groundTargets.units.find((u) => u.team === 'enemy' && u.kind === 'tank')!;
+    battle2.bombs.spawn(
+      new Vector3(battleTank.position.x - 2, groundY + 3.0, battleTank.position.z),
+      new Vector3(40, -1, 0),
+      player,
+      cooper,
+    );
+    battle2.fight(0.1, false);
+    expect(battleTank.hp).toBeCloseTo(60, 3);
+    expect(onPlayerBombHit).toHaveBeenCalledWith(
+      expect.objectContaining({ tankHitDamage: 80, tankCrippled: true }),
+    );
   });
 });

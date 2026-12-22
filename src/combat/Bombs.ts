@@ -37,6 +37,9 @@ export interface BombImpact {
   artilleryDestroyed: Team[];
   depotsDestroyed: Team[];
   unitsDestroyed: DestroyedUnitInfo[];
+  maxDamageDealt: number;
+  tankHitDamage: number;
+  tankCrippled: boolean;
 }
 
 const _m = new Matrix4();
@@ -127,16 +130,18 @@ export class BombSystem {
     const impacts: BombImpact[] = [];
     for (let i = this.bombs.length - 1; i >= 0; i--) {
       const b = this.bombs[i];
+      _prev.copy(b.position);
       b.velocity.y -= GRAVITY * dt;
       b.velocity.multiplyScalar(1 - BOMB_DRAG * dt);
       b.position.addScaledVector(b.velocity, dt);
       b.age += dt;
 
+      const directHit = groundTargets.checkDirectBombHit(_prev, b.position, b.owner.team);
       const h = ground.heightAt(b.position.x, b.position.z);
-      const hitGround = b.position.y <= h;
-      if (hitGround || b.age >= MAX_FLIGHT_TIME) {
-        if (hitGround) {
-          const impactPoint = new Vector3(b.position.x, h, b.position.z);
+      const hitGround = !directHit && b.position.y <= h;
+      if (directHit || hitGround || b.age >= MAX_FLIGHT_TIME) {
+        if (directHit || hitGround) {
+          const impactPoint = directHit ? directHit.clone() : new Vector3(b.position.x, h, b.position.z);
           // Big bomb blast visual: fireball, dark smoke plume, and kicked-up dirt.
           effects.explode(impactPoint);
           for (let k = 0; k < 6; k++) {

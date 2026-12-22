@@ -201,16 +201,30 @@ export class Game {
       enemyCount,
       {
         onPlayerHit: () => (this.hitMarker = 1),
+        onPlayerBombHit: ({ maxDamage, tankHitDamage, tankCrippled }) => {
+          if (tankHitDamage > 0) {
+            this.message = {
+              text: `${tankCrippled ? 'TANK CRIPPLED' : 'TANK HIT'} · ${tankHitDamage} DMG`,
+              time: 1.8,
+            };
+          } else if (maxDamage >= 10) {
+            this.message = { text: `BOMB HIT · ${maxDamage} DMG`, time: 1.4 };
+          }
+        },
         onPlayerDamaged: () => (this.hurt = Math.min(1, this.hurt + 0.35)),
-        onKill: () => (this.message = { text: 'ENEMY SHOT DOWN', time: 3 }),
-        onBalloonDestroyed: () => this.handleBalloonDestroyed(),
-        onAADestroyed: () => (this.message = { text: 'AA GUN DESTROYED', time: 2.8 }),
+        onKill: (byPlayer = true) => {
+          if (byPlayer) this.message = { text: 'ENEMY SHOT DOWN', time: 3 };
+        },
+        onBalloonDestroyed: (byPlayer = true) => this.handleBalloonDestroyed(byPlayer),
+        onAADestroyed: (byPlayer = true) => {
+          if (byPlayer) this.message = { text: 'AA GUN DESTROYED', time: 2.8 };
+        },
         onBaseDestroyed: (team) => this.handleBaseDestroyed(team),
         onAlliedBombersLost: () => this.finishMission(false, 'DEFEAT · ALL BOMBERS LOST'),
         onEnemyRaidStopped: () => this.finishMission(true, 'VICTORY · ENEMY RAID STOPPED'),
         onTicketsDepleted: (loser) => this.handleTicketsDepleted(loser),
-        onFrontlineTargetDestroyed: (kind, team, unitKind) => {
-          if (team !== 'enemy') return;
+        onFrontlineTargetDestroyed: (kind, team, unitKind, byPlayer = true) => {
+          if (!byPlayer || team !== 'enemy') return;
           if (kind === 'depot') this.message = { text: 'SUPPLY DEPOT DESTROYED', time: 2.8 };
           else if (kind === 'artillery') this.message = { text: 'ARTILLERY DESTROYED', time: 2.6 };
           else if (kind === 'unit' && unitKind === 'tank') this.message = { text: 'TANK DESTROYED', time: 2.4 };
@@ -489,9 +503,9 @@ export class Game {
     this.finishMission(won, won ? 'VICTORY · ENEMY BASE DESTROYED' : 'DEFEAT · ALLIED BASE DESTROYED');
   }
 
-  private handleBalloonDestroyed(): void {
+  private handleBalloonDestroyed(byPlayer = true): void {
     if (this.mode.missionKind === 'frontline') {
-      this.message = { text: 'BALLOON DESTROYED (-60)', time: 3 };
+      if (byPlayer) this.message = { text: 'BALLOON DESTROYED (-60)', time: 3 };
       return;
     }
     const done = this.battle.groundTargets.balloonsDestroyed;
@@ -510,7 +524,7 @@ export class Game {
       ];
       this.missionComplete = { title: 'MISSION COMPLETE', detail: parts.join('  ·  ') };
       this.message = null;
-    } else {
+    } else if (byPlayer) {
       this.message = { text: `BALLOON DESTROYED (${done}/${total})`, time: 3 };
     }
   }

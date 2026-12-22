@@ -93,7 +93,7 @@ export const sopwithSalamander: AircraftSpec = {
   // Twin synchronised .303 Vickers with extra trench-strafing ammunition (1,000 rds each).
   guns: { rpm: 500, muzzleVelocity: 745, ammo: 1000, damage: 10, dispersion: 0.0024, synchronised: true },
   // 4 × 11 kg (25 lb) Cooper fragmentation bombs on under-belly rack.
-  bombs: { count: 4, massKg: 11, blastRadius: 20, blastDamage: 60, releaseCooldown: 0.25 },
+  bombs: { count: 4, massKg: 11, blastRadius: 20, blastDamage: 80, releaseCooldown: 0.25 },
 
   maxPitchRate: 1.26,
   maxRollRate: 1.42,

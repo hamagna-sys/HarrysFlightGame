@@ -193,7 +193,12 @@ const ARTILLERY_HIT_RADIUS = 11.5;
 const DEPOT_HP = 260;
 const DEPOT_HIT_RADIUS = 22;
 const AA_RANGE = 1750;
-const FLAK_SPLASH_RADIUS = 42;
+const FLAK_SPLASH_RADIUS = 32;
+const FLAK_BASE_SCATTER_H = 140;
+const FLAK_BASE_SCATTER_V = 90;
+const FLAK_DAMAGE_MIN = 6;
+const FLAK_DAMAGE_SPAN = 12;
+const FLAK_SHELL_SPEED = 850;
 const FLAK_ZONES: readonly HitZone[] = ['wing_L', 'wing_R', 'fuselage', 'tail', 'engine'];
 
 const CONVOY_WAVE_INTERVAL = 150;
@@ -209,6 +214,67 @@ const _drift = new Vector3();
 
 const mat = (color: number, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}) =>
   new MeshStandardMaterial({ color, flatShading: true, roughness: 0.88, metalness: 0.06, ...extra });
+
+/** Fraction of blast radius that deals full peak damage before tapering to 0 at the rim. */
+export const BLAST_LETHAL_CORE = 0.35;
+
+/** Damage multiplier in [0, 1] for effective distance `dist` within `radius`. */
+export function blastFalloff(dist: number, radius: number): number {
+  if (radius <= 0 || dist >= radius) return 0;
+  const core = radius * BLAST_LETHAL_CORE;
+  if (dist <= core) return 1;
+  return 1 - (dist - core) / (radius - core);
+}
+
+function horizontalDist(a: Vector3, b: Vector3): number {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
+/**
+ * Checks whether segment [a, b] intersects a vertical cylinder centered at (cx, cz)
+ * spanning [baseY, baseY + height] with horizontal radius `radius`.
+ * Writes the closest intersection point to `out` and returns true on hit.
+ */
+function segmentHitsCylinder(
+  a: Vector3,
+  b: Vector3,
+  cx: number,
+  cz: number,
+  baseY: number,
+  height: number,
+  radius: number,
+  out: Vector3,
+): boolean {
+  const minY = baseY - 0.5;
+  const maxY = baseY + height;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  if (Math.abs(dy) < 1e-6) {
+    if (a.y < minY || a.y > maxY) return false;
+  } else {
+    const ty0 = (minY - a.y) / dy;
+    const ty1 = (maxY - a.y) / dy;
+    t0 = Math.max(t0, Math.min(ty0, ty1));
+    t1 = Math.min(t1, Math.max(ty0, ty1));
+    if (t0 > t1) return false;
+  }
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const lenSq = dx * dx + dz * dz;
+  let t = t0;
+  if (lenSq > 1e-6) {
+    const tProj = ((cx - a.x) * dx + (cz - a.z) * dz) / lenSq;
+    t = Math.max(t0, Math.min(t1, tProj));
+  }
+  const px = a.x + dx * t;
+  const pz = a.z + dz * t;
+  const rx = px - cx;
+  const rz = pz - cz;
+  if (rx * rx + rz * rz > radius * radius) return false;
+  out.set(px, Math.max(baseY, a.y + dy * t), pz);
+  return true;
+}
 
 /** Distance from a point to a line segment [a, b]. */
 function pointToSegmentDistSq(a: Vector3, b: Vector3, c: Vector3, outClosest: Vector3): number {
@@ -240,6 +306,7 @@ export class GroundTargetSystem {
   private nextUnitId = 0;
   private unitScale = 1;
   private aaFireScale = 1;
+  private pendingFlak: { pos: Vector3; timer: number; team: Team }[] = [];
 
   constructor(private readonly ground: GroundProvider) {
     this.group.name = 'ground-targets';
@@ -326,6 +393,7 @@ export class GroundTargetSystem {
     this.frontlineLayout = null;
     this.nextUnitId = 0;
     this.aaFireScale = 1;
+    this.pendingFlak.length = 0;
   }
 
   /** Populate tethered enemy balloons and defending AA gun pits at each site. */
@@ -1066,6 +1134,41 @@ export class GroundTargetSystem {
     return null;
   }
 
+  /**
+   * Tests a falling bomb segment [prevPos, currPos] against opposing ground target hulls
+   * so shallow-angle bombs detonate on direct hits instead of passing through to the terrain.
+   */
+  checkDirectBombHit(prevPos: Vector3, currPos: Vector3, attackerTeam: Team = 'player'): Vector3 | null {
+    const out = new Vector3();
+    for (const u of this.units) {
+      if (u.destroyed || u.team === attackerTeam) continue;
+      const r = u.kind === 'tank' ? 5.4 : u.kind === 'truck' ? 4.2 : 3.8;
+      const h = u.kind === 'tank' ? 4.5 : u.kind === 'infantry' ? 3.0 : 4.2;
+      if (segmentHitsCylinder(prevPos, currPos, u.position.x, u.position.z, u.position.y - 1.8, h, r, out)) {
+        return out;
+      }
+    }
+    for (const a of this.artillery) {
+      if (a.destroyed || a.team === attackerTeam) continue;
+      if (segmentHitsCylinder(prevPos, currPos, a.position.x, a.position.z, a.position.y - 1.8, 3.5, 5.0, out)) {
+        return out;
+      }
+    }
+    for (const g of this.aaGuns) {
+      if (g.destroyed || g.team === attackerTeam) continue;
+      if (segmentHitsCylinder(prevPos, currPos, g.position.x, g.position.z, g.position.y - 1.8, 3.5, 4.5, out)) {
+        return out;
+      }
+    }
+    for (const d of this.depots) {
+      if (d.destroyed || d.team === attackerTeam) continue;
+      if (segmentHitsCylinder(prevPos, currPos, d.position.x, d.position.z, d.position.y - 3.2, 6.2, 14.0, out)) {
+        return out;
+      }
+    }
+    return null;
+  }
+
   /** Apply bomb blast splash damage to all living opposing AA guns, balloons, artillery, depots, units, and bases within radius. */
   applyBlast(
     center: Vector3,
@@ -1081,25 +1184,43 @@ export class GroundTargetSystem {
     artilleryDestroyed: Team[];
     depotsDestroyed: Team[];
     unitsDestroyed: DestroyedUnitInfo[];
+    maxDamageDealt: number;
+    tankHitDamage: number;
+    tankCrippled: boolean;
   } {
     let hits = 0;
     let aaDestroyed = 0;
     let balloonsDestroyed = 0;
+    let maxDamageDealt = 0;
+    let tankHitDamage = 0;
+    let tankCrippled = false;
     const basesDestroyed: Team[] = [];
     const artilleryDestroyed: Team[] = [];
     const depotsDestroyed: Team[] = [];
     const unitsDestroyed: DestroyedUnitInfo[] = [];
     if (radius <= 0 || maxDamage <= 0) {
-      return { hits, aaDestroyed, balloonsDestroyed, basesDestroyed, artilleryDestroyed, depotsDestroyed, unitsDestroyed };
+      return {
+        hits,
+        aaDestroyed,
+        balloonsDestroyed,
+        basesDestroyed,
+        artilleryDestroyed,
+        depotsDestroyed,
+        unitsDestroyed,
+        maxDamageDealt,
+        tankHitDamage,
+        tankCrippled,
+      };
     }
 
     for (const g of this.aaGuns) {
       if (g.destroyed || g.team === attackerTeam) continue;
-      const dist = g.position.distanceTo(center);
-      if (dist > radius) continue;
-      const dmg = maxDamage * (1 - dist / radius);
+      const dist = Math.max(0, horizontalDist(g.position, center) - AA_HIT_RADIUS * 0.65);
+      const dmg = maxDamage * blastFalloff(dist, radius);
+      if (dmg <= 0) continue;
       g.hp -= dmg;
       hits++;
+      if (dmg > maxDamageDealt) maxDamageDealt = dmg;
       if (g.hp <= 0) {
         g.destroyed = true;
         g.smokeTimer = 28;
@@ -1107,17 +1228,18 @@ export class GroundTargetSystem {
         effects.explode(g.position);
         aaDestroyed++;
       } else {
-        effects.emit('dust', g.position);
+        effects.emit(g.hp <= g.maxHp * 0.5 ? 'blackSmoke' : 'dust', g.position);
       }
     }
 
     for (const b of this.balloons) {
       if (b.destroyed || b.team === attackerTeam) continue;
       const dist = Math.min(b.position.distanceTo(center), b.basePosition.distanceTo(center));
-      if (dist > radius) continue;
-      const dmg = maxDamage * (1 - dist / radius);
+      const dmg = maxDamage * blastFalloff(dist, radius);
+      if (dmg <= 0) continue;
       b.hp -= dmg;
       hits++;
+      if (dmg > maxDamageDealt) maxDamageDealt = dmg;
       if (b.hp <= 0) {
         b.destroyed = true;
         b.burnTimer = 4.2;
@@ -1132,26 +1254,28 @@ export class GroundTargetSystem {
 
     for (const a of this.artillery) {
       if (a.destroyed || a.team === attackerTeam) continue;
-      const dist = a.position.distanceTo(center);
-      if (dist > radius) continue;
-      const dmg = maxDamage * (1 - dist / radius);
+      const dist = Math.max(0, horizontalDist(a.position, center) - ARTILLERY_HIT_RADIUS * 0.65);
+      const dmg = maxDamage * blastFalloff(dist, radius);
+      if (dmg <= 0) continue;
       a.hp -= dmg;
       hits++;
+      if (dmg > maxDamageDealt) maxDamageDealt = dmg;
       if (a.hp <= 0) {
         this.destroyArtillery(a, effects);
         artilleryDestroyed.push(a.team);
       } else {
-        effects.emit('dust', a.position);
+        effects.emit(a.hp <= a.maxHp * 0.5 ? 'blackSmoke' : 'dust', a.position);
       }
     }
 
     for (const d of this.depots) {
       if (d.destroyed || d.team === attackerTeam) continue;
-      const dist = Math.max(0, d.position.distanceTo(center) - DEPOT_HIT_RADIUS * 0.55);
-      if (dist > radius) continue;
-      const dmg = maxDamage * (1 - dist / radius);
+      const dist = Math.max(0, horizontalDist(d.position, center) - DEPOT_HIT_RADIUS * 0.65);
+      const dmg = maxDamage * blastFalloff(dist, radius);
+      if (dmg <= 0) continue;
       d.hp -= dmg;
       hits++;
+      if (dmg > maxDamageDealt) maxDamageDealt = dmg;
       if (d.hp <= 0) {
         this.destroyDepot(d, effects);
         depotsDestroyed.push(d.team);
@@ -1162,27 +1286,39 @@ export class GroundTargetSystem {
 
     for (const u of this.units) {
       if (u.destroyed || u.team === attackerTeam) continue;
-      const dist = u.position.distanceTo(center);
-      if (dist > radius) continue;
-      const dmg = maxDamage * (1 - dist / radius);
+      // Measure horizontally to the unit's hull edge so direct hits deal full peak damage.
+      const dist = Math.max(0, horizontalDist(u.position, center) - u.hitRadius * 0.65);
+      const dmg = maxDamage * blastFalloff(dist, radius);
+      if (dmg <= 0) continue;
       u.hp -= dmg;
       hits++;
+      if (dmg > maxDamageDealt) maxDamageDealt = dmg;
       if (u.hp <= 0) {
         this.destroyUnit(u, effects);
         unitsDestroyed.push({ team: u.team, kind: u.kind });
-      } else {
+      } else if (u.hp <= u.maxHp * 0.5) {
+        if (u.kind === 'tank') {
+          if (dmg > tankHitDamage) tankHitDamage = dmg;
+          tankCrippled = true;
+        }
+        effects.emit('blackSmoke', u.position);
+        effects.emit('fire', u.position);
         effects.emit('dust', u.position);
+      } else {
+        if (u.kind === 'tank' && dmg > tankHitDamage) tankHitDamage = dmg;
+        effects.emit(u.hp <= u.maxHp * 0.75 ? 'blackSmoke' : 'dust', u.position);
       }
     }
 
     for (const base of this.bases) {
       if (base.destroyed || base.team === attackerTeam) continue;
       // Measure distance to the edge of the base compound so bombs inside the compound deal full damage.
-      const dist = Math.max(0, base.position.distanceTo(center) - BASE_HIT_RADIUS * 0.75);
-      if (dist > radius) continue;
-      const dmg = maxDamage * (1 - dist / radius);
+      const dist = Math.max(0, horizontalDist(base.position, center) - BASE_HIT_RADIUS * 0.75);
+      const dmg = maxDamage * blastFalloff(dist, radius);
+      if (dmg <= 0) continue;
       base.hp = Math.max(0, base.hp - dmg);
       hits++;
+      if (dmg > maxDamageDealt) maxDamageDealt = dmg;
       if (base.hp <= 0) {
         this.destroyBase(base, effects);
         basesDestroyed.push(base.team);
@@ -1191,7 +1327,18 @@ export class GroundTargetSystem {
       }
     }
 
-    return { hits, aaDestroyed, balloonsDestroyed, basesDestroyed, artilleryDestroyed, depotsDestroyed, unitsDestroyed };
+    return {
+      hits,
+      aaDestroyed,
+      balloonsDestroyed,
+      basesDestroyed,
+      artilleryDestroyed,
+      depotsDestroyed,
+      unitsDestroyed,
+      maxDamageDealt: Math.round(maxDamageDealt),
+      tankHitDamage: Math.round(tankHitDamage),
+      tankCrippled,
+    };
   }
 
   private destroyArtillery(a: ArtilleryGun, effects: Effects): void {
@@ -1576,30 +1723,44 @@ export class GroundTargetSystem {
           effects.emit('smoke', g.position);
         }
 
-        const leadTime = 1.15;
-        _burstPos.set(
-          pPos.x + pVel.x * leadTime + (Math.random() - 0.5) * 68 * scatterScale,
+        const slantDist = Math.hypot(dx, dy, dz);
+        const flightTime = Math.max(0.55, Math.min(1.4, slantDist / FLAK_SHELL_SPEED));
+        const rangeFactor = 0.7 + Math.min(1, slantDist / AA_RANGE) * 0.9;
+        const burstPos = new Vector3(
+          pPos.x + pVel.x * flightTime + (Math.random() - 0.5) * FLAK_BASE_SCATTER_H * rangeFactor * scatterScale,
           Math.max(
             this.ground.heightAt(pPos.x, pPos.z) + 35,
-            pPos.y + pVel.y * leadTime + (Math.random() - 0.5) * 44 * scatterScale,
+            pPos.y + pVel.y * flightTime + (Math.random() - 0.5) * FLAK_BASE_SCATTER_V * rangeFactor * scatterScale,
           ),
-          pPos.z + pVel.z * leadTime + (Math.random() - 0.5) * 68 * scatterScale,
+          pPos.z + pVel.z * flightTime + (Math.random() - 0.5) * FLAK_BASE_SCATTER_H * rangeFactor * scatterScale,
         );
+        this.pendingFlak.push({ pos: burstPos, timer: flightTime, team: g.team });
+      }
+    }
 
-        if (inFocus(_burstPos)) {
-          effects.emit('fire', _burstPos);
-          for (let k = 0; k < 4; k++) {
-            _drift.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 14);
-            effects.emit('blackSmoke', _burstPos, _drift);
-          }
+    // 6b. Detonate airborne timed-fuse flak bursts against live opposing aircraft positions.
+    for (let i = this.pendingFlak.length - 1; i >= 0; i--) {
+      const shell = this.pendingFlak[i];
+      shell.timer -= dt;
+      if (shell.timer > 0) continue;
+      this.pendingFlak.splice(i, 1);
+
+      if (inFocus(shell.pos)) {
+        effects.emit('fire', shell.pos);
+        for (let k = 0; k < 4; k++) {
+          _drift.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 14);
+          effects.emit('blackSmoke', shell.pos, _drift);
         }
+      }
 
-        const dist = _burstPos.distanceTo(pPos);
+      for (const c of combatants) {
+        if (c.team === shell.team || !c.alive || c.fm.onGround) continue;
+        const dist = shell.pos.distanceTo(c.fm.position);
         if (dist < FLAK_SPLASH_RADIUS) {
           const severity = 1 - dist / FLAK_SPLASH_RADIUS;
-          const dmg = 10 + severity * 18;
+          const dmg = FLAK_DAMAGE_MIN + severity * FLAK_DAMAGE_SPAN;
           const zone = FLAK_ZONES[Math.floor(Math.random() * FLAK_ZONES.length)];
-          onFlakDamage?.(zone, dmg, _burstPos.clone(), best);
+          onFlakDamage?.(zone, dmg, shell.pos.clone(), c);
         }
       }
     }

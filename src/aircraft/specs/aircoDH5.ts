@@ -95,7 +95,7 @@ export const aircoDH5: AircraftSpec = {
   // Single synchronised .303 Vickers machine gun on upper nose decking.
   guns: { rpm: 500, muzzleVelocity: 745, ammo: 500, damage: 10, dispersion: 0.0025, synchronised: true },
   // 4 × 11 kg (25 lb) Cooper fragmentation bombs carried on under-wing racks for ground attack.
-  bombs: { count: 4, massKg: 11, blastRadius: 20, blastDamage: 70, releaseCooldown: 0.3 },
+  bombs: { count: 4, massKg: 11, blastRadius: 20, blastDamage: 80, releaseCooldown: 0.3 },
 
   maxPitchRate: 1.48,
   maxRollRate: 1.62,

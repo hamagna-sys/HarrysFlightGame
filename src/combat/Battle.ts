@@ -194,6 +194,8 @@ interface AiUnit {
   currentTarget?: Combatant | null;
   counted: boolean;
   ticketCounted?: boolean;
+  /** True once the player has landed gunfire damage on this aircraft (credits fire/crash kills to the player). */
+  lastDamagedByPlayer?: boolean;
   exploded: boolean;
   wreckTimer: number;
 }
@@ -201,14 +203,21 @@ interface AiUnit {
 export interface BattleEvents {
   /** The player's rounds hit something. */
   onPlayerHit?: (target?: Combatant) => void;
+  /** The player's bomb damaged a target without triggering a higher-priority destruction banner. */
+  onPlayerBombHit?: (info: {
+    hits: number;
+    maxDamage: number;
+    tankHitDamage: number;
+    tankCrippled: boolean;
+  }) => void;
   /** The player was hit (by gunfire or AA flak). */
   onPlayerDamaged?: () => void;
-  /** An enemy went down (shot down or flew into the ground). */
-  onKill?: () => void;
-  /** An enemy observation balloon was destroyed. */
-  onBalloonDestroyed?: () => void;
-  /** An enemy AA gun pit was destroyed. */
-  onAADestroyed?: () => void;
+  /** An enemy went down (`byPlayer` is true when the player scored the kill or damaged it before crashing). */
+  onKill?: (byPlayer?: boolean) => void;
+  /** An enemy observation balloon was destroyed (`byPlayer` is true when destroyed by the player). */
+  onBalloonDestroyed?: (byPlayer?: boolean) => void;
+  /** An enemy AA gun pit was destroyed (`byPlayer` is true when destroyed by the player). */
+  onAADestroyed?: (byPlayer?: boolean) => void;
   /** A mission base was destroyed (`team` is the side whose base fell). */
   onBaseDestroyed?: (team: Team) => void;
   /** All Allied bombers were lost in Raid / Escort before the enemy base fell. */
@@ -218,7 +227,12 @@ export interface BattleEvents {
   /** A Frontline side reached zero tickets. */
   onTicketsDepleted?: (loser: Team) => void;
   /** A Frontline artillery battery, supply depot, or advancing ground unit was destroyed. */
-  onFrontlineTargetDestroyed?: (kind: 'artillery' | 'depot' | 'unit', team: Team, unitKind?: GroundUnitKind) => void;
+  onFrontlineTargetDestroyed?: (
+    kind: 'artillery' | 'depot' | 'unit',
+    team: Team,
+    unitKind?: GroundUnitKind,
+    byPlayer?: boolean,
+  ) => void;
 }
 
 const _p = new Vector3();
@@ -1098,30 +1112,31 @@ export class Battle {
             if (!gHit) return false;
             if (b.owner === player && !gHit.ricochet) this.events.onPlayerHit?.();
             if (gHit.destroyed) {
+              const byPlayer = b.owner === player;
               if (gHit.kind === 'balloon') {
                 if (this.isFrontline && gHit.team) this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.balloon);
                 if (!this.isFrontline || gHit.team === 'enemy') {
                   this.groundTargetsDestroyed++;
-                  this.events.onBalloonDestroyed?.();
+                  this.events.onBalloonDestroyed?.(byPlayer);
                 }
               } else if (gHit.kind === 'aa' && gHit.team) {
                 if (this.isFrontline) this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.aa);
                 if (gHit.team === 'enemy') {
                   this.groundTargetsDestroyed++;
-                  this.events.onAADestroyed?.();
+                  this.events.onAADestroyed?.(byPlayer);
                 }
               } else if (gHit.kind === 'artillery' && gHit.team) {
                 this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.artillery);
                 if (gHit.team === 'enemy') this.groundTargetsDestroyed++;
-                this.events.onFrontlineTargetDestroyed?.('artillery', gHit.team);
+                this.events.onFrontlineTargetDestroyed?.('artillery', gHit.team, undefined, byPlayer);
               } else if (gHit.kind === 'depot' && gHit.team) {
                 this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.depot);
                 if (gHit.team === 'enemy') this.groundTargetsDestroyed++;
-                this.events.onFrontlineTargetDestroyed?.('depot', gHit.team);
+                this.events.onFrontlineTargetDestroyed?.('depot', gHit.team, undefined, byPlayer);
               } else if (gHit.kind === 'unit' && gHit.team && gHit.unitKind) {
                 this.bleedTickets(gHit.team, unitTicketValue(gHit.unitKind));
                 if (gHit.team === 'enemy') this.groundTargetsDestroyed++;
-                this.events.onFrontlineTargetDestroyed?.('unit', gHit.team, gHit.unitKind);
+                this.events.onFrontlineTargetDestroyed?.('unit', gHit.team, gHit.unitKind, byPlayer);
               } else if (gHit.kind === 'base' && gHit.team) {
                 if (this.isFrontline) this.bleedTickets(gHit.team, FRONTLINE_TICKET_VALUES.baseDestroyed);
                 this.events.onBaseDestroyed?.(gHit.team);
@@ -1169,12 +1184,18 @@ export class Battle {
       }
 
       for (let i = 0; i < 3; i++) this.effects.emit('spark', h.point, target.fm.velocity);
-      if (h.bullet.owner === player && target !== player) this.events.onPlayerHit?.(target);
+      if (h.bullet.owner === player && target !== player) {
+        this.events.onPlayerHit?.(target);
+        const enemyUnit = this.enemies.find((x) => x.combatant === target);
+        if (enemyUnit) enemyUnit.lastDamagedByPlayer = true;
+      }
       if (target === player) this.events.onPlayerDamaged?.();
-      if (wasAlive && target.damage.destroyed) this.countKill(target);
+      if (wasAlive && target.damage.destroyed) this.countKill(target, h.bullet.owner === player);
     }
     for (const e of this.enemies) {
-      if (e.combatant.damage.destroyed || e.combatant.fm.crashReason) this.countKill(e.combatant); // fires, flak & ground crashes count too
+      if (e.combatant.damage.destroyed || e.combatant.fm.crashReason) {
+        this.countKill(e.combatant, !!e.lastDamagedByPlayer); // fires, flak & ground crashes credit player if player damaged them
+      }
     }
     if (this.isFrontline) {
       for (const a of this.allies) {
@@ -1186,17 +1207,35 @@ export class Battle {
     if (this.bombs.bombs.length > 0) {
       const impacts = this.bombs.step(dt, this.ground, this.groundTargets, this.effects);
       for (const imp of impacts) {
-        if (imp.owner === player && imp.hits > 0) this.events.onPlayerHit?.();
+        const byPlayer = imp.owner === player;
+        if (byPlayer && imp.hits > 0) {
+          this.events.onPlayerHit?.();
+          const hasDestroyBanner =
+            imp.aaDestroyed > 0 ||
+            imp.balloonsDestroyed > 0 ||
+            imp.artilleryDestroyed.length > 0 ||
+            imp.depotsDestroyed.length > 0 ||
+            imp.basesDestroyed.length > 0 ||
+            imp.unitsDestroyed.some((u) => u.kind === 'tank');
+          if (!hasDestroyBanner) {
+            this.events.onPlayerBombHit?.({
+              hits: imp.hits,
+              maxDamage: imp.maxDamageDealt,
+              tankHitDamage: imp.tankHitDamage,
+              tankCrippled: imp.tankCrippled,
+            });
+          }
+        }
         for (let k = 0; k < imp.aaDestroyed; k++) {
           if (this.isFrontline) {
             const victimTeam: Team = imp.owner.team === 'player' ? 'enemy' : 'player';
             this.bleedTickets(victimTeam, FRONTLINE_TICKET_VALUES.aa);
             if (victimTeam === 'enemy') {
               this.groundTargetsDestroyed++;
-              this.events.onAADestroyed?.();
+              this.events.onAADestroyed?.(byPlayer);
             }
           } else {
-            this.events.onAADestroyed?.();
+            this.events.onAADestroyed?.(byPlayer);
           }
         }
         for (let k = 0; k < imp.balloonsDestroyed; k++) {
@@ -1205,26 +1244,26 @@ export class Battle {
             this.bleedTickets(victimTeam, FRONTLINE_TICKET_VALUES.balloon);
             if (victimTeam === 'enemy') {
               this.groundTargetsDestroyed++;
-              this.events.onBalloonDestroyed?.();
+              this.events.onBalloonDestroyed?.(byPlayer);
             }
           } else {
-            this.events.onBalloonDestroyed?.();
+            this.events.onBalloonDestroyed?.(byPlayer);
           }
         }
         for (const team of imp.artilleryDestroyed) {
           this.bleedTickets(team, FRONTLINE_TICKET_VALUES.artillery);
           if (team === 'enemy') this.groundTargetsDestroyed++;
-          this.events.onFrontlineTargetDestroyed?.('artillery', team);
+          this.events.onFrontlineTargetDestroyed?.('artillery', team, undefined, byPlayer);
         }
         for (const team of imp.depotsDestroyed) {
           this.bleedTickets(team, FRONTLINE_TICKET_VALUES.depot);
           if (team === 'enemy') this.groundTargetsDestroyed++;
-          this.events.onFrontlineTargetDestroyed?.('depot', team);
+          this.events.onFrontlineTargetDestroyed?.('depot', team, undefined, byPlayer);
         }
         for (const u of imp.unitsDestroyed) {
           this.bleedTickets(u.team, unitTicketValue(u.kind));
           if (u.team === 'enemy') this.groundTargetsDestroyed++;
-          this.events.onFrontlineTargetDestroyed?.('unit', u.team, u.kind);
+          this.events.onFrontlineTargetDestroyed?.('unit', u.team, u.kind, byPlayer);
         }
         for (const team of imp.basesDestroyed) {
           if (this.isFrontline) this.bleedTickets(team, FRONTLINE_TICKET_VALUES.baseDestroyed);
@@ -1260,7 +1299,7 @@ export class Battle {
             this.bleedTickets(loss.team, unitTicketValue(loss.unitKind) * 0.25);
           }
           if (loss.team === 'enemy') this.groundTargetsDestroyed++;
-          this.events.onFrontlineTargetDestroyed?.(loss.kind, loss.team, loss.unitKind);
+          this.events.onFrontlineTargetDestroyed?.(loss.kind, loss.team, loss.unitKind, false);
         }
       }
     }
@@ -1430,13 +1469,14 @@ export class Battle {
     this.bleedTickets(u.combatant.team, Math.round(base * this.battleSize.killBleedScale));
   }
 
-  private countKill(c: Combatant): void {
+  private countKill(c: Combatant, byPlayer = false): void {
     const e = this.enemies.find((x) => x.combatant === c);
     if (!e || e.counted) return;
     e.counted = true;
-    this.kills++;
+    const creditPlayer = byPlayer || !!e.lastDamagedByPlayer;
+    if (creditPlayer || !this.isFrontline) this.kills++;
     this.chargeAircraftLoss(e);
-    this.events.onKill?.();
+    this.events.onKill?.(creditPlayer);
   }
 
   private emitDamage(c: Combatant): void {

@@ -91,7 +91,7 @@ export const sopwithStrutter: AircraftSpec = {
   guns: { rpm: 500, muzzleVelocity: 745, ammo: 500, damage: 10, dispersion: 0.0025, synchronised: true },
   // Rear Scarff-ring .303 Lewis (550 rpm, 485 rounds / five 97-round drums).
   gunnerGuns: { rpm: 550, muzzleVelocity: 745, ammo: 485, damage: 10, dispersion: 0.0032, synchronised: false },
-  bombs: { count: 4, massKg: 25, blastRadius: 30, blastDamage: 100, releaseCooldown: 0.35 },
+  bombs: { count: 4, massKg: 25, blastRadius: 30, blastDamage: 145, releaseCooldown: 0.35 },
 
   maxPitchRate: 1.18,
   maxRollRate: 1.22,
