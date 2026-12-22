@@ -25,6 +25,7 @@ export const gothaGV: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Heavy Bomber',
   planeType: 'Bomber',
+  ww1Role: 'Bomber',
 
   toughness: 2.0, // twin-engine heavy airframe with multi-bay braced wings
   protection: { engine: 1.25, fuel: 1.2 },

@@ -109,4 +109,56 @@ describe('hangar grouping & favorites pinning', () => {
     expect(byTough[0].id).toBe('zeppelin-staaken-rvi');
     expect(formatSortBadge(byTough[0], 'toughness').text).toBe('2.9×');
   });
+
+  it('assigns every WW1 aircraft a British RFC/RAF role and filters/groups by all 5 roles', () => {
+    const ww1 = filterAircraft(AIRCRAFT, { era: 'WW1' });
+    expect(ww1).toHaveLength(52);
+    const allowed = new Set(['Scout', 'Fighter-Recon', 'Army Cooperation', 'Ground Attack', 'Bomber']);
+    for (const p of ww1) {
+      expect(p.ww1Role, p.id).toBeTruthy();
+      expect(allowed.has(p.ww1Role!), `${p.id}: ${p.ww1Role}`).toBe(true);
+    }
+
+    expect(filterAircraft(ww1, { type: 'Fighter-Recon' }).map((p) => p.id).sort()).toEqual([
+      'ansaldo-sva',
+      'bristol-f2b',
+      'roland-cii',
+      'sopwith-strutter',
+    ]);
+    expect(filterAircraft(ww1, { type: 'Army Cooperation' }).map((p) => p.id).sort()).toEqual([
+      'raf-fe2b',
+      'raf-re8',
+      'salmson-2a2',
+    ]);
+    expect(filterAircraft(ww1, { type: 'Ground Attack' }).map((p) => p.id).sort()).toEqual([
+      'airco-dh5',
+      'breguet-14',
+      'halberstadt-clii',
+      'hannover-cliii',
+      'junkers-ji',
+      'sopwith-salamander',
+    ]);
+    expect(filterAircraft(ww1, { type: 'Scout' })).toHaveLength(34);
+    expect(filterAircraft(ww1, { type: 'Bomber' })).toHaveLength(5);
+
+    const byType = groupAircraft(ww1, 'type');
+    expect(byType.map((g) => g.heading)).toEqual([
+      'Scout',
+      'Fighter-Recon',
+      'Army Cooperation',
+      'Ground Attack',
+      'Bomber',
+    ]);
+
+    // Every WW1 Scout has a valid sub-role (Early-Scout, Interceptor, Pursuit).
+    const scouts = filterAircraft(ww1, { type: 'Scout' });
+    const allowedScout = new Set(['Early-Scout', 'Interceptor', 'Pursuit']);
+    for (const s of scouts) {
+      expect(s.scoutRole, s.id).toBeTruthy();
+      expect(allowedScout.has(s.scoutRole!), `${s.id}: ${s.scoutRole}`).toBe(true);
+    }
+    expect(filterAircraft(ww1, { type: 'Scout', scoutRole: 'Early-Scout' })).toHaveLength(9);
+    expect(filterAircraft(ww1, { type: 'Scout', scoutRole: 'Interceptor' })).toHaveLength(8);
+    expect(filterAircraft(ww1, { type: 'Scout', scoutRole: 'Pursuit' })).toHaveLength(17);
+  });
 });

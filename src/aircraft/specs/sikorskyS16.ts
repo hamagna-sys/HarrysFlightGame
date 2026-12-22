@@ -26,6 +26,8 @@ export const sikorskyS16: AircraftSpec = {
   era: 'WW1',
   tier: 1,
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Early-Scout',
   engineType: 'Rotary',
   niche: 'Escort Dogfighter',
   nicheGrade: 'B',

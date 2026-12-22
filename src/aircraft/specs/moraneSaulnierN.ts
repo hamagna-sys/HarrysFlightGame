@@ -30,6 +30,8 @@ export const moraneSaulnierN: AircraftSpec = {
   nicheGrade: 'B',
   niche: 'Early Monoplane',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Early-Scout',
   engineType: 'Rotary',
 
   toughness: 0.85, // light wood-and-wire 1915 monoplane airframe

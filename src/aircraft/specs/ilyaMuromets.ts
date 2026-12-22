@@ -28,6 +28,7 @@ export const ilyaMuromets: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Four-Engine Heavy Bomber',
   planeType: 'Bomber',
+  ww1Role: 'Bomber',
   engineType: 'Inline',
 
   toughness: 2.3, // massive four-engine multi-bay heavy bomber airframe

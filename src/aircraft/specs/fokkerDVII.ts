@@ -30,6 +30,8 @@ export const fokkerDVII: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'All-Rounder',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
 
   historical: {
     topSpeed: [{ altitude: 0, kmh: 198 }],

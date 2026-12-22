@@ -1,6 +1,8 @@
 import { type Scene, Vector3 } from 'three';
 import { a6m2Zero } from '../aircraft/specs/a6m2Zero';
+import { aircoDH5 } from '../aircraft/specs/aircoDH5';
 import { albatrosDV } from '../aircraft/specs/albatrosDV';
+import { ansaldoSVA } from '../aircraft/specs/ansaldoSVA';
 import { bf109E } from '../aircraft/specs/bf109E';
 import { breguet14 } from '../aircraft/specs/breguet14';
 import { bristolF2b } from '../aircraft/specs/bristolF2b';
@@ -20,6 +22,7 @@ import { nieuport28 } from '../aircraft/specs/nieuport28';
 import { p40Warhawk } from '../aircraft/specs/p40Warhawk';
 import { pfalzDIII } from '../aircraft/specs/pfalzDIII';
 import { pfalzDXII } from '../aircraft/specs/pfalzDXII';
+import { rafFE2b } from '../aircraft/specs/rafFE2b';
 import { rafRE8 } from '../aircraft/specs/rafRE8';
 import { rolandCII } from '../aircraft/specs/rolandCII';
 import { rolandDVI } from '../aircraft/specs/rolandDVI';
@@ -27,6 +30,7 @@ import { salmson2A2 } from '../aircraft/specs/salmson2A2';
 import { se5a } from '../aircraft/specs/se5a';
 import { sopwithCamel } from '../aircraft/specs/sopwithCamel';
 import { sopwithDolphin } from '../aircraft/specs/sopwithDolphin';
+import { sopwithSalamander } from '../aircraft/specs/sopwithSalamander';
 import { sopwithSnipe } from '../aircraft/specs/sopwithSnipe';
 import { sopwithStrutter } from '../aircraft/specs/sopwithStrutter';
 import { sopwithTriplane } from '../aircraft/specs/sopwithTriplane';
@@ -116,7 +120,7 @@ const WW1_ALLIED_FIGHTERS: readonly AircraftSpec[] = [
   sopwithCamel, se5a, spadXIII, sopwithDolphin, sopwithTriplane, nieuport17, nieuport28, sopwithSnipe,
 ];
 const WW1_ALLIED_ATTACKERS: readonly AircraftSpec[] = [
-  bristolF2b, breguet14, sopwithStrutter, salmson2A2, rafRE8,
+  bristolF2b, breguet14, sopwithSalamander, aircoDH5, sopwithStrutter, salmson2A2, rafRE8, ansaldoSVA, rafFE2b,
 ];
 const WW1_ALLIED_BOMBERS: readonly AircraftSpec[] = [
   handleyPageO400, caproniCa3, ilyaMuromets,
@@ -130,6 +134,21 @@ const WW1_ENEMY_ATTACKERS: readonly AircraftSpec[] = [
 const WW1_ENEMY_BOMBERS: readonly AircraftSpec[] = [
   gothaGV, zeppelinStaakenRVI,
 ];
+
+function frontlineSlotRole(spec: AircraftSpec): AiRole {
+  const r = spec.ww1Role;
+  if (r === 'Bomber' || spec.planeType === 'Bomber') return 'bomber';
+  if (
+    r === 'Fighter-Recon' ||
+    r === 'Army Cooperation' ||
+    r === 'Ground Attack' ||
+    spec.planeType === 'Attack' ||
+    spec.planeType === 'Recon'
+  ) {
+    return 'attacker';
+  }
+  return 'fighter';
+}
 
 function unitTicketValue(kind: GroundUnitKind): number {
   switch (kind) {
@@ -280,10 +299,11 @@ export class Battle {
   /** Charge Allied tickets when the player respawns in Frontline mode. */
   bleedPlayerDeath(): void {
     if (!this.isFrontline) return;
+    const role = frontlineSlotRole(this.player.spec);
     const base =
-      this.player.spec.planeType === 'Bomber'
+      role === 'bomber'
         ? FRONTLINE_TICKET_VALUES.bomber
-        : this.player.spec.planeType === 'Attack' || this.player.spec.planeType === 'Recon'
+        : role === 'attacker'
           ? FRONTLINE_TICKET_VALUES.attacker
           : FRONTLINE_TICKET_VALUES.fighter;
     this.bleedTickets('player', Math.round(base * this.battleSize.killBleedScale));
@@ -525,10 +545,10 @@ export class Battle {
         enemy: this.groundTargets.totalBaseHp('enemy'),
       };
 
-      const playerType = this.player.spec.planeType ?? 'Fighter';
-      const alliedFighters = Math.max(0, size.fighters - (playerType === 'Fighter' ? 1 : 0));
-      const alliedAttackers = Math.max(0, size.attackers - (playerType === 'Attack' || playerType === 'Recon' ? 1 : 0));
-      const alliedBombers = Math.max(0, size.bombers - (playerType === 'Bomber' ? 1 : 0));
+      const playerRole = frontlineSlotRole(this.player.spec);
+      const alliedFighters = Math.max(0, size.fighters - (playerRole === 'fighter' ? 1 : 0));
+      const alliedAttackers = Math.max(0, size.attackers - (playerRole === 'attacker' ? 1 : 0));
+      const alliedBombers = Math.max(0, size.bombers - (playerRole === 'bomber' ? 1 : 0));
 
       const alliedFightersPool = filterByFrontlineEra(WW1_ALLIED_FIGHTERS, era);
       const alliedAttackersPool = filterByFrontlineEra(WW1_ALLIED_ATTACKERS, era);
@@ -548,12 +568,7 @@ export class Battle {
       const leadSpec = opts?.flightLeadId ? findAircraft(opts.flightLeadId) : undefined;
       let leadRole: AiRole | null = null;
       if (leadSpec) {
-        const desired: AiRole =
-          leadSpec.planeType === 'Bomber'
-            ? 'bomber'
-            : leadSpec.planeType === 'Attack' || leadSpec.planeType === 'Recon'
-              ? 'attacker'
-              : 'fighter';
+        const desired = frontlineSlotRole(leadSpec);
         if (desired === 'bomber' && enemyCounts.bombers > 0) leadRole = 'bomber';
         else if (desired === 'attacker' && enemyCounts.attackers > 0) leadRole = 'attacker';
         else if (enemyCounts.fighters > 0) leadRole = 'fighter';

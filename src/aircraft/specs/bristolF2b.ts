@@ -27,6 +27,7 @@ export const bristolF2b: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Two-Seat Fighter',
   planeType: 'Fighter',
+  ww1Role: 'Fighter-Recon',
   engineType: 'Inline',
   toughness: 1.15,
 

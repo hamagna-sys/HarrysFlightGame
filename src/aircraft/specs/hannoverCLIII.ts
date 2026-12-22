@@ -25,6 +25,7 @@ export const hannoverCLIII: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Two-Seat Escort / Attack',
   planeType: 'Attack',
+  ww1Role: 'Ground Attack',
   engineType: 'Inline',
   toughness: 1.2,
 

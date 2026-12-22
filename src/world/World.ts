@@ -152,14 +152,18 @@ export class World implements GroundProvider {
     scene.add(createClouds(42, 90, 15000, atmo?.clouds));
   }
 
-  /** Friendly airfield matching an aircraft type (Bomber -> heavy field, Attack/Recon -> corps field, Fighter -> forward strip). */
-  friendlyAirfieldFor(planeType?: string): Airfield | undefined {
+  /** Friendly airfield matching an aircraft type (Bomber -> heavy field, Fighter-Recon/Army Coop/Ground Attack/Recon -> corps field, Scout/Fighter -> forward strip). */
+  friendlyAirfieldFor(planeType?: string, ww1Role?: string): Airfield | undefined {
     const friendly = this.airfields.filter((f) => f.team !== 'enemy');
     if (friendly.length === 0) return this.airfields[0];
     const desired =
-      planeType === 'Bomber'
+      ww1Role === 'Bomber' || planeType === 'Bomber'
         ? 'bomber'
-        : planeType === 'Attack' || planeType === 'Recon'
+        : ww1Role === 'Fighter-Recon' ||
+            ww1Role === 'Army Cooperation' ||
+            ww1Role === 'Ground Attack' ||
+            planeType === 'Attack' ||
+            planeType === 'Recon'
           ? 'attack'
           : 'fighter';
     return friendly.find((f) => f.role === desired) ?? friendly[0];

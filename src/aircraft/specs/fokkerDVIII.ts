@@ -26,6 +26,8 @@ export const fokkerDVIII: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Parasol Interceptor',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Interceptor',
 
   historical: {
     topSpeed: [{ altitude: 0, kmh: 202 }],

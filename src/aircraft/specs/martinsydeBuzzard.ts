@@ -28,6 +28,8 @@ export const martinsydeBuzzard: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Boom & Zoom',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
   engineType: 'Inline',
   toughness: 1.25,
 

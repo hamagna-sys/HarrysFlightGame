@@ -28,6 +28,7 @@ export const caproniCa3: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Twin-Boom Heavy Bomber',
   planeType: 'Bomber',
+  ww1Role: 'Bomber',
   engineType: 'Inline',
 
   toughness: 2.1, // rugged twin-boom tri-motor heavy bomber airframe

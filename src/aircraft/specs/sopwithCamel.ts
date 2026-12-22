@@ -30,6 +30,8 @@ export const sopwithCamel: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Turn Fighter',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
 
   historical: {
     topSpeed: [{ altitude: 0, kmh: 185 }],

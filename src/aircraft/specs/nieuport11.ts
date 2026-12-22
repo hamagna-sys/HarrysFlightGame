@@ -27,6 +27,8 @@ export const nieuport11: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Light Turn Fighter',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Early-Scout',
   engineType: 'Rotary',
   toughness: 0.90,
 

@@ -26,6 +26,7 @@ export const halberstadtCLII: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Two-Seat Attack',
   planeType: 'Attack',
+  ww1Role: 'Ground Attack',
   engineType: 'Inline',
   toughness: 1.15,
 

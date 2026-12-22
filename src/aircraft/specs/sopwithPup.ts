@@ -27,6 +27,8 @@ export const sopwithPup: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Turn Fighter',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Early-Scout',
   engineType: 'Rotary',
   toughness: 0.9,
 

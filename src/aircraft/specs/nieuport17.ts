@@ -27,6 +27,8 @@ export const nieuport17: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Agile Scout',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Early-Scout',
 
   historical: {
     topSpeed: [{ altitude: 0, kmh: 175 }],

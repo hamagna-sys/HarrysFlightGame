@@ -27,6 +27,8 @@ export const hanriotHD1: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Agile Dogfighter',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
 
   toughness: 1.05, // sturdy metal forward fuselage and proper two-spar lower wing
   historical: {

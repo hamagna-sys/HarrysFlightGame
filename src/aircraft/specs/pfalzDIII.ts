@@ -25,6 +25,8 @@ export const pfalzDIII: AircraftSpec = {
   era: 'WW1',
   tier: 2,
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
   engineType: 'Inline',
   niche: 'Sturdy Diver',
   nicheGrade: 'A',

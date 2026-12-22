@@ -25,6 +25,8 @@ export const albatrosDIII: AircraftSpec = {
   era: 'WW1',
   tier: 2,
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
   engineType: 'Inline',
   niche: 'All-Rounder',
   nicheGrade: 'S',

@@ -27,6 +27,7 @@ export const sopwithStrutter: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Two-Seat Recon / Bomber',
   planeType: 'Recon',
+  ww1Role: 'Fighter-Recon',
   engineType: 'Rotary',
   toughness: 1.1,
 

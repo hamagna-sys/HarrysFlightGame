@@ -28,6 +28,8 @@ export const spadVII: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Boom & Zoom',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
 
   toughness: 1.25, // famously rigid and sturdy SPAD airframe
   historical: {

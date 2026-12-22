@@ -28,6 +28,8 @@ export const moraneSaulnierAI: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Parasol Interceptor',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Interceptor',
   engineType: 'Rotary',
 
   toughness: 1.0, // rigid strut-braced parasol monoplane with circular stringered fuselage

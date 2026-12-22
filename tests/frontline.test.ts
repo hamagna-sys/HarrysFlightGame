@@ -498,5 +498,15 @@ describe('Frontline (WW1) mode', () => {
     for (const f of enemyFighters.slice(1)) {
       expect(f.combatant.spec.year ?? 1917).toBeLessThanOrEqual(1917);
     }
+
+    // Fighter-Recon (Bristol F.2b) spawns at the Corps/Support airfield and replaces an attacker slot.
+    expect(alliedWorld.friendlyAirfieldFor(bristolF2b.planeType, bristolF2b.ww1Role)?.role).toBe('attack');
+    const bristolPlayer = new Combatant(bristolF2b, 'player');
+    bristolPlayer.fm.ground = flatGround;
+    bristolPlayer.fm.reset(new Vector3(-2550, 320, 0), Math.PI / 2, 42, 0.8);
+    const bristolBattle = new Battle(new Scene(), flatGround, bristolPlayer, fokkerDVII, 0, {}, [], makeFrontlineMission('small'));
+    bristolBattle.reset();
+    expect(bristolBattle.allies.filter((u) => u.role === 'attacker')).toHaveLength(1);
+    expect(bristolBattle.allies.filter((u) => u.role === 'fighter')).toHaveLength(4);
   });
 });

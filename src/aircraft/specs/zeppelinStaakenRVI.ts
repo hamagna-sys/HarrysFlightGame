@@ -27,6 +27,7 @@ export const zeppelinStaakenRVI: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Giant Heavy Bomber',
   planeType: 'Bomber',
+  ww1Role: 'Bomber',
   engineType: 'Inline',
 
   toughness: 2.9, // colossal 42.2 m four-bay four-engine Riesenflugzeug airframe

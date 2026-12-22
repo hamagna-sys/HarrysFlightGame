@@ -7,6 +7,43 @@
  */
 export type AircraftEra = 'WW1' | 'Interwar' | 'WW2' | 'Cold War' | 'Modern';
 export type AircraftPlaneType = 'Fighter' | 'Attack' | 'Bomber' | 'Recon' | 'Seaplane';
+export type Ww1Role =
+  | 'Scout'
+  | 'Fighter-Recon'
+  | 'Army Cooperation'
+  | 'Ground Attack'
+  | 'Bomber';
+
+export type Ww1ScoutRole = 'Early-Scout' | 'Interceptor' | 'Pursuit';
+
+export const WW1_ROLE_ORDER: readonly Ww1Role[] = [
+  'Scout',
+  'Fighter-Recon',
+  'Army Cooperation',
+  'Ground Attack',
+  'Bomber',
+];
+
+export const WW1_SCOUT_ROLE_ORDER: readonly Ww1ScoutRole[] = [
+  'Early-Scout',
+  'Interceptor',
+  'Pursuit',
+];
+
+export const WW1_ROLE_BLURBS: Record<Ww1Role, string> = {
+  Scout: 'Single-seat pursuit, escort, and air superiority (Chasse / Jagd).',
+  'Fighter-Recon': 'Aggressive two-seat fighters and fast armed recon raiders.',
+  'Army Cooperation': 'Corps artillery spotting, contact patrol, and observation.',
+  'Ground Attack': 'Low-level trench strafing, armored assault, and tactical strike.',
+  Bomber: 'Heavy multi-engine night and strategic bombers.',
+};
+
+export const WW1_SCOUT_ROLE_BLURBS: Record<Ww1ScoutRole, string> = {
+  'Early-Scout': 'First-generation 1915–16 scouts — lighter, slower, built for early-war air combat.',
+  Interceptor: 'Rapid-climb, high-altitude, and high-speed hunters built to catch bombers and recon.',
+  Pursuit: 'Air-superiority dogfighters, energy fighters, and squadron line scouts.',
+};
+
 export type AircraftSide = 'Allies' | 'Central' | 'Axis';
 export type AircraftTier = 1 | 2 | 3 | 4;
 
@@ -42,6 +79,10 @@ export interface AircraftSpec {
   era?: AircraftEra;
   /** Aircraft role (Fighter, Attack, Bomber, Recon, Seaplane), used for sorting. */
   planeType?: AircraftPlaneType;
+  /** British RFC/RAF 5-role classification for WW1-era aircraft. */
+  ww1Role?: Ww1Role;
+  /** Sub-role breakdown for WW1 Scouts (Early-Scout, Interceptor, Pursuit). */
+  scoutRole?: Ww1ScoutRole;
   /** Engine layout label shown on the start screen (inferred from gyroscopic precession if omitted). */
   engineType?: 'Rotary' | 'Inline' | 'Radial' | 'Jet';
   /** Head-to-head Combat Tier within its era (1 = earliest/lightest .. 4 = top late-era). */

@@ -27,6 +27,8 @@ export const albatrosDV: AircraftSpec = {
   nicheGrade: 'B',
   niche: 'Line Fighter',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
 
   toughness: 1.15, // strong semi-monocoque plywood fuselage
   historical: {

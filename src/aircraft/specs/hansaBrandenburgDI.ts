@@ -27,6 +27,8 @@ export const hansaBrandenburgDI: AircraftSpec = {
   era: 'WW1',
   tier: 2,
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Early-Scout',
   engineType: 'Inline',
   niche: 'Star-Strutter Fighter',
   nicheGrade: 'B',

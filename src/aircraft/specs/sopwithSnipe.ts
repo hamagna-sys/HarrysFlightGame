@@ -29,6 +29,8 @@ export const sopwithSnipe: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Dogfighter',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
   engineType: 'Rotary',
   toughness: 1.15,
 

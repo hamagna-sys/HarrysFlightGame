@@ -27,6 +27,7 @@ export const salmson2A2: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Fast Armed Recon',
   planeType: 'Recon',
+  ww1Role: 'Army Cooperation',
   engineType: 'Radial',
   toughness: 1.2,
 

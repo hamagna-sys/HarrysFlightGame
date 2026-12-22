@@ -27,6 +27,8 @@ export const se5a: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Energy Fighter',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
 
   historical: {
     topSpeed: [{ altitude: 0, kmh: 218 }],

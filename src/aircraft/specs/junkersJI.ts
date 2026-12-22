@@ -29,6 +29,7 @@ export const junkersJI: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Armoured Ground-Attack',
   planeType: 'Attack',
+  ww1Role: 'Ground Attack',
   engineType: 'Inline',
 
   toughness: 1.58, // corrugated all-metal cantilever airframe + 5 mm steel armoured tub

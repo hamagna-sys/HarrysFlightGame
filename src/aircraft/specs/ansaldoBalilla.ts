@@ -28,6 +28,8 @@ export const ansaldoBalilla: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Speed Interceptor',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Interceptor',
   engineType: 'Inline',
   toughness: 1.2,
 

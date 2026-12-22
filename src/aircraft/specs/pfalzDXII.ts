@@ -29,6 +29,8 @@ export const pfalzDXII: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Energy Diver',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
   engineType: 'Inline',
 
   toughness: 1.25, // Wickelrumpf wrapped plywood fuselage + rigid two-bay wire-braced wings

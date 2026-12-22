@@ -27,6 +27,7 @@ export const rafRE8: AircraftSpec = {
   nicheGrade: 'B',
   niche: 'Artillery Recon',
   planeType: 'Recon',
+  ww1Role: 'Army Cooperation',
   engineType: 'Inline',
   toughness: 1.15,
 

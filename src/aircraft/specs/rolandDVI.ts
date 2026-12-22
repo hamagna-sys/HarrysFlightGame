@@ -28,6 +28,8 @@ export const rolandDVI: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Agile Inline',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
   engineType: 'Inline',
 
   toughness: 1.15, // sturdy clinker-built spruce boat-hull fuselage

@@ -26,6 +26,8 @@ export const fokkerEIII: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Pioneer Scout',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Early-Scout',
 
   toughness: 1.1, // welded steel-tube fuselage, but fabric wings and a fragile monoplane wing
   historical: {

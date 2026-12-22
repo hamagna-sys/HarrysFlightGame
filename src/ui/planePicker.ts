@@ -10,7 +10,20 @@ import {
 } from '../aircraft/loadouts';
 import { allAircraft, findAircraft, isCustomAircraft, type PlaneRole, planeParam, savePlane } from '../aircraft/specs';
 import { estimatePerformance } from '../aircraft/performance';
-import type { AircraftEra, AircraftPlaneType, AircraftSide, AircraftSpec, AircraftTier, NicheGrade } from '../aircraft/types';
+import {
+  type AircraftEra,
+  type AircraftPlaneType,
+  type AircraftSide,
+  type AircraftSpec,
+  type AircraftTier,
+  type NicheGrade,
+  WW1_ROLE_BLURBS,
+  WW1_ROLE_ORDER,
+  WW1_SCOUT_ROLE_BLURBS,
+  WW1_SCOUT_ROLE_ORDER,
+  type Ww1Role,
+  type Ww1ScoutRole,
+} from '../aircraft/types';
 import type { MapDef } from '../world/maps';
 import {
   findAaIntensity,
@@ -49,9 +62,12 @@ export type PlaneSortMode =
 
 export type SortDir = 'asc' | 'desc';
 
+export type DisplayRole = AircraftPlaneType | Ww1Role;
+
 export interface PlaneFilters {
   era?: AircraftEra | 'all';
-  type?: AircraftPlaneType | 'all';
+  type?: DisplayRole | 'all';
+  scoutRole?: Ww1ScoutRole | 'all';
   side?: AircraftSide | 'all';
   query?: string;
 }
@@ -60,11 +76,13 @@ const SORT_KEY = 'hfg.planeSort';
 const SORT_DIR_KEY = 'hfg.planeSortDir';
 const ERA_FILTER_KEY = 'hfg.planeEra';
 const TYPE_FILTER_KEY = 'hfg.planeType';
+const SCOUT_FILTER_KEY = 'hfg.scoutRole';
 const SIDE_FILTER_KEY = 'hfg.planeSide';
 const FAV_KEY = 'hfg.favorites';
 const ROLE_KEY = 'hfg.pickerRole';
 const ERA_ORDER: AircraftEra[] = ['WW1', 'Interwar', 'WW2', 'Cold War', 'Modern'];
 const TYPE_ORDER: AircraftPlaneType[] = ['Fighter', 'Attack', 'Bomber', 'Recon', 'Seaplane'];
+const ALL_ROLE_FILTERS: readonly DisplayRole[] = [...new Set<DisplayRole>([...WW1_ROLE_ORDER, ...TYPE_ORDER])];
 const COUNTRY_ORDER = ['Britain', 'France', 'Germany', 'Italy', 'Austria-Hungary', 'Russia', 'USA', 'Japan'];
 const SIDE_ORDER: AircraftSide[] = ['Allies', 'Central', 'Axis'];
 const GRADE_ORDER: NicheGrade[] = ['S', 'A', 'B', 'C'];
@@ -204,13 +222,21 @@ export function filterAircraftByEra(list: readonly AircraftSpec[], era: Aircraft
   return list.filter((spec) => eraOf(spec) === era);
 }
 
-/** Filter aircraft by era, role/type, faction/side, and free-text search query. */
+/** Filter aircraft by era, role/type (including British WW1 5-role system), faction/side, and free-text search query. */
 export function filterAircraft(list: readonly AircraftSpec[], filters: PlaneFilters): AircraftSpec[] {
   const q = (filters.query ?? '').trim().toLowerCase();
   const terms = q ? q.split(/\s+/).filter(Boolean) : [];
   return list.filter((spec) => {
     if (filters.era && filters.era !== 'all' && eraOf(spec) !== filters.era) return false;
-    if (filters.type && filters.type !== 'all' && typeOf(spec) !== filters.type) return false;
+    if (filters.type && filters.type !== 'all') {
+      const want = filters.type;
+      if (WW1_ROLE_ORDER.includes(want as Ww1Role) && want !== 'Bomber') {
+        if (spec.ww1Role !== want) return false;
+      } else if (typeOf(spec) !== want && spec.ww1Role !== want) {
+        return false;
+      }
+    }
+    if (filters.scoutRole && filters.scoutRole !== 'all' && spec.scoutRole !== filters.scoutRole) return false;
     if (filters.side && filters.side !== 'all' && sideOf(spec) !== filters.side) return false;
     if (terms.length > 0) {
       const hay = [
@@ -220,6 +246,8 @@ export function filterAircraft(list: readonly AircraftSpec[], filters: PlaneFilt
         sideOf(spec) ?? '',
         eraOf(spec),
         typeOf(spec),
+        spec.ww1Role ?? '',
+        spec.scoutRole ?? '',
         spec.niche ?? '',
         spec.year ? String(spec.year) : '',
         spec.description,
@@ -232,6 +260,11 @@ export function filterAircraft(list: readonly AircraftSpec[], filters: PlaneFilt
 
 function typeOf(spec: AircraftSpec): AircraftPlaneType {
   return spec.planeType ?? 'Fighter';
+}
+
+/** Display role label: British RFC/RAF 5-role name for WW1 planes, cross-era planeType otherwise. */
+export function displayRoleOf(spec: AircraftSpec): DisplayRole {
+  return spec.ww1Role ?? typeOf(spec);
 }
 
 /** Combat Tier (1..4) within its era; estimated from year or power-to-weight for custom planes. */
@@ -468,9 +501,9 @@ export function groupAircraft(
     ...prefix,
     ...groupByKey(
       rest,
-      typeOf,
+      displayRoleOf,
       (a, b) => {
-        const d = TYPE_ORDER.indexOf(typeOf(a)) - TYPE_ORDER.indexOf(typeOf(b));
+        const d = ALL_ROLE_FILTERS.indexOf(displayRoleOf(a)) - ALL_ROLE_FILTERS.indexOf(displayRoleOf(b));
         return d !== 0 ? d : byYearThenName(a, b);
       },
     ),
@@ -1032,11 +1065,10 @@ export function bindPlanePicker(
   // Filters (Era, Faction/Side, Role/Type, Search) + Sort toggles + Favorites
   const all = allAircraft();
   const presentEras = ERA_ORDER.filter((e) => all.some((a) => eraOf(a) === e));
-  const presentTypes = TYPE_ORDER.filter((t) => all.some((a) => typeOf(a) === t));
   let eraFilter: AircraftEra | 'all' = loadEnumFilter(ERA_FILTER_KEY, ERA_ORDER);
   if (eraFilter !== 'all' && !presentEras.includes(eraFilter)) eraFilter = 'all';
-  let typeFilter: AircraftPlaneType | 'all' = loadEnumFilter(TYPE_FILTER_KEY, TYPE_ORDER);
-  if (typeFilter !== 'all' && !presentTypes.includes(typeFilter)) typeFilter = 'all';
+  let typeFilter: DisplayRole | 'all' = loadEnumFilter(TYPE_FILTER_KEY, ALL_ROLE_FILTERS);
+  let scoutFilter: Ww1ScoutRole | 'all' = loadEnumFilter(SCOUT_FILTER_KEY, WW1_SCOUT_ROLE_ORDER);
   let sideFilter: AircraftSide | 'all' = loadEnumFilter(SIDE_FILTER_KEY, SIDE_ORDER);
   let query = '';
   let mode = loadSortMode();
@@ -1048,16 +1080,20 @@ export function bindPlanePicker(
   const eraRoot = overlay.querySelector<HTMLElement>('.era-filter');
   const sideRoot = overlay.querySelector<HTMLElement>('.side-filter');
   const roleRoot = overlay.querySelector<HTMLElement>('.role-filter');
+  const scoutRow = overlay.querySelector<HTMLElement>('.scout-filter-row');
+  const scoutRoot = overlay.querySelector<HTMLElement>('.scout-filter');
   const sortRoot = overlay.querySelector<HTMLElement>('.plane-sort');
   let dirBtn: HTMLButtonElement | null = null;
 
   const clearAllFilters = () => {
     eraFilter = 'all';
     typeFilter = 'all';
+    scoutFilter = 'all';
     sideFilter = 'all';
     query = '';
     saveFilter(ERA_FILTER_KEY, 'all');
     saveFilter(TYPE_FILTER_KEY, 'all');
+    saveFilter(SCOUT_FILTER_KEY, 'all');
     saveFilter(SIDE_FILTER_KEY, 'all');
     if (searchInput) searchInput.value = '';
     searchClear?.classList.add('hidden');
@@ -1081,7 +1117,13 @@ export function bindPlanePicker(
     : undefined;
 
   const renderAll = () => {
-    const filtered = filterAircraft(all, { era: eraFilter, type: typeFilter, side: sideFilter, query });
+    const filtered = filterAircraft(all, {
+      era: eraFilter,
+      type: typeFilter,
+      scoutRole: typeFilter === 'Scout' ? scoutFilter : 'all',
+      side: sideFilter,
+      query,
+    });
     renderRow(playerRoot, 'player', player.id, filtered, mode, sortDir, favorites, toggleFavorite, clearAllFilters);
     renderRow(
       enemyRoot,
@@ -1099,8 +1141,8 @@ export function bindPlanePicker(
 
   const syncFilterButtons = () => {
     // Re-render side filter so it only shows factions present in the selected era (e.g. Allies/Central for WW1).
+    const inEra = filterAircraftByEra(all, eraFilter);
     if (sideRoot) {
-      const inEra = filterAircraftByEra(all, eraFilter);
       const presentSides = SIDE_ORDER.filter((s) => inEra.some((a) => sideOf(a) === s));
       if (sideFilter !== 'all' && !presentSides.includes(sideFilter)) {
         sideFilter = 'all';
@@ -1125,11 +1167,70 @@ export function bindPlanePicker(
       }
     }
 
+    // Re-render role filter: British RFC/RAF 5-role pills in WW1 / Frontline, cross-era planeType pills otherwise.
+    const useWw1Roles = eraFilter === 'WW1' || (isFrontline && eraFilter === 'all');
+    if (roleRoot) {
+      const presentRoles: DisplayRole[] = useWw1Roles
+        ? WW1_ROLE_ORDER.filter((r) => all.some((a) => a.ww1Role === r))
+        : TYPE_ORDER.filter((t) => inEra.some((a) => typeOf(a) === t));
+      if (typeFilter !== 'all' && !presentRoles.includes(typeFilter)) {
+        typeFilter = 'all';
+        saveFilter(TYPE_FILTER_KEY, 'all');
+      }
+      roleRoot.replaceChildren();
+      const choices: (DisplayRole | 'all')[] = ['all', ...presentRoles];
+      for (const c of choices) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.val = c;
+        b.textContent = c === 'all' ? 'All Roles' : c;
+        if (c !== 'all' && c in WW1_ROLE_BLURBS) {
+          b.title = WW1_ROLE_BLURBS[c as Ww1Role];
+        }
+        b.classList.toggle('active', c === typeFilter);
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (typeFilter === c) return;
+          typeFilter = c;
+          saveFilter(TYPE_FILTER_KEY, typeFilter);
+          if (typeFilter !== 'Scout') {
+            scoutFilter = 'all';
+            saveFilter(SCOUT_FILTER_KEY, 'all');
+          }
+          syncFilterButtons();
+          renderAll();
+        });
+        roleRoot.appendChild(b);
+      }
+    }
+
+    // Progressive Scout sub-role filter row: only visible when Scout is selected.
+    const showScouts = useWw1Roles && typeFilter === 'Scout';
+    scoutRow?.classList.toggle('hidden', !showScouts);
+    if (scoutRoot && showScouts) {
+      scoutRoot.replaceChildren();
+      const scoutChoices: (Ww1ScoutRole | 'all')[] = ['all', ...WW1_SCOUT_ROLE_ORDER];
+      for (const s of scoutChoices) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.val = s;
+        b.textContent = s === 'all' ? 'All Scouts' : s;
+        if (s !== 'all') b.title = WW1_SCOUT_ROLE_BLURBS[s];
+        b.classList.toggle('active', s === scoutFilter);
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (scoutFilter === s) return;
+          scoutFilter = s;
+          saveFilter(SCOUT_FILTER_KEY, scoutFilter);
+          syncFilterButtons();
+          renderAll();
+        });
+        scoutRoot.appendChild(b);
+      }
+    }
+
     eraRoot?.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
       btn.classList.toggle('active', (btn.dataset.val ?? 'all') === eraFilter);
-    });
-    roleRoot?.querySelectorAll<HTMLButtonElement>('button').forEach((btn) => {
-      btn.classList.toggle('active', (btn.dataset.val ?? 'all') === typeFilter);
     });
     sortRoot?.querySelectorAll<HTMLButtonElement>('button[data-val]').forEach((btn) => {
       btn.classList.toggle('active', (btn.dataset.val ?? 'default') === mode);
@@ -1189,26 +1290,6 @@ export function bindPlanePicker(
         renderAll();
       });
       eraRoot.appendChild(b);
-    }
-  }
-
-  if (roleRoot) {
-    roleRoot.replaceChildren();
-    const choices: (AircraftPlaneType | 'all')[] = ['all', ...presentTypes];
-    for (const c of choices) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.val = c;
-      b.textContent = c === 'all' ? 'All Roles' : c;
-      b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (typeFilter === c) return;
-        typeFilter = c;
-        saveFilter(TYPE_FILTER_KEY, typeFilter);
-        syncFilterButtons();
-        renderAll();
-      });
-      roleRoot.appendChild(b);
     }
   }
 
@@ -1383,6 +1464,16 @@ function renderDossierBadges(root: HTMLElement | null, spec: AircraftSpec, enemy
   eraChip.textContent = spec.year ? `${eraOf(spec)} · ${spec.year}` : eraOf(spec);
   badges.push(eraChip);
 
+  if (spec.ww1Role) {
+    const ww1Chip = document.createElement('span');
+    ww1Chip.className = 'stat-chip role-chip';
+    ww1Chip.textContent = spec.scoutRole ? `${spec.ww1Role} · ${spec.scoutRole}` : spec.ww1Role;
+    ww1Chip.title = spec.scoutRole
+      ? WW1_SCOUT_ROLE_BLURBS[spec.scoutRole]
+      : WW1_ROLE_BLURBS[spec.ww1Role];
+    badges.push(ww1Chip);
+  }
+
   const tierChip = document.createElement('span');
   tierChip.className = 'stat-chip tier-chip';
   tierChip.innerHTML = `<span class="stat-k">Tier</span><span class="stat-v">${TIER_ROMAN[tier]}</span>`;
@@ -1412,11 +1503,16 @@ function renderStats(
   // Compact 2×2 key specs grid
   const specsGrid = document.createElement('div');
   specsGrid.className = 'dossier-specs';
+  const roleItems = [
+    displayRoleOf(spec),
+    ...(spec.scoutRole ? [spec.scoutRole] : []),
+    ...loadoutSummary(spec).split(' · ').filter(Boolean),
+  ];
   const tags: { k: string; v?: string; items?: string[] }[] = [
     { k: 'Engine', v: Number.isFinite(m.hp) && m.hp > 0 ? `${m.hp} hp ${m.engineKind}` : '—' },
     { k: 'Weight', v: Number.isFinite(m.mass) && m.mass > 0 ? `${Math.round(m.mass)} kg` : '—' },
     { k: 'Stall', v: Number.isFinite(m.stallKmh) && m.stallKmh > 0 ? `${Math.round(m.stallKmh)} km/h` : '—' },
-    { k: 'Role', items: [typeOf(spec), ...loadoutSummary(spec).split(' · ').filter(Boolean)] },
+    { k: 'Role', items: roleItems },
   ];
   for (const t of tags) {
     const cell = document.createElement('div');

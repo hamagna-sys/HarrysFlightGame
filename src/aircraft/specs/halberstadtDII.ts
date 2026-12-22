@@ -27,6 +27,8 @@ export const halberstadtDII: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Early Biplane',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Early-Scout',
   engineType: 'Inline',
 
   toughness: 1.1, // sturdy two-bay braced wooden airframe, notably stronger than early monoplanes

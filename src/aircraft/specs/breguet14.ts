@@ -27,6 +27,7 @@ export const breguet14: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Light Day Bomber',
   planeType: 'Attack',
+  ww1Role: 'Ground Attack',
   engineType: 'Inline',
   toughness: 1.32, // rugged duralumin airframe structure
   protection: { engine: 1.12, fuel: 1.08 },

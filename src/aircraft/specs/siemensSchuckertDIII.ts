@@ -30,6 +30,8 @@ export const siemensSchuckertDIII: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Interceptor Climber',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Interceptor',
   engineType: 'Rotary',
 
   toughness: 1.05, // compact circular plywood monocoque fuselage

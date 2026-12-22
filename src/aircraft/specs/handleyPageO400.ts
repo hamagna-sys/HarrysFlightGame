@@ -26,6 +26,7 @@ export const handleyPageO400: AircraftSpec = {
   nicheGrade: 'S',
   niche: 'Heavy Bomber',
   planeType: 'Bomber',
+  ww1Role: 'Bomber',
 
   toughness: 2.4, // massive 30.5 m multi-bay twin-engine heavy bomber airframe
   protection: { engine: 1.35, fuel: 1.25 },

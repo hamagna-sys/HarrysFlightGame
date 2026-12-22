@@ -26,6 +26,7 @@ export const rolandCII: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Fast Streamlined Recon',
   planeType: 'Recon',
+  ww1Role: 'Fighter-Recon',
   engineType: 'Inline',
   toughness: 1.2,
 

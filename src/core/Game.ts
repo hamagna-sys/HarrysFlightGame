@@ -539,24 +539,33 @@ export class Game {
     const spawn = this.world.map.spawn;
     let heading: number;
     if (this.startMode === 'runway' && this.world.airfields.length > 0 && this.player.spec.gear) {
-      // Start on the friendly strip matching aircraft role (scout strip, corps field, or heavy bomber aerodrome).
-      const field = this.world.friendlyAirfieldFor(this.player.spec.planeType) ?? this.world.airfields[0];
+      // Start on the friendly strip matching aircraft role (scout strip, corps/support field, or heavy bomber aerodrome).
+      const field =
+        this.world.friendlyAirfieldFor(this.player.spec.planeType, this.player.spec.ww1Role) ??
+        this.world.airfields[0];
       const start = fieldPoint(field, -field.length / 2 + 40);
       heading = field.heading;
       this.player.fm.placeOnGround(start.x, start.z, heading);
       this.throttle.set(0);
     } else if (this.mode.missionKind) {
-      // Air start for Raid/Escort, Intercept/Defend & Frontline: above the Allied sector, heading toward Enemy sector.
+      // Air start for Raid/Escort, Intercept/Defend & Frontline: above the friendly sector, heading toward enemy sector.
       const { friendly, enemy } = this.world.baseSites();
       heading = Math.atan2(enemy.x - friendly.x, -(enemy.z - friendly.z));
       const pType = this.player.spec.planeType ?? 'Fighter';
+      const ww1Role = this.player.spec.ww1Role;
+      const isSupport =
+        ww1Role === 'Fighter-Recon' ||
+        ww1Role === 'Army Cooperation' ||
+        ww1Role === 'Ground Attack' ||
+        pType === 'Attack' ||
+        pType === 'Recon';
       const isFrontline = this.mode.missionKind === 'frontline';
       const leadBomber = this.mode.missionKind === 'raid-escort' && pType === 'Bomber';
-      const forwardLead = leadBomber ? 370 : isFrontline && (pType === 'Attack' || pType === 'Recon') ? 500 : 450;
+      const forwardLead = leadBomber ? 370 : isFrontline && isSupport ? 500 : 450;
       const agl =
         leadBomber || (isFrontline && pType === 'Bomber')
           ? 460
-          : isFrontline && (pType === 'Attack' || pType === 'Recon')
+          : isFrontline && isSupport
             ? 280
             : 540;
       const sx = friendly.x + Math.sin(heading) * forwardLead;

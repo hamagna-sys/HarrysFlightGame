@@ -26,6 +26,8 @@ export const sopwithTriplane: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Climb Interceptor',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Interceptor',
 
   historical: {
     topSpeed: [{ altitude: 0, kmh: 188 }],

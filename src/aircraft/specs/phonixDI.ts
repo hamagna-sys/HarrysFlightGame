@@ -27,6 +27,8 @@ export const phonixDI: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Sturdy All-Rounder',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
   engineType: 'Inline',
 
   toughness: 1.2, // notoriously strong, rigid Austro-Hungarian airframe

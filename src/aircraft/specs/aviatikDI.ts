@@ -26,6 +26,8 @@ export const aviatikDI: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Agile Energy Fighter',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
   engineType: 'Inline',
 
   toughness: 1.1, // sturdy Austro-Hungarian braced wood-and-fabric fighter

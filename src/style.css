@@ -1456,15 +1456,20 @@ input {
 .era-filter,
 .side-filter,
 .role-filter,
+.scout-filter,
 .plane-sort {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 3px;
 }
+.scout-filter-row.hidden {
+  display: none;
+}
 .era-filter button,
 .side-filter button,
 .role-filter button,
+.scout-filter button,
 .plane-sort button {
   padding: 2px 6.5px;
   font-size: 10.2px;
@@ -1479,6 +1484,7 @@ input {
 .era-filter button:hover,
 .side-filter button:hover,
 .role-filter button:hover,
+.scout-filter button:hover,
 .plane-sort button:hover {
   color: var(--ink);
   background: var(--bg-surface-hover);
@@ -1489,6 +1495,11 @@ input {
   background: var(--brass);
   border-color: var(--brass);
   color: #14120c;
+}
+.scout-filter button.active {
+  background: rgba(110, 200, 255, 0.22);
+  border-color: rgba(110, 200, 255, 0.62);
+  color: #d6efff;
 }
 .plane-sort button.active {
   background: rgba(242, 237, 226, 0.18);
@@ -2246,6 +2257,11 @@ input {
   color: var(--brass-hi);
   border-color: rgba(224, 179, 84, 0.32);
   background: rgba(224, 179, 84, 0.1);
+}
+.role-chip {
+  color: #bfe6ff;
+  border-color: rgba(110, 200, 255, 0.38);
+  background: rgba(110, 200, 255, 0.12);
 }
 .tier-chip {
   border-color: rgba(235, 224, 200, 0.24);

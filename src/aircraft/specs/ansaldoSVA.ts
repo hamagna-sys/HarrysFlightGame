@@ -27,7 +27,8 @@ export const ansaldoSVA: AircraftSpec = {
   tier: 4,
   nicheGrade: 'S',
   niche: 'High-Speed Raider',
-  planeType: 'Fighter',
+  planeType: 'Recon',
+  ww1Role: 'Fighter-Recon',
   engineType: 'Inline',
   toughness: 1.25,
 

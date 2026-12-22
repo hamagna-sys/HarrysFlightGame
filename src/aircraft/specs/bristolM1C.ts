@@ -29,6 +29,8 @@ export const bristolM1C: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Speed Monoplane',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Interceptor',
   engineType: 'Rotary',
   toughness: 0.96,
 

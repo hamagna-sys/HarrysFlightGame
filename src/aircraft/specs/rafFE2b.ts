@@ -28,6 +28,7 @@ export const rafFE2b: AircraftSpec = {
   nicheGrade: 'B',
   niche: 'Two-Seat Pusher',
   planeType: 'Recon',
+  ww1Role: 'Army Cooperation',
   engineType: 'Inline',
   toughness: 1.15,
 

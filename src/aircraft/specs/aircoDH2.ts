@@ -29,6 +29,8 @@ export const aircoDH2: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Pusher Scout',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Early-Scout',
   engineType: 'Rotary',
 
   historical: {

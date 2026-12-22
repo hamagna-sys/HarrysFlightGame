@@ -28,7 +28,8 @@ export const aircoDH5: AircraftSpec = {
   tier: 2,
   nicheGrade: 'B',
   niche: 'Ground-Attack Fighter',
-  planeType: 'Fighter',
+  planeType: 'Attack',
+  ww1Role: 'Ground Attack',
   engineType: 'Rotary',
   toughness: 1.08,
 

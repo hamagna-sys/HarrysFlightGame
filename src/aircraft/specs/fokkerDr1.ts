@@ -28,6 +28,8 @@ export const fokkerDr1: AircraftSpec = {
   nicheGrade: 'A',
   niche: 'Dogfighter',
   planeType: 'Fighter',
+  ww1Role: 'Scout',
+  scoutRole: 'Pursuit',
 
   toughness: 0.85, // light wooden wings, known for failing in hard manoeuvres
   historical: {
