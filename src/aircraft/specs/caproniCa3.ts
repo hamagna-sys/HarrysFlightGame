@@ -31,8 +31,8 @@ export const caproniCa3: AircraftSpec = {
   ww1Role: 'Bomber',
   engineType: 'Inline',
 
-  toughness: 2.1, // rugged twin-boom tri-motor heavy bomber airframe
-  protection: { engine: 1.25, fuel: 1.15 },
+  toughness: 2.65, // rugged twin-boom tri-motor heavy bomber airframe
+  protection: { engine: 1.6, fuel: 2.0, fireRisk: 0.45 },
 
   mass: 3812,
   wingArea: 95.6,

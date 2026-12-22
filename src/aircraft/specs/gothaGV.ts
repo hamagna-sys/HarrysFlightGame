@@ -27,8 +27,8 @@ export const gothaGV: AircraftSpec = {
   planeType: 'Bomber',
   ww1Role: 'Bomber',
 
-  toughness: 2.0, // twin-engine heavy airframe with multi-bay braced wings
-  protection: { engine: 1.25, fuel: 1.2 },
+  toughness: 2.6, // twin-engine heavy airframe with multi-bay braced wings
+  protection: { engine: 1.45, fuel: 2.0, fireRisk: 0.45 },
 
   mass: 3975,
   wingArea: 89.5,

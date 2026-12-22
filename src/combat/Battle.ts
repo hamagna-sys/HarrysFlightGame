@@ -1252,9 +1252,13 @@ export class Battle {
       );
       if (this.isFrontline) {
         for (const loss of stepResult.groundLosses) {
-          if (loss.kind === 'artillery') this.bleedTickets(loss.team, FRONTLINE_TICKET_VALUES.artillery);
-          else if (loss.kind === 'depot') this.bleedTickets(loss.team, FRONTLINE_TICKET_VALUES.depot);
-          else if (loss.kind === 'unit' && loss.unitKind) this.bleedTickets(loss.team, unitTicketValue(loss.unitKind));
+          // Automatic ground-vs-ground attrition drains gently (25% ticket weight for units, 50% for artillery/depots)
+          // so air combat, player strikes, and base bombing decide 15-20+ min matches.
+          if (loss.kind === 'artillery') this.bleedTickets(loss.team, FRONTLINE_TICKET_VALUES.artillery * 0.5);
+          else if (loss.kind === 'depot') this.bleedTickets(loss.team, FRONTLINE_TICKET_VALUES.depot * 0.5);
+          else if (loss.kind === 'unit' && loss.unitKind) {
+            this.bleedTickets(loss.team, unitTicketValue(loss.unitKind) * 0.25);
+          }
           if (loss.team === 'enemy') this.groundTargetsDestroyed++;
           this.events.onFrontlineTargetDestroyed?.(loss.kind, loss.team, loss.unitKind);
         }

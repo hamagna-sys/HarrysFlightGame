@@ -30,8 +30,8 @@ export const zeppelinStaakenRVI: AircraftSpec = {
   ww1Role: 'Bomber',
   engineType: 'Inline',
 
-  toughness: 2.9, // colossal 42.2 m four-bay four-engine Riesenflugzeug airframe
-  protection: { crew: 1.25, engine: 1.35, fuel: 1.3 },
+  toughness: 3.0, // colossal 42.2 m four-bay four-engine Riesenflugzeug airframe
+  protection: { crew: 1.6, engine: 1.9, fuel: 2.3, fireRisk: 0.35 },
 
   mass: 11848,
   wingArea: 332,

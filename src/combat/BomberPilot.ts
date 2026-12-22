@@ -113,7 +113,11 @@ export class BomberPilot {
         this.phase = 'attack';
       }
     } else if (this.phase === 'attack') {
-      if (this.self.bombsRemaining <= 0 || (this.droppedOnRun > 0 && progress > this.routeDist + 320)) {
+      if (
+        this.self.bombsRemaining <= 0 ||
+        (this.droppedOnRun > 0 && progress >= this.routeDist - 80) ||
+        progress >= this.routeDist + 260
+      ) {
         this.phase = 'egress';
       }
     } else if (this.phase === 'egress') {
@@ -143,21 +147,34 @@ export class BomberPilot {
       this.phase = 'ingress';
     }
 
-    // Target altitude above terrain at current position (keeps bomber clear of hills).
-    const groundY = ground.heightAt(fm.position.x, fm.position.z);
+    // Target altitude above terrain (look ahead so bombers clear ridges and don't stall after taking damage).
+    const lookX = fm.position.x + fm.velocity.x * 2.5;
+    const lookZ = fm.position.z + fm.velocity.z * 2.5;
+    const groundY = Math.max(ground.heightAt(fm.position.x, fm.position.z), ground.heightAt(lookX, lookZ));
     const targetAlt = groundY + this.cruiseAgl;
     const altErr = targetAlt - fm.position.y;
-    const climbPitch = Math.max(-0.18, Math.min(0.24, altErr / 450));
+    const speed = fm.velocity.length();
+    const minSafeSpeed = Math.max(26, (this.self.spec.controlRefSpeed ?? 24) * 1.2);
+    const climbPitch =
+      speed < minSafeSpeed
+        ? Math.max(-0.08, Math.min(-0.02, altErr / 600))
+        : Math.max(-0.12, Math.min(0.12, altErr / 650));
 
-    _toGoal.set(dx, 0, dz);
-    if (_toGoal.lengthSq() > 1) _toGoal.normalize();
-    else fm.forward(_toGoal).setY(0).normalize();
+    // Clamp horizontal turn error off the nose so Instructor stays in gentle bank mode
+    // instead of whipping a heavy (or lightly damaged) bomber into a 70–90° death spiral.
+    fm.forward(_toGoal);
+    const curHeading = Math.atan2(_toGoal.x, _toGoal.z);
+    const wantHeading = horizDist > 1 ? Math.atan2(dx, dz) : curHeading;
+    const headingDelta = Math.atan2(Math.sin(wantHeading - curHeading), Math.cos(wantHeading - curHeading));
+    const maxTurnOffset = 0.28; // ~16 deg off the nose keeps bank calm (~20–25 deg)
+    const cmdHeading = curHeading + Math.max(-maxTurnOffset, Math.min(maxTurnOffset, headingDelta));
+    _toGoal.set(Math.sin(cmdHeading), 0, Math.cos(cmdHeading));
 
     _want.set(_toGoal.x * Math.cos(climbPitch), Math.sin(climbPitch), _toGoal.z * Math.cos(climbPitch)).normalize();
-    this.aim.lerp(_want, Math.min(1, 2.2 * dt)).normalize();
+    this.aim.lerp(_want, Math.min(1, 1.8 * dt)).normalize();
 
     this.instructor.update(fm, this.aim, c, dt);
-    c.throttle = fm.spinning ? 0 : 0.92;
+    c.throttle = fm.spinning ? 0 : 1.0;
     c.wep = false;
     c.airbrake = false;
 

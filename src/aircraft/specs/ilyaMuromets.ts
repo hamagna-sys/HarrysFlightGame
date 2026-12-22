@@ -31,8 +31,8 @@ export const ilyaMuromets: AircraftSpec = {
   ww1Role: 'Bomber',
   engineType: 'Inline',
 
-  toughness: 2.3, // massive four-engine multi-bay heavy bomber airframe
-  protection: { crew: 1.15, engine: 1.3, fuel: 1.2 },
+  toughness: 2.8, // massive four-engine multi-bay heavy bomber airframe
+  protection: { crew: 1.45, engine: 1.8, fuel: 2.1, fireRisk: 0.4 },
 
   historical: {
     topSpeed: [{ altitude: 0, kmh: 130 }],

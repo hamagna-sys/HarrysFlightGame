@@ -28,8 +28,8 @@ export const handleyPageO400: AircraftSpec = {
   planeType: 'Bomber',
   ww1Role: 'Bomber',
 
-  toughness: 2.4, // massive 30.5 m multi-bay twin-engine heavy bomber airframe
-  protection: { engine: 1.35, fuel: 1.25 },
+  toughness: 2.85, // massive 30.5 m multi-bay twin-engine heavy bomber airframe
+  protection: { engine: 1.6, fuel: 2.1, fireRisk: 0.4 },
 
   historical: {
     topSpeed: [{ altitude: 0, kmh: 157 }],

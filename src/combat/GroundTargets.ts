@@ -196,8 +196,10 @@ const AA_RANGE = 1750;
 const FLAK_SPLASH_RADIUS = 42;
 const FLAK_ZONES: readonly HitZone[] = ['wing_L', 'wing_R', 'fuselage', 'tail', 'engine'];
 
-const CONVOY_WAVE_INTERVAL = 120;
-const ASSAULT_WAVE_INTERVAL = 160;
+const CONVOY_WAVE_INTERVAL = 150;
+const ASSAULT_WAVE_INTERVAL = 220;
+/** Scales automatic ground-vs-ground skirmish DPS so columns fight visibly without wiping lanes too fast. */
+const GROUND_SKIRMISH_DPS_SCALE = 0.18;
 
 const _seg = new Vector3();
 const _toCenter = new Vector3();
@@ -1459,7 +1461,7 @@ export class GroundTargetSystem {
             }
           }
 
-          const dmg = u.dps * dt;
+          const dmg = u.dps * dt * GROUND_SKIRMISH_DPS_SCALE;
           if (targetUnit) {
             targetUnit.hp -= dmg;
             if (targetUnit.hp <= 0) {
