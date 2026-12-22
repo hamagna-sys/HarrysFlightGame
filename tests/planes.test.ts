@@ -139,7 +139,7 @@ describe('plane line-up', () => {
       'nieuport-11', 'nieuport-28', 'spad-vii', 'hanriot-hd1', 'morane-saulnier-n', 'morane-saulnier-ai',
       'ansaldo-balilla', 'ansaldo-sva', 'phonix-di', 'aviatik-di', 'hansa-brandenburg-di', 'sikorsky-s16',
       'airco-dh2', 'raf-fe2b', 'bristol-f2b', 'halberstadt-clii',
-      'sopwith-strutter', 'raf-re8', 'hannover-cliii', 'roland-cii', 'junkers-ji', 'salmson-2a2', 'breguet-14',
+      'sopwith-strutter', 'raf-re8', 'raf-be2c', 'farman-mf7-longhorn', 'bleriot-xi', 'etrich-taube', 'hannover-cliii', 'roland-cii', 'junkers-ji', 'salmson-2a2', 'breguet-14',
       'gotha-gv', 'handley-page-o400', 'zeppelin-staaken-rvi', 'caproni-ca3', 'ilya-muromets',
       'a6m2-zero', 'spitfire-mk1a', 'bf109-e', 'p40-warhawk',
     ]);

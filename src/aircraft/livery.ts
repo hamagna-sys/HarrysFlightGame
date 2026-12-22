@@ -264,6 +264,26 @@ export const ENEMY_LIVERIES: Record<string, Livery> = {
     0x514d36: 0x2c3b4c, // PC10 olive -> dark slate-navy
     0xd7cba6: 0x99a5ae, // linen -> muted grey
   },
+  // Royal Aircraft Factory B.E.2c: dark slate-blue enemy recon scheme.
+  'raf-be2c': {
+    0x766e4c: 0x354454, // khaki-tan linen -> dark slate-blue
+    0xd8ccb0: 0x9aa6af, // cream linen -> pale grey
+  },
+  // Farman MF.7 "Longhorn": muted olive-grey enemy pioneer pusher scheme.
+  'farman-mf7-longhorn': {
+    0xe3d8b8: 0x5c6452, // cream linen -> olive-grey
+    0xd0c39f: 0x8e9688, // shaded linen -> muted grey-green
+  },
+  // Blériot XI-2: dark slate-grey enemy pioneer monoplane scheme.
+  'bleriot-xi': {
+    0xe7dcbf: 0x565e68, // cream linen -> dark slate-grey
+    0xd2c4a0: 0x8b949e, // shaded linen -> cool grey
+  },
+  // Etrich Taube: dark Prussian slate enemy dove-wing scheme.
+  'etrich-taube': {
+    0xe8ddc0: 0x46515c, // translucent cream linen -> Prussian slate
+    0xd3c6a4: 0x7e8a94, // shaded linen -> muted steel-grey
+  },
   // Hannover CL.III: dark navy, ochre & yellow-spinner enemy scheme.
   'hannover-cliii': {
     0x475a38: 0x253345, // olive green -> dark navy

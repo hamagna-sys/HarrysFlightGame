@@ -8,10 +8,13 @@ import { createAnsaldoBalilla } from './ansaldoBalilla';
 import { createAnsaldoSVA } from './ansaldoSVA';
 import { createAviatikDI } from './aviatikDI';
 import { createBf109E } from './bf109E';
+import { createBleriotXI } from './bleriotXI';
 import { createBreguet14 } from './breguet14';
 import { createBristolF2b } from './bristolF2b';
 import { createBristolM1C } from './bristolM1C';
 import { createCaproniCa3 } from './caproniCa3';
+import { createEtrichTaube } from './etrichTaube';
+import { createFarmanMF7Longhorn } from './farmanMF7Longhorn';
 import { createFokkerDr1 } from './fokkerDr1';
 import { createFokkerDVII } from './fokkerDVII';
 import { createFokkerDVIII } from './fokkerDVIII';
@@ -37,6 +40,7 @@ import { createPfalzDIII } from './pfalzDIII';
 import { createPfalzDXII } from './pfalzDXII';
 import { createPhonixDI } from './phonixDI';
 import { createPlaceholderFighter } from './placeholderFighter';
+import { createRAFBE2c } from './rafBE2c';
 import { createRAFFE2b } from './rafFE2b';
 import { createRAFRE8 } from './rafRE8';
 import { createRolandCII } from './rolandCII';
@@ -106,6 +110,10 @@ export const MODELS: Record<string, AircraftModelFactory> = {
   'halberstadt-clii': () => createHalberstadtCLII(),
   'sopwith-strutter': () => createSopwithStrutter(),
   'raf-re8': () => createRAFRE8(),
+  'raf-be2c': () => createRAFBE2c(),
+  'farman-mf7-longhorn': () => createFarmanMF7Longhorn(),
+  'bleriot-xi': () => createBleriotXI(),
+  'etrich-taube': () => createEtrichTaube(),
   'hannover-cliii': () => createHannoverCLIII(),
   'roland-cii': () => createRolandCII(),
   'junkers-ji': () => createJunkersJI(),

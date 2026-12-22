@@ -92,10 +92,10 @@ describe('hangar grouping & favorites pinning', () => {
   it('sorts by Year, Speed, Climb, Turn, and Toughness with direction toggle and inline badges', () => {
     const ww1 = filterAircraft(AIRCRAFT, { era: 'WW1' });
 
-    // Year defaults ascending (1914 Ilya Muromets first).
+    // Year defaults ascending (1911 Blériot XI-2 first).
     const byYearAsc = groupAircraft(ww1, 'year');
     expect(byYearAsc[0].heading).toBe('By Year (Oldest first)');
-    expect(byYearAsc[0].planes[0].id).toBe('ilya-muromets');
+    expect(byYearAsc[0].planes[0].id).toBe('bleriot-xi');
     const byYearDesc = groupAircraft(ww1, 'year', undefined, 'desc');
     expect(byYearDesc[0].planes[0].year).toBe(1918);
 
@@ -122,7 +122,7 @@ describe('hangar grouping & favorites pinning', () => {
 
   it('assigns every WW1 aircraft a British RFC/RAF role and filters/groups by all 5 roles', () => {
     const ww1 = filterAircraft(AIRCRAFT, { era: 'WW1' });
-    expect(ww1).toHaveLength(52);
+    expect(ww1).toHaveLength(56);
     const allowed = new Set(['Scout', 'Fighter-Recon', 'Army Cooperation', 'Ground Attack', 'Bomber']);
     for (const p of ww1) {
       expect(p.ww1Role, p.id).toBeTruthy();
@@ -136,6 +136,10 @@ describe('hangar grouping & favorites pinning', () => {
       'sopwith-strutter',
     ]);
     expect(filterAircraft(ww1, { type: 'Army Cooperation' }).map((p) => p.id).sort()).toEqual([
+      'bleriot-xi',
+      'etrich-taube',
+      'farman-mf7-longhorn',
+      'raf-be2c',
       'raf-fe2b',
       'raf-re8',
       'salmson-2a2',

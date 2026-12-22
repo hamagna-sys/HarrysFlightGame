@@ -102,8 +102,8 @@ function shootPoint(gt: GroundTargetSystem, targetPos: Vector3, damage: number, 
 }
 
 describe('Tier 1 bomb/ordnance loadouts', () => {
-  it('every aircraft in AIRCRAFT (56 planes) has valid loadouts, exact default mass parity, and no mutation', () => {
-    expect(AIRCRAFT).toHaveLength(56);
+  it('every aircraft in AIRCRAFT (60 planes) has valid loadouts, exact default mass parity, and no mutation', () => {
+    expect(AIRCRAFT).toHaveLength(60);
 
     for (const spec of AIRCRAFT) {
       const snapshot = structuredClone(spec);

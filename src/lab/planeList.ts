@@ -82,10 +82,14 @@ export const PLANNED: PlannedPlane[] = [
 
   p('pusher', 'Airco DH.2', 'Britain', 1916, 'Propeller behind the pilot', ['dh2'], 'airco-dh2'),
   p('pusher', 'Royal Aircraft Factory FE.2b', 'Britain', 1916, 'Two-seat pusher', ['fe2'], 'raf-fe2b'),
+  p('pusher', 'Farman MF.7 "Longhorn"', 'France', 1913, 'Pioneer pusher with forward canard skids', ['longhorn', 'mf7', 'farmanmf7'], 'farman-mf7-longhorn'),
 
   p('two-seater', 'Bristol F.2b Fighter', 'Britain', 1917, 'The "Brisfit": fights like a single-seater', ['f2b', 'brisfit', 'bristolfighter'], 'bristol-f2b'),
   p('two-seater', 'Sopwith 1½ Strutter', 'Britain', 1916, 'First British plane with a synchronised gun', ['strutter'], 'sopwith-strutter'),
   p('two-seater', 'Royal Aircraft Factory RE.8', 'Britain', 1917, '"Harry Tate": reconnaissance', ['re8'], 'raf-re8'),
+  p('two-seater', 'Royal Aircraft Factory B.E.2c', 'Britain', 1914, 'Inherently stable early-war recon biplane', ['be2', 'be2c'], 'raf-be2c'),
+  p('two-seater', 'Blériot XI-2', 'France', 1911, 'Open-truss pioneer monoplane with Gnome rotary', ['bleriot', 'bleriotxi'], 'bleriot-xi'),
+  p('two-seater', 'Etrich Taube', 'Germany', 1914, 'Dove-winged monoplane with under-wing bridge truss', ['taube', 'etrich'], 'etrich-taube'),
   p('two-seater', 'Halberstadt CL.II', 'Germany', 1917, 'Ground attack', ['clii', 'cl2'], 'halberstadt-clii'),
   p('two-seater', 'Hannover CL.III', 'Germany', 1918, 'Biplane tail for the gunner\'s view', ['cliii', 'cl3'], 'hannover-cliii'),
   p('two-seater', 'LFG Roland C.II "Walfisch"', 'Germany', 1916, 'The "Whale"', ['walfisch', 'rolandcii', 'rolandc2'], 'roland-cii'),

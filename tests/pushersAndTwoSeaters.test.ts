@@ -4,12 +4,16 @@ import { bindAircraftModel } from '../src/aircraft/model/bindModel';
 import { ModelAnimator } from '../src/aircraft/model/ModelAnimator';
 import { MODELS } from '../src/aircraft/models';
 import { aircoDH2 } from '../src/aircraft/specs/aircoDH2';
+import { bleriotXI } from '../src/aircraft/specs/bleriotXI';
 import { breguet14 } from '../src/aircraft/specs/breguet14';
 import { bristolF2b } from '../src/aircraft/specs/bristolF2b';
+import { etrichTaube } from '../src/aircraft/specs/etrichTaube';
+import { farmanMF7Longhorn } from '../src/aircraft/specs/farmanMF7Longhorn';
 import { fokkerDr1 } from '../src/aircraft/specs/fokkerDr1';
 import { halberstadtCLII } from '../src/aircraft/specs/halberstadtCLII';
 import { hannoverCLIII } from '../src/aircraft/specs/hannoverCLIII';
 import { junkersJI } from '../src/aircraft/specs/junkersJI';
+import { rafBE2c } from '../src/aircraft/specs/rafBE2c';
 import { rafFE2b } from '../src/aircraft/specs/rafFE2b';
 import { rafRE8 } from '../src/aircraft/specs/rafRE8';
 import { rolandCII } from '../src/aircraft/specs/rolandCII';
@@ -27,9 +31,9 @@ const flatGround: GroundProvider = {
   isWater: () => false,
 };
 
-describe('Pusher aircraft (Airco DH.2 & FE.2b)', () => {
+describe('Pusher aircraft (Airco DH.2, FE.2b & Farman MF.7 Longhorn)', () => {
   it('satisfies the model contract with zero errors and zero aft-propeller warnings', () => {
-    for (const spec of [aircoDH2, rafFE2b]) {
+    for (const spec of [aircoDH2, rafFE2b, farmanMF7Longhorn]) {
       const { model, report } = bindAircraftModel(MODELS[spec.modelId]());
       expect(report.errors, spec.id).toEqual([]);
       expect(report.warnings, spec.id).toEqual([]);
@@ -129,6 +133,10 @@ describe('Two-seaters with animated gun rings, gunner damage zone, and AI tactic
       [rafFE2b, 2, 0],
       [sopwithStrutter, 1, 1],
       [rafRE8, 1, 1],
+      [rafBE2c, 1, 0],
+      [farmanMF7Longhorn, 1, 0],
+      [bleriotXI, 1, 0],
+      [etrichTaube, 1, 0],
       [hannoverCLIII, 1, 1],
       [rolandCII, 1, 1],
       [junkersJI, 1, 1],

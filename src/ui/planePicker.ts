@@ -1499,12 +1499,12 @@ export function statBarRanges(maxEraIdx: number): {
 } {
   if (maxEraIdx <= 0) {
     return {
-      top: [125, 240],
-      climb: [1.5, 9.8],
+      top: [85, 240],
+      climb: [0.8, 9.8],
       // Cap the slow end below outlier heavy bombers so scouts spread cleanly instead of pegging at 100%.
       turn: [7.8, 16.5],
       roll: [32, 112],
-      dive: [180, 360],
+      dive: [155, 360],
     };
   }
   if (maxEraIdx === 1) {

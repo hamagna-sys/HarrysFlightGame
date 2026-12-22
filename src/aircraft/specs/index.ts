@@ -8,10 +8,13 @@ import { ansaldoBalilla } from './ansaldoBalilla';
 import { ansaldoSVA } from './ansaldoSVA';
 import { aviatikDI } from './aviatikDI';
 import { bf109E } from './bf109E';
+import { bleriotXI } from './bleriotXI';
 import { breguet14 } from './breguet14';
 import { bristolF2b } from './bristolF2b';
 import { bristolM1C } from './bristolM1C';
 import { caproniCa3 } from './caproniCa3';
+import { etrichTaube } from './etrichTaube';
+import { farmanMF7Longhorn } from './farmanMF7Longhorn';
 import { fokkerDr1 } from './fokkerDr1';
 import { fokkerDVII } from './fokkerDVII';
 import { fokkerDVIII } from './fokkerDVIII';
@@ -36,6 +39,7 @@ import { p40Warhawk } from './p40Warhawk';
 import { pfalzDIII } from './pfalzDIII';
 import { pfalzDXII } from './pfalzDXII';
 import { phonixDI } from './phonixDI';
+import { rafBE2c } from './rafBE2c';
 import { rafFE2b } from './rafFE2b';
 import { rafRE8 } from './rafRE8';
 import { rolandCII } from './rolandCII';
@@ -68,7 +72,7 @@ export const AIRCRAFT: readonly AircraftSpec[] = [
   nieuport11, nieuport28, spadVII, hanriotHD1, moraneSaulnierN, moraneSaulnierAI,
   ansaldoBalilla, ansaldoSVA, phonixDI, aviatikDI, hansaBrandenburgDI, sikorskyS16,
   aircoDH2, rafFE2b, bristolF2b, halberstadtCLII,
-  sopwithStrutter, rafRE8, hannoverCLIII, rolandCII, junkersJI, salmson2A2, breguet14,
+  sopwithStrutter, rafRE8, rafBE2c, farmanMF7Longhorn, bleriotXI, etrichTaube, hannoverCLIII, rolandCII, junkersJI, salmson2A2, breguet14,
   gothaGV, handleyPageO400, zeppelinStaakenRVI, caproniCa3, ilyaMuromets,
   a6m2Zero, spitfireMkIa, bf109E, p40Warhawk,
 ];
